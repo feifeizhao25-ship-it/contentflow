@@ -1,5 +1,6 @@
 'use client';
 
+import { AccountControls } from '@/components/account/AccountControls';
 import { PlanPanel } from '@/components/billing/PlanPanel';
 import { RecordPage } from '@/components/workspace/RecordPage';
 import { profileRows } from '@/lib/workspace-records';
@@ -15,6 +16,7 @@ export default function SettingsPage() {
         present={profileRows}
       />
       <PlanPanel />
+      <AccountControls />
     </>
   );
 }
