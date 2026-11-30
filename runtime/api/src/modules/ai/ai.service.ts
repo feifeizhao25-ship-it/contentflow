@@ -23,6 +23,7 @@ import {
   resolveTextProvider,
 } from './market-routing';
 import { localAiStubEnabled, localStubCompletion } from './local-ai-stub';
+import { PromptResultCache, promptCacheKey } from './prompt-result-cache';
 import {
   chatBody,
   FENFAXIA_ARK_IMAGE,
@@ -245,6 +246,7 @@ export class AIService {
   private openRouterFailures = 0;
   private openRouterOpenUntil = 0;
   private localStub = false;
+  private readonly promptCache = new PromptResultCache();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -309,6 +311,45 @@ export class AIService {
     maxTokens?: number;
     temperature?: number;
     /** 文档 12：bulk 长文、title 标题、review 评审。不传则保持原来的千问优先顺序。 */
+    route?: FenfaxiaTextRoute;
+  }): Promise<AIResponse> {
+    const maxTokens = Math.min(4000, Math.max(1, params.maxTokens || 2000));
+    const key = promptCacheKey({
+      market: String(this.marketRegion ?? ''),
+      stub: this.localStub,
+      prompt: params.prompt,
+      model: params.model,
+      maxTokens,
+      temperature: params.temperature ?? 0.7,
+      route: params.route,
+    });
+    const hit = this.promptCache.read(key);
+    if (hit) {
+      return {
+        content: hit.content,
+        model: hit.model,
+        provider: hit.provider as AIResponse['provider'],
+        latency_ms: 0,
+        cost_amount: hit.cost_amount,
+        usage: hit.usage,
+      };
+    }
+    const result = await this.generateTextUncached(params);
+    this.promptCache.storeResult(key, {
+      content: result.content,
+      model: result.model,
+      provider: result.provider,
+      cost_amount: result.cost_amount,
+      usage: result.usage,
+    });
+    return result;
+  }
+
+  private async generateTextUncached(params: {
+    prompt: string;
+    model?: string;
+    maxTokens?: number;
+    temperature?: number;
     route?: FenfaxiaTextRoute;
   }): Promise<AIResponse> {
     const startedAt = Date.now();
