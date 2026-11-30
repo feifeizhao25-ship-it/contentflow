@@ -54,6 +54,7 @@ import { passwordVisibilityIcon } from '@/components/a11y/password-icon';
 import { SettingsTabBar } from '@/components/a11y/settings-tab-bar';
 import { tabLabel } from '@/components/a11y/tab-label';
 import { PhoneBinding } from '@/components/auth/PhoneBinding';
+import { NO_AUTO_RENEW_NOTE } from '@/lib/filing-slot';
 
 // antd 错误色 #ff4d4f 在白底上是 3.26:1。#cf1322 是 5.57:1。
 const dangerTextColor = '#cf1322';
@@ -365,6 +366,8 @@ export default function SettingsPage() {
                                 </div>
                                 <Tag color={planView?.statusText === '已到期' ? 'orange' : 'blue'} style={{ padding: '4px 12px', fontSize: 14 }}>{planView?.statusText ?? '使用中'}</Tag>
                             </div>
+                            <Paragraph style={{ marginTop: 16, marginBottom: 0 }}>{NO_AUTO_RENEW_NOTE}</Paragraph>
+                            <Link href="/accounts">撤销平台授权</Link>
                         </Card>
                         <Card title="资源使用情况">
                             {planView?.accountNotice ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={planView.accountNotice} /> : null}

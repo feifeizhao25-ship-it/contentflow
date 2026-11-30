@@ -2,10 +2,12 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import registry from '@/lib/entitlements.json';
 import { buildFallbackPlans, type EntitlementsRegistry } from '@/lib/entitlements';
+import { filingNumber } from '@/lib/filing-slot';
 
 export default async function Home() {
   // 已登录（有 ff_token）时，首页不再显示「登录 / 免费注册」，而是「进入工作台」。
   const signedIn = Boolean((await cookies()).get('ff_token')?.value);
+  const filing = filingNumber(process.env.NEXT_PUBLIC_ICP_FILING);
   const capabilities = [
     ['一稿多平台适配', '按平台语气、长度和内容结构生成候选版本；发布前可逐条检查和修改。'],
     ['证据与时效提示', '对引用来源、采集时间、适用平台和不确定内容进行标记，降低过期信息误发风险。'],
@@ -43,7 +45,7 @@ export default async function Home() {
         <section className="bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-16 text-white"><div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 md:flex-row md:items-center"><div><h2 className="text-3xl font-black">今天先减少一次重复发布。</h2><p className="mt-2 text-indigo-100">免费体验基础内容创建与发布检查，按需升级团队协作。</p></div><Link href={signedIn ? '/studio' : '/register'} className="rounded-xl bg-white px-6 py-3 font-black text-indigo-700">{signedIn ? '进入工作台' : '免费注册'}</Link></div></section>
       </main>
 
-      <footer className="bg-slate-950 px-4 py-10 text-sm text-slate-400"><div className="mx-auto flex max-w-6xl flex-col justify-between gap-5 sm:flex-row"><div><p className="font-black text-white">分发侠</p><p className="mt-1">AI 驱动、人工可控的全渠道内容工作台</p></div><div className="flex gap-5">{signedIn ? <Link href="/studio" className="hover:text-white">进入工作台</Link> : <><Link href="/login" className="hover:text-white">登录</Link><Link href="/register" className="hover:text-white">注册</Link></>}<Link href="/terms" className="hover:text-white">用户协议</Link><Link href="/privacy" className="hover:text-white">隐私政策</Link></div></div></footer>
+      <footer className="bg-slate-950 px-4 py-10 text-sm text-slate-400"><div className="mx-auto flex max-w-6xl flex-col justify-between gap-5 sm:flex-row"><div><p className="font-black text-white">分发侠</p><p className="mt-1">AI 驱动、人工可控的全渠道内容工作台</p></div><div className="flex gap-5">{signedIn ? <Link href="/studio" className="hover:text-white">进入工作台</Link> : <><Link href="/login" className="hover:text-white">登录</Link><Link href="/register" className="hover:text-white">注册</Link></>}<Link href="/terms" className="hover:text-white">用户协议</Link><Link href="/privacy" className="hover:text-white">隐私政策</Link>{filing ? <span>备案号 {filing}</span> : null}</div></div></footer>
     </div>
   );
 }
