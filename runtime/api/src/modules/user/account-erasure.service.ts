@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
 import { smsHmacSecret, smsPhoneHash } from '../auth/sms/sms-hash';
@@ -281,6 +282,15 @@ export class AccountErasureService {
            industry = NULL, job_role = NULL, growth_stage = NULL, province = NULL,
            status = 'deleted', updated_at = NOW() WHERE id = $1`,
         userId,
+      );
+
+      await tx.$executeRawUnsafe(
+        `INSERT INTO "ActivityLog" (id, tenant_id, user_id, action, resource_type, resource_id, details, created_at)
+         VALUES ($1, $2, $3, 'account.erase', 'user', $3, $4::jsonb, NOW())`,
+        randomUUID(),
+        me.tenant_id,
+        userId,
+        JSON.stringify({ result: 'ok', workspaceDeleted: soleMember }),
       );
 
       return { personalRows, workspaceDeleted: soleMember, retained: RETAINED_TABLES.map((r) => r.table) };
