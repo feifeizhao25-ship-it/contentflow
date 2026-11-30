@@ -3,7 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { chinaDayStart } from '../../common/china-period';
 import { EMPTY_PROFILE, ProfileAnswers } from '../library/feed';
 import { Lang, TodaySignals, nextStep } from './today';
-import { pendingItems, suggestionsForProfile } from './suggestions';
+import { internationalTodayNotes, pendingItems, suggestionsForProfile } from './suggestions';
 
 @Injectable()
 export class HomeService {
@@ -72,17 +72,20 @@ export class HomeService {
       this.profile(user.id),
       this.pendingRows(user.tenantId),
     ]);
-    const day = new Date(chinaDayStart(now).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
-    // 国际版响应不增加这些字段。国内版在没绑账号时仍给出注册资料能对上的建议，并列出待审核正文。
-    const domestic = lang === 'zh'
-      ? { suggestions: suggestionsForProfile(profile), pending_items: pendingItems(pending) }
-      : {};
+    const timezone = lang === 'zh' ? 'Asia/Shanghai' : 'UTC';
+    const day = lang === 'zh'
+      ? new Date(chinaDayStart(now).getTime() + 8 * 3600_000).toISOString().slice(0, 10)
+      : now.toISOString().slice(0, 10);
+    const extra = lang === 'zh'
+      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, published7d: signals.published_7d }), pending_items: pendingItems(pending) }
+      : { notes: internationalTodayNotes({ jobRole: profile.jobRole, platforms: signals.platforms, published7d: signals.published_7d, timezone }) };
     return {
       generated_for: day,
+      timezone,
       language: lang,
       signals,
       next_step: nextStep(signals, lang, lang === 'zh'),
-      ...domestic,
+      ...extra,
       data_source: 'your_workspace_activity',
     };
   }
