@@ -452,6 +452,18 @@ class AnalyticsOverview {
 }
 
 // ============== User ==============
+/// 套餐在 GET /users/me 的 user.tenant.plan。顶层没有 plan 时不能当成免费版。
+String planIdFromUserJson(Map<String, dynamic> json) {
+  final tenant = json['tenant'];
+  if (tenant is Map) {
+    final nested = tenant['plan'];
+    if (nested is String && nested.trim().isNotEmpty) return nested.trim();
+  }
+  final direct = json['plan'];
+  if (direct is String && direct.trim().isNotEmpty) return direct.trim();
+  return 'free';
+}
+
 class User {
   final String id;
   final String name;
@@ -478,7 +490,7 @@ class User {
       id: json['id'] ?? '',
       name: json['name'] ?? '',
       avatar: json['avatar'],
-      plan: json['plan'] ?? 'free',
+      plan: planIdFromUserJson(json),
       apiUsage: json['api_usage'] ?? 0,
       apiLimit: json['api_limit'] ?? 1000,
       storageUsage: json['storage_usage'] ?? 0,
