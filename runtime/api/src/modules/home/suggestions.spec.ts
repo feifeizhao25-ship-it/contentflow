@@ -1,5 +1,5 @@
 import { EMPTY_PROFILE } from '../library/feed';
-import { pendingItems, suggestionsForProfile } from './suggestions';
+import { internationalTodayNotes, pendingItems, suggestionsForProfile } from './suggestions';
 
 describe('首页选题只用注册资料和已有主题', () => {
   it('没填资料时不编一条建议', () => {
@@ -21,6 +21,23 @@ describe('首页选题只用注册资料和已有主题', () => {
     const items = suggestionsForProfile({ ...EMPTY_PROFILE, jobRole: '学生' });
     expect(items.map((item) => item.id)).toContain('topic:minors');
     expect(items.find((item) => item.id === 'topic:minors')?.reason).toContain('学生');
+  });
+
+  it('绑定平台和近 7 天发布写进待办，没有资料时也不编热点', () => {
+    const items = suggestionsForProfile(EMPTY_PROFILE, { platforms: ['douyin'], published7d: 0 });
+    expect(items.map((item) => item.id)).toEqual(['platforms', 'recent-publish']);
+    expect(items[0].title).toContain('抖音');
+    expect(items[1].title).toContain('还没有发布');
+    expect(items.every((item) => !/热搜|全网趋势|爆款预测/.test(`${item.title}${item.reason}`))).toBe(true);
+  });
+
+  it('国际版按角色、平台、时区和发布数各写一句英文', () => {
+    const notes = internationalTodayNotes({ jobRole: 'Editor', platforms: ['linkedin'], published7d: 0, timezone: 'UTC' });
+    expect(notes.join(' ')).toMatch(/Editor/);
+    expect(notes.join(' ')).toMatch(/linkedin/);
+    expect(notes.join(' ')).toMatch(/UTC/);
+    expect(notes.join(' ')).toMatch(/No post was published/);
+    expect(notes.join(' ')).not.toMatch(/[㐀-鿿]/);
   });
 
   it('待审核列表只用这条内容自己的标题', () => {

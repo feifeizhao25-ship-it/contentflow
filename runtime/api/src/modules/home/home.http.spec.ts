@@ -86,7 +86,8 @@ describe('GET /api/v1/home/today', () => {
     const b = await request(app.getHttpServer()).get('/api/v1/home/today').expect(200);
     expect(a.body.data.suggestions[0].title).not.toBe(b.body.data.suggestions[0].title);
     expect(a.body.data.suggestions.some((item: { library: string }) => item.library === 'rule-topics')).toBe(true);
-    expect(b.body.data.suggestions.every((item: { title: string }) => item.title.includes('教育培训') || item.title.includes('老师') || item.title.includes('浙江') || item.title.includes('未成年人') || item.title.includes('直播'))).toBe(true);
+    const aboutProfile = b.body.data.suggestions.filter((item: { id?: string }) => item.id !== 'platforms' && item.id !== 'recent-publish');
+    expect(aboutProfile.every((item: { title: string }) => item.title.includes('教育培训') || item.title.includes('老师') || item.title.includes('浙江') || item.title.includes('未成年人') || item.title.includes('直播'))).toBe(true);
   });
 
   it('需要登录', () => {

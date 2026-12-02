@@ -32,17 +32,24 @@ function matchTopic(value: string): Topic | undefined {
   return TOPICS.find((topic) => topic.keywords.some((keyword) => keyword.length >= 2 && (value.includes(keyword) || keyword === value)) || value.includes(topic.name));
 }
 
-export function suggestionsForProfile(profile: ProfileAnswers): ContentSuggestion[] {
+const CN_PLATFORM: Record<string, string> = {
+  douyin: '抖音', xhs: '小红书', xiaohongshu: '小红书', wechat_mp: '公众号', weixin: '视频号',
+  bilibili: 'B站', weibo: '微博', zhihu: '知乎', kuaishou: '快手',
+};
+
+export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; published7d?: number }): ContentSuggestion[] {
   const answers = filled(profile);
-  if (!answers.length) return [];
-  const own = answers.map(([, value]) => value).join(' · ');
-  const out: ContentSuggestion[] = [{
-    id: 'profile',
-    title: `按你填的资料写：${own}`,
-    href: `/studio?topic=${encodeURIComponent(answers.map(([, value]) => value).join(' ').slice(0, 80))}`,
-    reason: `只用你注册时填写的${answers.map(([label, value]) => `${label}「${value}」`).join('、')}`,
-    library: 'signup-profile',
-  }];
+  const out: ContentSuggestion[] = [];
+  if (answers.length) {
+    const own = answers.map(([, value]) => value).join(' · ');
+    out.push({
+      id: 'profile',
+      title: `按你填的资料写：${own}`,
+      href: `/studio?topic=${encodeURIComponent(answers.map(([, value]) => value).join(' ').slice(0, 80))}`,
+      reason: `只用你注册时填写的${answers.map(([label, value]) => `${label}「${value}」`).join('、')}`,
+      library: 'signup-profile',
+    });
+  }
   const used = new Set<string>();
   for (const [label, value] of answers) {
     const topic = matchTopic(value);
@@ -56,7 +63,41 @@ export function suggestionsForProfile(profile: ProfileAnswers): ContentSuggestio
       library: 'rule-topics',
     });
   }
-  return out.slice(0, 4);
+  const extras: ContentSuggestion[] = [];
+  if (ctx?.platforms) {
+    const names = ctx.platforms.map((platform) => CN_PLATFORM[platform] ?? platform);
+    extras.push({
+      id: 'platforms',
+      title: names.length ? `按已绑定的平台准备：${names.join('、')}` : '还没有绑定平台',
+      href: names.length ? '/publish' : '/accounts',
+      reason: names.length ? `待办用的是当前绑定的 ${names.length} 个平台，不是一份写死的清单` : '账号下没有已绑定的平台',
+      library: 'signup-profile',
+    });
+  }
+  if (typeof ctx?.published7d === 'number') {
+    extras.push({
+      id: 'recent-publish',
+      title: ctx.published7d === 0 ? '近 7 天还没有发布' : `近 7 天发布了 ${ctx.published7d} 条`,
+      href: '/publish',
+      reason: `最近发布记录是 ${ctx.published7d} 条，按工作区里的发布任务计数`,
+      library: 'signup-profile',
+    });
+  }
+  return [...out, ...extras].slice(0, 6);
+}
+
+/** 国际版今日说明。按角色、平台、时区和发布数各写一句，不翻译国内选题句式。 */
+export function internationalTodayNotes(input: { jobRole: string; platforms: string[]; published7d: number; timezone: string }): string[] {
+  const posts = input.published7d === 0
+    ? 'No post was published in the last 7 days.'
+    : `${input.published7d} ${input.published7d === 1 ? 'post was' : 'posts were'} published in the last 7 days.`;
+  const platforms = input.platforms.length
+    ? `Connected accounts: ${input.platforms.join(', ')}.`
+    : 'No publishing account is connected.';
+  const role = input.jobRole.trim()
+    ? `Saved role on this account: ${input.jobRole.trim()}.`
+    : 'No role is saved on this account.';
+  return [posts, platforms, role, `The day boundary on this page is ${input.timezone}.`];
 }
 
 export function pendingItems(rows: Array<{ id?: unknown; title?: unknown }>): PendingReviewItem[] {
