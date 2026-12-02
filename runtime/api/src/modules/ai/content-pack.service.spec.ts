@@ -1,6 +1,17 @@
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
-import { ContentPackService } from './content-pack.service';
+import { ContentPackService, packSurface } from './content-pack.service';
 import { AI_TEXT_LABEL } from '../../common/ai-content-label';
+
+describe('内容包钩子和标签', () => {
+  it('去掉 AI 标识后取第一句，并汇总各平台标签', () => {
+    const surface = packSurface('AI 生成：本文由人工智能生成\n先把灯打开。然后写作业。', [
+      { hashtags: ['#台灯', '#AI生成内容'] },
+      { hashtags: ['#台灯'] },
+    ]);
+    expect(surface.hooks).toEqual(['先把灯打开']);
+    expect(surface.hashtags).toEqual(['#台灯', '#AI生成内容']);
+  });
+});
 
 describe('ContentPackService token accounting', () => {
   const ai = {
@@ -166,6 +177,14 @@ describe('ContentPackService token accounting', () => {
     expect(prompt).toContain('「根治」');
     expect(prompt).not.toContain('不得出现这些词');
     expect(ai.generateTitlesWithUsage.mock.calls[0][3]).toContain('「根治」');
+  });
+
+  it('生成结果带上钩子和标签，客户端不再显示 0', async () => {
+    ai.generateTitlesWithUsage.mockResolvedValue({ titles: ['安静的台灯'], usage: { total_tokens: 10 } });
+    ai.generateTextForMarket.mockResolvedValue({ content: '先把灯打开。然后写作业。', usage: { total_tokens: 20 } });
+    const result = await service.generatePack('tenant-1', { topic: '台灯', platforms: ['xhs'] });
+    expect(result.data.hooks).toEqual(['先把灯打开']);
+    expect(result.data.hashtags.length).toBeGreaterThan(0);
   });
 
   it('labels the script as AI-generated and attaches media metadata', async () => {
