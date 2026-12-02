@@ -31,7 +31,7 @@ describe('业务操作审计', () => {
       tenantId: 't1', actorId: 'u1', action: 'account.unbind', targetType: 'platform_account', targetId: 'a1', result: 'ok', detail: { platform: 'xhs', password: 'no' },
     });
     expect(create).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(create.mock.calls[0][0])).not.toMatch(/password/);
+    expect(JSON.stringify(create.mock.calls)).not.toMatch(/password/);
     await expect(writeOperationAudit({}, {
       tenantId: 't1', action: 'account.erase', targetType: 'user', result: 'ok',
     })).resolves.toBeUndefined();
