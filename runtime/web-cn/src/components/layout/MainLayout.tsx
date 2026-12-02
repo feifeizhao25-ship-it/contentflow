@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { PRIMARY_NAV } from './primary-nav';
+import { FilingFooter } from './FilingFooter';
 
 const { Content } = Layout;
 
@@ -399,6 +400,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         transition={{ duration: 0.3 }}
                     >
                         {children}
+                        <FilingFooter />
                     </motion.div>
                 </div>
             </main>

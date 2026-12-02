@@ -18,6 +18,7 @@ import {
   savePreferences,
   saveProfile,
 } from '../src/lib/account-service.ts';
+import { NO_AUTO_RENEW_NOTE, filingNumber } from '../src/lib/filing-slot.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
@@ -202,6 +203,22 @@ await check('注册页必须勾选「我已满 16 周岁」：两种注册都提
   assert.equal((page.match(/\{ageItem\}/g) || []).length, 2);
   assert.match(page, /我已满 16 周岁/);
   assert.match(page, /请确认您已年满 16 周岁/);
+});
+
+await check('备案号没配置就不显示，自动续费只说明当前不会扣款', () => {
+  assert.equal(filingNumber(''), null);
+  assert.equal(filingNumber('京ICP备00000000号'), '京ICP备00000000号');
+  assert.match(NO_AUTO_RENEW_NOTE, /不会按周期扣款/);
+  assert.doesNotMatch(NO_AUTO_RENEW_NOTE, /¥|元\/月/);
+  const settings = fs.readFileSync(path.join(ROOT, 'src/app/(main)/settings/page.tsx'), 'utf8');
+  const footer = fs.readFileSync(path.join(ROOT, 'src/components/layout/FilingFooter.tsx'), 'utf8');
+  const home = fs.readFileSync(path.join(ROOT, 'src/app/page.tsx'), 'utf8');
+  assert.match(settings, /NO_AUTO_RENEW_NOTE/);
+  assert.match(settings, /撤销平台授权/);
+  assert.match(footer, /备案号/);
+  assert.doesNotMatch(footer, /ICP备\d/);
+  assert.match(home, /filingNumber/);
+  assert.doesNotMatch(home, /ICP备\d/);
 });
 
 if (failures) { console.error(`\n${failures} failed`); process.exit(1); }
