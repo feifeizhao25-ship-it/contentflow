@@ -1,0 +1,121 @@
+# 分发侠与 ContentFlow 对照表缺口快照（2026-11-30）
+
+这是对照表里状态为「缺失」或「部分实现」、且当时判断不需要主人定的行。
+「已有 PR」列保留快照原文。后来是否已经合进 `main`，以仓库记录为准，不在本文件里改写。
+
+格式：行 ID | 产品 | 需求 | 缺口说明 | 代码证据 | 已有 PR
+
+- D-分-RBAC | 分发侠 | RBAC Owner/Admin/Editor/Reviewer；tenant 隔离；AuditLog 关键操作审计；平台 Token 加密存储 | 业务操作审计日志缺 | contentflow:runtime/api/src/database/prisma/schema.prisma:183-185 auth_data_encrypted / auth_refresh |
+- D-分-METER | 分发侠 | UsageMeter/CostLedger 记录 token、图片、视频用量与估算成本，相同 Prompt 结果缓存 | Prompt 缓存缺 | contentflow:runtime/api/src/database/prisma/schema.prisma:1099 UsageMeter、:1116 CostLedger；modules/s |
+- U-分-DEV | 分发侠 | 测试登录仅开发构建；生产构建实测 | — | 11-24 实测 next dev + 开发浮标入镜 | contentflow#155（未合并）
+- XG-分14 | 分发侠 | 首页按行业/平台/团队角色/最近发布生成待办与建议 | 个性化 | 11-24 实测画像字段全空 | contentflow#168（未合并）
+- XG-分13 | 分发侠 | 日历有月份；卡片不断字；无开发浮标 | 布局 | 11-24 实测 | contentflow#167（未合并）
+- XG-分11 | 分发侠 | 平台清单唯一；改写按平台各出一版并标平台规则版本 | 逐平台版本 | 11-24 实测三处平台清单不一，正文只出一份；REQ-C02 一稿多平台适配代码存在（content-pack.service.ts） | contentflow#165（未合并）
+- XG-分10 | 分发侠 | 封面提示词中文；素材推荐改国内可商用图库；去开发用语 | 境外图库与开发用语 | contentflow:runtime/web-cn/src/app/(main)/materials/page.tsx:39-41 Unsplash/Pexels/Pixabay；pricing/p | contentflow#164（未合并）
+- XG-分9 | 分发侠 | 分镜生成：桩模式返回结构正确的「示例」，真模型错误中文提示 | — | 11-24 实测桩下 502 | contentflow#163（未合并）
+- XG-分8 | 分发侠 | 短信未配置时验证码接口返回明确错误 | 开发网关不应在未配置时冒充成功 | contentflow:runtime/api/src/modules/auth/sms/sms-gateway.factory.ts:2-3 DevSmsGateway 兜底；11-24 实测未配置 | contentflow#157（未合并）
+- REQ-C03 | 分发侠 | 内容包：一次产出 10 标题+正文脚本+多版 AI 封面（PRODUCT_DEV_DOC §2.1） | 沿用账本：未引用具体代码路径，本轮未重新追溯 | content-pack 10标题;多版封面+尺寸一键转换闭环未复核 |
+- REQ-C04 | 分发侠 | 多平台自动分发（产品名核心卖点；导航“一键多平台发布”） | 需平台开放平台资质(外部) | contentflow@4a8222ac publish adapters isLive=false(未改);#94 发布显示不可用 |
+- REQ-C06 | 分发侠 | 排期/日历/发布任务与状态流转 | 状态流转未复测 | 未改 |
+- REQ-C08 | 分发侠 | AI 额度按套餐真执行，防并发超用（19项第6点；20261005 指免费无限 AI） | 沿用账本：引用文件自上次复核基线到当前 main 未变动; regression spot-check: cited path present at 4a8222ac | contentflow@main 0eb3b8f runtime/api/src/modules/system/usage.service.ts:15,62 checkQuota/aiTokenAll |
+- REQ-C12 | 分发侠 | 内容审核流：草稿→提交审核→他人审批，作者不能自审（合规/团队） | 沿用账本：未引用具体代码路径，本轮未重新追溯 | content review 路径存在(10-18);本轮未复测自审拦截 |
+- REQ-C14 | 分发侠 | Developer API：API Key（Scope）+ Webhook + Playground（PRODUCT_DEV_DOC §2.2） | Playground 未核 | 未改 |
+- REQ-C15 | 分发侠 | 数据分析真实化，下线写死假数据（20261005 P0） | 沿用账本：未引用具体代码路径，本轮未重新追溯 | no-fabricated-data.spec.ts 门禁存在;平台真实数据接入依赖外部授权 |
+- REQ-C16 | 分发侠 | 热点/爆款拆解真实数据（热点页卖点） | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | contentflow@main 0eb3b8f runtime/api/src/modules/hot/hot.service.ts:38 "热点数据源尚未接入"(需合规授权数据源,外部依赖) |
+- REQ-C17 | 分发侠 | 合规检查：违禁词/广告标识/AI 生成标识不丢失（《互联网广告管理办法》第九条） | AI 标识逐出口未验 | contentflow@4a8222ac runtime/api/src/common/domestic-content-compliance.ts 扩充规则包(#95) |
+- REQ-C18 | 分发侠 | 国内只接境内模型，境外服务不直连（国内合规/隔离） | 沿用账本：引用文件自上次复核基线到当前 main 未变动; regression spot-check: cited path present at 4a8222ac | contentflow@main 0eb3b8f runtime/api/src/modules/ai/market-routing.ts:53-68 国内市场 useOpenRouter=false |
+- REQ-C21 | 分发侠 | 支付闭环（微信/支付宝下单、回调验签、退款绑订单） | 无真实支付 | 未改 |
+- REQ-C22 | 分发侠 | Skills 能力中心（平台规则/创作技能可核验） | re-traced at head. | 未改 |
+- REQ-C23 | 分发侠 | RAG/规则来源时效：过期 fail-closed、来源编号引用（PRODUCT-QUALITY 验收表） | 模型价目仍待核 | contentflow@4a8222ac runtime/api/src/modules/ai/rag-policy.service.ts 自动复核来源不再提供(#87/#95) |
+- REQ-C24 | 分发侠 | 个性化首页/五用户七天体验（19项第13/19点） | 个性化排序已接;五用户七天体验仍为演示页 | contentflow@4a8222ac runtime/api/src/modules/library/feed.ts:45-125 按注册三问排序(#86/#93);ForYouSection.t |
+- REQ-D3-01 | 分发侠 | 输出与测试准确性(事实/来源/自述/推断/建议分层;确定性计算;固定测试集;双用户越权等) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 总纲项:确定性计算与固定测试集在各仓存在 |
+- REQ-D3-02 | 分发侠 | 文化差异与行为习惯(按用户主动选择适配;市场配置) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 总纲项:市场配置分散于各仓;按用户主动选择适配未统一 |
+- REQ-D3-04 | 分发侠 | 国内中文与国际英文隔离(服务端策略决定;缓存键含市场) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 服务端市场策略:contentflow market-routing |
+- REQ-D3-05 | 分发侠 | 国际UI独立信息架构,非直接翻译 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | energy web-int 独立页;本仓 web-int 与 web-cn 分目录 |
+- REQ-D3-06 | 分发侠 | 会员权益单一注册表=可执行合同;真实订单→验签→幂等→到账→恢复→退款/到期回收 | 沿用账本：引用文件自基线后有变动，本轮未逐行复核 | 各产品单一注册表存在 |
+- REQ-D3-08 | 分发侠 | 时效性(发布/抓取/复核/生效/失效五种时间;过期保守) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 五种时间未在任何仓齐全 |
+- REQ-D3-09 | 分发侠 | 公式定理图片视频正确显示(KaTeX安全;字幕/封面/授权) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | contentflow web-int 依赖KaTeX;字幕/封面/授权未见 |
+- REQ-D3-11 | 分发侠 | 覆盖所有发布Skills/RAG的场景矩阵测试 | 未变化 | energy eval_scenarios.py;其余仓无完整场景矩阵 |
+- REQ-D3-12 | 分发侠 | 国内合规(PIPL/AI标识办法/授权/跨境路径) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 四仓均有AIGC/AI生成标识;PIPL跨境清单与授权需文档/法律核对 |
+- REQ-D3-13 | 分发侠 | 个性化显示(why/不再推荐/记忆可删) | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | contentflow web-cn ForYouSection.tsx/library-live.ts 有不再推荐 |
+- REQ-D3-14 | 分发侠 | 舒服美观可访问(WCAG2.2 AA) | 四仓均已引入 axe smoke(serious/critical 为 0);axe 只查 DOM,对比度/点击区/焦点环未验,不是 WCAG 2.2 AA 认证 | axe-smoke 存在 |
+- REQ-D3-16 | 分发侠 | 真实UI验收(4产品×5人×7天×2尺寸≥280首页状态+原生真机) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 无原生真机×5人×7天截图证据 |
+- REQ-D3-17 | 分发侠 | PDF与Word报告排版(独立模板;逐页渲染) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 报告模板未逐页渲染验证 |
+- REQ-D3-19 | 分发侠 | 每产品5类用户连续7天UI验收(20用户/140用户日) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 同REQ-D3-16 |
+- REQ-D3-P | 分发侠 | P0身份归属/支付权益账本/语言与数据出口隔离/过期资料与高风险输出;P1每产品一条完整价值链;P2个性化+7天+渲染;P3生产迁移/真实支付退款/负载监控/回滚 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 跨产品总纲 |
+- REQ-D6-04 | 分发侠 | 删除网页端-合并/恢复/apps三历史目录,apps/保留;门禁不得恢复 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 网页端-合并/网页端-恢复已不存在;仓库根仍有网页端-国内版 |
+- REQ-D6-05 | 分发侠 | 每日AI成本预算默认140元;文生图每张2500令牌 | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | ai.service.ts 国内 AI_TENANT_DAILY_BUDGET_CNY 默认 140 元 |
+- REQ-R5X-3 | 分发侠 | 顺时注册表v1.3.0删enterprise;趋势与CSV关闭,导出仅json | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 不在 contentflow 仓库 |
+- REQ-R5X-5 | 分发侠 | 新能源席位1/1/3/10/10(废D5草案5/20) | 展示与注册表不一致,代码可改 | 不在 contentflow 仓库 |
+- REQ-R5X-6 | 分发侠 | 见己额度20/60(废D4 30/80) | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | 不在 contentflow 仓库 |
+- REQ-D4S-13 | 分发侠 | 未开通OAuth不得写自动发布 | re-traced at head. | 未改 |
+- REQ-D4S-17 | 分发侠 | O-3主体级红线回放集0泄漏 | re-traced at head. | 未改 |
+- REQ-D4S-18 | 分发侠 | O-4每晚截图门禁五身份×两版本(OpenClaw自动) | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 未见每晚 5 身份截图门禁 |
+- REQ-D4S-19 | 分发侠 | O-5代码卫生 | jianji 部分已清 | 不在本仓的 .bak 清理 |
+- REQ-D4S-20 | 分发侠 | O-6可观测性与成本护栏(按档日成本上限) | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | ai.service.ts 与 ai-entitlement-enforcement.spec.ts 有按档 AI 额度 |
+- B2-P1007-5 | 分发侠 | 不得删除或隐藏任何"AI生成"标识;不提交db/密钥 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | AIGC 标识存在;是否有删除需逐提交审计 |
+- B2-R1013-10 | 分发侠 | 工作室显示真实月AI额度;视频生成"暂未开放";发布中心搜索筛选批量重试导出日志可用中文原因;审核流草稿→提交→他人通过/驳回须写原因,作者不能自审,单人工作区二次确认留痕;价目按官方,去无出处汇率 | 发布中心导出日志未核 | 未改 |
+- B2-M21-5 | 分发侠 | 团队邀请上线前修好,不通则Team暂停售卖 | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | team.service.ts 曾直接抛团队邀请通道尚未配置 |
+- B2-F05-01 | 分发侠 | 违禁词三层(词库+白名单语境+人工复核),合规黄金样例200条召回≥95%误报≤5% | 200 样本召回、25 天复核提醒未核 | domestic-content-compliance.ts 规则包 |
+- B2-F05-02 | 分发侠 | 用户/工作区加industry/job_role/growth_stage/province,注册三问写后端;首页按维度排序 | 注册三问写后端并参与排序已做;节假日/节气排序与 5 类用户首页顺序未验 | schema.prisma industry/job_role/growth_stage |
+- B2-F05-03 | 分发侠 | 发布页常驻"能自动发/需手动确认"卡;App错误码中文映射;预算超限中文提示 | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | api-error.ts 中文原因;发布页常驻卡未核 |
+- B2-F05-06 | 分发侠 | 通义万相临时链接24h失效→生成后立即转存境内对象存储 | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | ai-content-label.ts 有标识;转存未找到 |
+- B2-F05-07 | 分发侠 | 导航收成6项;375宽无横向溢出;明暗默认跟随系统;WCAG AA | 导航已收 6 项;明暗跟随系统未核 | primary-nav.ts 六项 |
+- B2-F05-09 | 分发侠 | 截图脚本指向生产工作树并纳入CI;Flutter App模拟器截图 | 截图已入 CI;DB/种子/登录态与 Flutter 模拟器截图未见 | screen-render.yml |
+- B2-D4-FF-2-1 | 分发侠 | 每平台内容适配卡(字数/标题/封面比例/话题/禁用写法/广告标注) | re-traced at head. | 未改 |
+- B2-D4-FF-3-1 | 分发侠 | 合规过期横幅仅管理员可见;普通用户红黄绿+一句话+一键替换 | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | ComplianceReviewNotice.tsx |
+- B2-D4-FF-7-1 | 分发侠 | 规则来源注册表+每周抓取;国内≥15、国际≥10来源均有效且reviewed_by | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | growth-rag/registry.ts |
+- B2-D4-FF-8-1 | 分发侠 | 热点卡显示抓取时间与平台;规则过期进入保守模式 | 沿用账本：引用文件自上次复核基线到当前 main 未变动 | hot.service.ts |
+- B2-D4-FF-9-1 | 分发侠 | AI图片/视频标识收敛到后端;任意下载出口可检测 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | ai-content-label.ts;下载出口检测未找到 |
+- B2-D4-FF-11-1 | 分发侠 | 12场景矩阵每晚全绿 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 无夜间 12 场景矩阵 CI |
+- B2-D4-FF-12-2 | 分发侠 | studio 文案改为与人工确认发布一致;永久禁止小红书等自动发布 | re-traced at head. | 未改 |
+- B2-D4-FF-13-1 | 分发侠 | 工作台按行业×平台×角色个性化,注明原因 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 工作台个性化未见 |
+- B2-D4-FF-14-1 | 分发侠 | 同时最多1条横幅;状态色规范 | 沿用账本：此前即未能取得证据 | ComplianceReviewNotice 常驻横幅 |
+- B2-D4-FF-16-1 | 分发侠 | 每晚五身份截图+文本扫描+控制台错误告警 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 无夜间五身份截图 CI |
+- B2-D4-FF-17-1 | 分发侠 | 合规审计/月度报告PDF/Word导出 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | publish-log.ts CSV;PDF/Word 未见 |
+- B2-D4-FF-18-1 | 分发侠 | 技能元数据method/sources/version/reviewed_by | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 技能元数据未逐项核 |
+- B10-021 | 分发侠 | 2026-09-30上线前改进建议P0八项 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 历史改进建议 |
+- B11-002 | 分发侠 | 宣称抖音/小红书/视频号/B站/微博等一键分发 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | adapter isLive=false;人工确认链路存在 |
+- B11-004 | 分发侠 | V1路线图要求签到/积分商城/任务联动/成就后端对接 | re-traced at head. | 未改 |
+- B11-005 | 分发侠 | 19项质量闸门 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 验收标准汇编 |
+- B11-008 | 分发侠 | ios-cn/ios-global仍为Flutter默认README | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 产品 README 未写清 |
+- B11-009 | 分发侠 | skills目录残片已删;无RAG时必须返回无资料状态 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 与 RAG 无来源失败策略同簇 |
+- B11-011 | 分发侠 | API迁移/架构文档描述早期 Nest+Supabase | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 现行代码在 runtime/ |
+- B12-002 | 分发侠 | 国内去Supabase/Fal;图片改通义;语音字幕视频国内501 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | market-routing 禁 OpenRouter |
+- B12-003 | 分发侠 | 修复用户接口泄露password_hash、补注销/导出 | 退款规则待用户 | 未改 |
+- B13-002 | 分发侠 | 第三版批注定义完成=真环境+闭环+会红门禁 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 方法论 |
+- B13-005 | 分发侠 | DIGEST定义文档权威顺序 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | 摘要索引 |
+- U-流-INDEP | ContentFlow | 国际版独立设计（web-int + Flutter global），全英文 | — | 见流1/流4/流9/流11 |
+- XG-流13 | ContentFlow | 「What to do today」按角色/平台/时区/发布记录生成 | — | 11-24 实测只两种且一种错 | contentflow#172（未合并）
+- XG-流11 | ContentFlow | 内部枚举换成用户英文 | — | workspace-records.ts「Stored follower count」 | contentflow#171（未合并）
+- XG-流10 | ContentFlow | 移动端 Terms 不溢出、表格不词内断行 | — | 11-24 实测 Terms 溢出到 703px | contentflow#170（未合并）
+- XG-流9 | ContentFlow | 按用户时区统计与显示 | 时区写死 | analytics.service.ts timezone Asia/Shanghai | contentflow#169（未合并）
+- XG-流8 | ContentFlow | 鼓励语按真实数据；待办计数正确 | — | 11-24 实测发布 0 仍显示 Nice rhythm | contentflow#168（未合并）
+- XG-流7 | ContentFlow | 合规拦截与服务故障分开文案 | 错误码表 | 11-24 实测两者同一句 | contentflow#157（未合并）
+- XG-流6 | ContentFlow | risk 时 passed=false；要求去 AI 标识必拦；原因不截断；市场清单补 EU | 判定逻辑 | international-content-compliance.ts | contentflow#151（未合并）
+- XG-流2 | ContentFlow | Settings 有 Plan 区；/users/me 与 /billing/subscription 一致 | 单一权益源+Plan 区 | 11-24 实测额度不一致 | contentflow#144（未合并）
+- XG-流1 | ContentFlow | 英文契约在写库前校验；Library 对坏数据容错；桩模式返回英文示例 | 校验顺序 | 中文草稿被拦但已写库 | contentflow#148（未合并）
+- REQ-C03 | ContentFlow | 内容包：一次产出 10 标题+正文脚本+多版 AI 封面 | 沿用账本：未引用具体代码路径，本轮未重新追溯 | content-pack 10标题;多版封面闭环未复核 |
+- REQ-C04 | ContentFlow | 多平台自动分发 | 需平台开放平台资质(外部) | adapters isLive=false |
+- REQ-C06 | ContentFlow | 排期/日历/发布任务与状态流转 | 状态流转未复测 | 未改 |
+- REQ-C08 | ContentFlow | AI 额度按套餐真执行，防并发超用 | 沿用账本 | usage.service.ts checkQuota |
+- REQ-C12 | ContentFlow | 内容审核流：作者不能自审 | 沿用账本 | 本轮未复测自审拦截 |
+- REQ-C14 | ContentFlow | Developer API：API Key + Webhook + Playground | Playground 未核 | 未改 |
+- REQ-C15 | ContentFlow | 数据分析真实化 | 沿用账本 | no-fabricated-data.spec.ts;平台真实数据依赖外部授权 |
+- REQ-C16 | ContentFlow | 热点/爆款拆解真实数据 | 沿用账本 | hot.service.ts 热点数据源尚未接入 |
+- REQ-C17 | ContentFlow | 合规检查：违禁词/广告标识/AI 生成标识不丢失 | AI 标识逐出口未验 | domestic-content-compliance.ts |
+- REQ-C18 | ContentFlow | 国内只接境内模型 | 沿用账本 | market-routing.ts 国内 useOpenRouter=false |
+- REQ-C19 | ContentFlow | 国际站独立设计+Privacy/Terms/Cookie 不死链 | Cookie/Privacy 死链未逐一验 | web-int legal pages |
+- REQ-C21 | ContentFlow | 支付闭环 | 无真实支付 | 未改 |
+- REQ-C22 | ContentFlow | Skills 能力中心 | re-traced at head. | 未改 |
+- REQ-C23 | ContentFlow | RAG/规则来源时效 | 模型价目仍待核 | rag-policy.service.ts |
+- REQ-C24 | ContentFlow | 个性化首页/五用户七天体验 | 个性化排序已接;五用户七天体验仍为演示页 | feed.ts |
+- B2-D4-FF-2-1 | ContentFlow | 每平台内容适配卡 | re-traced at head. | 未改 |
+- B2-D4-FF-5-1 | ContentFlow | web-int补Privacy/Terms/Cookie;闭环到手动发布清单 | 沿用账本 | privacy/page.tsx Cookies 段落 |
+- B2-D4-FF-7-1 | ContentFlow | 规则来源注册表+每周抓取 | 沿用账本 | growth-rag/registry.ts |
+- B2-D4-FF-11-1 | ContentFlow | 12场景矩阵每晚全绿 | 沿用账本 | 无夜间 12 场景矩阵 CI |
+- B2-D4-FF-16-1 | ContentFlow | 每晚五身份截图+控制台错误告警 | 沿用账本 | 无夜间五身份截图 CI |
+- B10-022 | ContentFlow | android-global README仍为Flutter默认模板 | 沿用账本 | README 未产品化 |
+- B11-005 | ContentFlow | 19项质量闸门 | 沿用账本 | 验收标准汇编 |
+- B11-008 | ContentFlow | ios README 仍为 Flutter 默认 | 沿用账本 | 产品 README 未写清 |
+- B13-005 | ContentFlow | DIGEST 文档权威顺序 | 沿用账本 | 摘要索引 |
