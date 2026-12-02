@@ -135,7 +135,8 @@ d('AccountErasureService × PostgreSQL', () => {
     // 依法保留
     expect(await count(`SELECT count(*) n FROM "PaymentOrder" WHERE tenant_id = $1`, a.tenant)).toBe(1);
     expect(await count(`SELECT count(*) n FROM "Subscription" WHERE tenant_id = $1`, a.tenant)).toBe(1);
-    expect(await count(`SELECT count(*) n FROM "ActivityLog" WHERE tenant_id = $1`, a.tenant)).toBe(1);
+    expect(await count(`SELECT count(*) n FROM "ActivityLog" WHERE tenant_id = $1`, a.tenant)).toBe(2);
+    expect((await q(`SELECT action, details FROM "ActivityLog" WHERE tenant_id = $1 AND action = 'account.erase'`, a.tenant))[0].action).toBe('account.erase');
     expect(await count(`SELECT count(*) n FROM "UsageRecord" WHERE tenant_id = $1`, a.tenant)).toBe(1);
     expect((await q(`SELECT status, cancel_at_period_end FROM "Subscription" WHERE tenant_id = $1`, a.tenant))[0]).toEqual({ status: 'cancelled', cancel_at_period_end: true });
 

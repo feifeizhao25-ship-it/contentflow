@@ -9,6 +9,7 @@ export const PLATFORM_NAMES: Record<string, string> = {
   kuaishou: '快手',
 };
 import { PrismaService } from '../../database/prisma.service';
+import { writeOperationAudit } from '../../common/operation-audit';
 import { TenantService } from '../tenant/tenant.service';
 
 @Injectable()
@@ -44,11 +45,21 @@ export class AccountService {
     return account;
   }
 
-  async delete(id: string, tenantId: string) {
-    return this.prisma.platformAccount.update({
+  async delete(id: string, tenantId: string, actorId?: string) {
+    const account = await this.prisma.platformAccount.update({
       where: { id, tenant_id: tenantId },
       data: { status: 'deleted' },
     });
+    await writeOperationAudit(this.prisma, {
+      tenantId,
+      actorId,
+      action: 'account.unbind',
+      targetType: 'platform_account',
+      targetId: id,
+      result: 'ok',
+      detail: { platform: account.platform },
+    });
+    return account;
   }
 
   /**
