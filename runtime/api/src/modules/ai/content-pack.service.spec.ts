@@ -157,11 +157,15 @@ describe('ContentPackService token accounting', () => {
     expect(compliance.scrubOutput).toHaveBeenCalled();
   });
 
-  it('B28: without avoidTerms the prompts carry no avoid line', async () => {
+  it('第一次生成就告诉模型避开会被拦下的用语，重试用语另说', async () => {
     ai.generateTitlesWithUsage.mockResolvedValue({ titles: ['一个标题'], usage: { total_tokens: 10 } });
     ai.generateTextForMarket.mockResolvedValue({ content: '正文', usage: { total_tokens: 20 } });
     await service.generatePack('tenant-1', { topic: '护肤' });
-    expect(ai.generateTextForMarket.mock.calls[0][0].prompt).not.toContain('不得出现这些词');
+    const prompt = ai.generateTextForMarket.mock.calls[0][0].prompt as string;
+    expect(prompt).toContain('治愈系');
+    expect(prompt).toContain('「根治」');
+    expect(prompt).not.toContain('不得出现这些词');
+    expect(ai.generateTitlesWithUsage.mock.calls[0][3]).toContain('「根治」');
   });
 
   it('labels the script as AI-generated and attaches media metadata', async () => {

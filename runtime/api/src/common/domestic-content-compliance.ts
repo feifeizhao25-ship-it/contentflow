@@ -479,6 +479,27 @@ export const DOMESTIC_NOT_CHECKED: readonly string[] = [
   '你写的数据和功效有没有证据支持',
 ];
 
+/**
+ * 「治愈系」是氛围说法，不是疾病疗效。
+ * 复算：文本「治愈系台灯」含 1 次「治愈」，全部落在「治愈系」里，去掉后剩 0 次，不拦。
+ * 「保证治愈」含 1 次「治愈」且后面不是「系」，仍拦。
+ * 「治愈系，也能治愈感冒」去掉「治愈系」后还剩「治愈」，仍拦。
+ */
+const CURE_MOOD = '治愈系';
+
+export function plainTermHits(normalized: string, term: string): boolean {
+  const needle = term.toLowerCase();
+  if (needle !== '治愈') return normalized.includes(needle);
+  const rest = normalized.split(CURE_MOOD).join('');
+  return rest.includes(needle);
+}
+
+/** 第一次生成就告诉模型哪些用语会被拦。重试时另附上一版命中的词。 */
+export function firstGenerationAvoidanceLine(): string {
+  const terms = [...new Set(RULES.flatMap((rule) => rule.terms))].filter((term) => term && term !== '治愈');
+  return ` 标题和正文不要使用这些会被发布前检查拦下的用语：${terms.map((term) => `「${term}」`).join('、')}。不要把商品写成能治愈疾病；「治愈系」只表示氛围，可以使用。`;
+}
+
 export function countHits(hits: ReadonlyArray<{ severity: 'block' | 'review' }>) {
   const block = hits.filter((h) => h.severity === 'block').length;
   const review = hits.filter((h) => h.severity === 'review').length;
@@ -492,7 +513,7 @@ export function evaluateDomesticContent(content: string, options?: { conservativ
     const details = rule.structuredTerms ? matchStructuredTerms(content, rule.structuredTerms) : [];
     const matchedTerms = rule.structuredTerms
       ? details.map((detail) => detail.term)
-      : rule.terms.filter((term) => normalized.includes(term.toLowerCase()));
+      : rule.terms.filter((term) => plainTermHits(normalized, term));
     return matchedTerms.length ? [{
       gate: rule.gate,
       ruleId: rule.ruleId,

@@ -19,6 +19,17 @@ describe('domestic content six-gate compliance', () => {
     ]);
   });
 
+  it('治愈系不被裸词「治愈」整篇拦下，疾病疗效仍然拦下', () => {
+    const mood = evaluateDomesticContent('这盏台灯是治愈系，适合晚上看书');
+    expect(mood.hits.some((hit) => hit.matchedTerms.includes('治愈'))).toBe(false);
+    expect(mood.passed).toBe(true);
+    const disease = evaluateDomesticContent('这款药能治愈高血压');
+    expect(disease.passed).toBe(false);
+    expect(disease.hits.some((hit) => hit.matchedTerms.includes('治愈'))).toBe(true);
+    const mixed = evaluateDomesticContent('治愈系短片，号称能治愈感冒');
+    expect(mixed.hits.some((hit) => hit.matchedTerms.includes('治愈'))).toBe(true);
+  });
+
   it('returns versioned, sourced hits in gate order', () => {
     const result = evaluateDomesticContent('刷单稳赚，未经授权搬运，保证治愈');
     expect(result.passed).toBe(false);
