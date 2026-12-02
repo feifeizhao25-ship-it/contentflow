@@ -2,7 +2,7 @@
  * 业务操作审计。只记动作、对象和结果，不记口令、令牌、授权密文或支付链接。
  */
 
-const SECRET_KEY = /password|token|secret|authorization|cookie|credential|api[_-]?key/i;
+const SECRET_KEY = /password|token|secret|authorization|cookie|credential|api[_-]?key|encrypted|cipher/i;
 
 export interface OperationAuditEvent {
   tenantId: string;
