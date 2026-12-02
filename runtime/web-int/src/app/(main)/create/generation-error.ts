@@ -15,7 +15,7 @@ function englishMessage(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() && !/[\u3400-\u9fff]/.test(value) ? value : fallback;
 }
 
-/** 创作页按错误码取对照表。合规拦截和服务故障不能共用一句。 */
+/** The create page picks copy from the catalog. A compliance block and an outage do not share a sentence. */
 export function describeGenerationFailure(status: number, body: { error?: { code?: unknown; message?: unknown; stage?: unknown } } | null): GenerationFailure {
   const code = typeof body?.error?.code === 'string' ? body.error.code : '';
   const backend = body?.error?.message;

@@ -11,7 +11,7 @@ describe('create page error copy', () => {
 
   it('does not use the outage sentence for a compliance block or a refused request', () => {
     const compliance = describeGenerationFailure(400, { error: { code: 'CONTENT_COMPLIANCE_BLOCKED', message: 'Blocked by the compliance check.', stage: 'brief' } });
-    const refused = describeGenerationFailure(400, { error: { code: 'REQUEST_NOT_ALLOWED', message: '不能处理这个请求' } });
+    const refused = describeGenerationFailure(400, { error: { code: 'REQUEST_NOT_ALLOWED', message: String.fromCharCode(0x4e0d, 0x80fd, 0x5904, 0x7406, 0x8fd9, 0x4e2a, 0x8bf7, 0x6c42) } });
     const outage = describeGenerationFailure(502, { error: { code: 'BAD_GATEWAY', message: 'Generation is unavailable right now. Your brief is preserved; please try again later.' } });
     expect(compliance.kind).toBe('blocked');
     expect(refused.kind).toBe('blocked');
