@@ -169,16 +169,20 @@ import UIKit
       emit(type: "error", text: "no-chinese-voice")
       return
     }
+    // AVSpeechSynthesizer.speak(_:) returns Void and cannot report a failure,
+    // so it must not be used as a condition (that broke the iOS build).
+    // Playback failures surface through the delegate (didCancel -> speak-done).
     var start = trimmed.startIndex
-    var queued = false
+    var queued = 0
     while start < trimmed.endIndex {
       let end = trimmed.index(start, offsetBy: 3000, limitedBy: trimmed.endIndex) ?? trimmed.endIndex
       let utterance = AVSpeechUtterance(string: String(trimmed[start..<end]))
       utterance.voice = voice
-      if synthesizer.speak(utterance) { queued = true }
+      synthesizer.speak(utterance)
+      queued += 1
       start = end
     }
-    if !queued {
+    if queued == 0 {
       emit(type: "error", text: "speak-failed")
       return
     }
