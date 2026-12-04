@@ -195,6 +195,33 @@ jobs:
           flutter build apk --release --no-pub
           --dart-define=API_BASE_URL=https://contentflow-ci.invalid/api/v1
 
+  ios-compile:
+    # P0-02: the Linux "Flutter ios-*" jobs above never compile Swift, so a
+    # broken AppDelegate.swift reached main. This job compiles both iOS apps
+    # in Release mode (no signing) on macOS and fails on any Swift error.
+    name: iOS Release compile ${{ matrix.edition }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [ios-cn, ios-global]
+    defaults:
+      run:
+        working-directory: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build iOS release (no codesign)
+        run: >-
+          flutter build ios --release --no-codesign --no-pub
+          --dart-define=API_BASE_URL=https://contentflow-ci.invalid/api/v1
+
   language-and-rag-contracts:
     name: Language and RAG contracts
     runs-on: ubuntu-latest
