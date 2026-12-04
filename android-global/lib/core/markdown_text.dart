@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// 模型返回的 Markdown 在 App 里排版显示，不再把「# 标题」「**加粗**」等符号原样露给用户（P0-14）。
+/// Renders model-generated Markdown as formatted text so users no longer see raw "# heading" or "**bold**" markers (P0-14).
 ///
-/// 只支持生成结果里常见的子集：标题（#～######）、无序/有序列表、引用、分隔线、代码块，
-/// 行内的 **加粗**、*斜体*/_斜体_、`代码`、[文字](链接)（只显示文字）。不引入第三方包。
+/// Supports the subset that generated content commonly uses: headings (# to ######), bullet/numbered lists, quotes, rules, code blocks,
+/// and inline **bold**, *italic*/_italic_, `code`, [text](link) (text only). No third-party package.
 class MarkdownText extends StatelessWidget {
   const MarkdownText(this.source, {super.key, this.style});
 
@@ -103,7 +103,7 @@ class MarkdownText extends StatelessWidget {
 
 final _inline = RegExp(r'\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`|\[([^\]]+)\]\([^)]*\)|(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?!\w)|(?<![\w_])_(?!\s)(.+?)(?<!\s)_(?![\w_])');
 
-/// 行内标记转成样式，标记符号本身不显示。
+/// Converts inline markers into styles; the marker characters themselves are not shown.
 List<InlineSpan> inlineSpans(String text, TextStyle base) {
   final spans = <InlineSpan>[];
   var last = 0;
@@ -124,7 +124,7 @@ List<InlineSpan> inlineSpans(String text, TextStyle base) {
   return spans;
 }
 
-/// 朗读、复制用的纯文本：去掉 Markdown 符号，保留文字和换行。
+/// Plain text for read-aloud and copy: strips Markdown markers, keeps words and line breaks.
 String plainFromMarkdown(String source) {
   final out = <String>[];
   for (final raw in source.replaceAll('\r\n', '\n').split('\n')) {
