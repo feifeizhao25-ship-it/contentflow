@@ -10,6 +10,7 @@ import 'platform_options.dart';
 import 'generate_status.dart';
 import 'market_options.dart';
 import '../voice/voice.dart';
+import '../../core/markdown_text.dart';
 
 class CreateScreen extends ConsumerStatefulWidget {
   const CreateScreen({super.key});
@@ -325,13 +326,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(entry.value)),
+                      Expanded(child: MarkdownText(entry.value)),
                     ],
                   ),
                 );
               }).toList(),
             ),
-            speak: pack.titles.join('\n'),
+            speak: plainFromMarkdown(pack.titles.join('\n')),
           ),
 
           if (pack.hooks.isNotEmpty) ...[
@@ -349,13 +350,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                       children: [
                         const Icon(Icons.bolt, color: Colors.orange, size: 18),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(hook)),
+                        Expanded(child: MarkdownText(hook)),
                       ],
                     ),
                   );
                 }).toList(),
               ),
-              speak: pack.hooks.join('\n'),
+              speak: plainFromMarkdown(pack.hooks.join('\n')),
             ),
           ],
 
@@ -370,9 +371,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               decoration: BoxDecoration(
                 border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5), width: 3)),
               ),
-              child: Text(pack.script, style: const TextStyle(fontSize: 15, height: 1.7)),
+              child: MarkdownText(pack.script, style: const TextStyle(fontSize: 15, height: 1.7)),
             ),
-            speak: pack.script,
+            speak: plainFromMarkdown(pack.script),
           ),
 
           if (pack.hashtags.isNotEmpty) ...[
