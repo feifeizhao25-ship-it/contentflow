@@ -27,6 +27,27 @@ function planDefaults(definition: PlanDefinition | ChinaPlanDefinition) {
   };
 }
 
+/**
+ * 付费档未到期：购买快照只有在比免费档更高（或为 -1 不限）时才算付费快照并覆盖档位表默认值。
+ * 注册时写进 tenant.limits 的免费额度残留（不高于免费档）不能盖住付费档，否则付费用户拿到的额度
+ * 与免费相同（诊断 P0-11 / N5）。档位表数字本身不在这里改。
+ */
+function paidLimits(
+  defaults: Record<string, number>,
+  stored: Record<string, number>,
+  free: Record<string, number>,
+) {
+  const limits: Record<string, number> = { ...defaults };
+  for (const [key, value] of Object.entries(stored)) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    const freeValue = free[key];
+    if (!(key in defaults) || value === -1 || typeof freeValue !== 'number' || value > freeValue) {
+      limits[key] = value;
+    }
+  }
+  return limits;
+}
+
 export function effectiveEntitlements(tenant: TenantEntitlements, now = Date.now()) {
   const plans = process.env.MARKET_REGION === 'global' ? PLANS : CN_PLANS;
   const expiry = tenant.plan_expires_at ? new Date(tenant.plan_expires_at).getTime() : null;
@@ -38,6 +59,10 @@ export function effectiveEntitlements(tenant: TenantEntitlements, now = Date.now
   const stored = (tenant.limits && typeof tenant.limits === 'object' && !Array.isArray(tenant.limits)
     ? tenant.limits
     : {}) as Record<string, number>;
-  const limits: Record<string, number> = expired ? { ...defaults } : { ...defaults, ...stored };
+  const limits: Record<string, number> = expired
+    ? { ...defaults }
+    : definition.id === plans[0].id
+      ? { ...defaults, ...stored }
+      : paidLimits(defaults, stored, planDefaults(plans[0]));
   return { plan, purchasedPlan, expired, limits };
 }

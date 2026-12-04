@@ -43,9 +43,10 @@ describe('本月 AI 额度：界面显示与接口拦截同一来源', () => {
     });
   }
 
+  // P0-11 起付费档不再接受低于免费档的 limits 残留，这里用免费档的自定义上限 5000 测预占口径。
   it('预占中的令牌算进已用，界面剩余和接口闸门一致', async () => {
     const prisma: any = {
-      tenant: { findUnique: jest.fn().mockResolvedValue({ plan: 'pro', plan_expires_at: new Date(Date.now() + 86400000), limits: { max_ai_tokens_monthly: 5000 } }) },
+      tenant: { findUnique: jest.fn().mockResolvedValue({ plan: 'free', limits: { max_ai_tokens_monthly: 5000 } }) },
       usageMeter: { findFirst: jest.fn().mockResolvedValue({ ai_tokens: 1000, ai_tokens_reserved: 4000 }) },
     };
     const shown = await new BillingController(prisma, {} as any).getSubscription({ user: { tenantId: 't1' } });
