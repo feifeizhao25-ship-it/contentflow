@@ -72,8 +72,9 @@ function createQuotaDb(limit: number) {
     throw new Error(`unexpected sql: ${sql}`);
   };
 
+  // P0-11 起付费档不再接受低于免费档的 limits 残留；这里测预占口径，用免费档的自定义上限。
   const api: any = {
-    tenant: { findUnique: async () => ({ id: 't', plan: 'pro', plan_expires_at: null, limits: { max_ai_tokens_monthly: limit } }) },
+    tenant: { findUnique: async () => ({ id: 't', plan: 'free', plan_expires_at: null, limits: { max_ai_tokens_monthly: limit } }) },
     usageMeter: {
       findFirst: async ({ where }: any) => {
         const meter = meters.get(meterKey(where.tenant_id, where.period));
