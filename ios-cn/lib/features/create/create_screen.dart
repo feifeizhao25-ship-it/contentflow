@@ -10,6 +10,7 @@ import 'generate_status.dart';
 import '../voice/voice.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
+import '../../core/markdown_text.dart';
 
 class CreateScreen extends ConsumerStatefulWidget {
   const CreateScreen({super.key});
@@ -332,13 +333,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(entry.value, style: const TextStyle(fontSize: 15, height: 1.55))),
+                      Expanded(child: MarkdownText(entry.value, style: const TextStyle(fontSize: 15, height: 1.55))),
                     ],
                   ),
                 );
               }).toList(),
             ),
-            speak: pack.titles.join('\n'),
+            speak: plainFromMarkdown(pack.titles.join('\n')),
           ),
 
           const SizedBox(height: 16),
@@ -355,13 +356,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                     children: [
                       const Icon(Icons.bolt, color: Colors.orange, size: 18),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(hook, style: const TextStyle(fontSize: 15, height: 1.55))),
+                      Expanded(child: MarkdownText(hook, style: const TextStyle(fontSize: 15, height: 1.55))),
                     ],
                   ),
                 );
               }).toList(),
             ),
-            speak: pack.hooks.join('\n'),
+            speak: plainFromMarkdown(pack.hooks.join('\n')),
           ),
 
           const SizedBox(height: 16),
@@ -375,9 +376,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               decoration: BoxDecoration(
                 border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5), width: 3)),
               ),
-              child: Text(pack.script, style: const TextStyle(fontSize: 15, height: 1.75)),
+              child: MarkdownText(pack.script, style: const TextStyle(fontSize: 15, height: 1.75)),
             ),
-            speak: pack.script,
+            speak: plainFromMarkdown(pack.script),
           ),
 
           const SizedBox(height: 16),
