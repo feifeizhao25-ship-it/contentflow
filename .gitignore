@@ -46,3 +46,6 @@ GoogleService-Info.plist
 **/ios/Flutter/Generated.xcconfig
 **/ios/Flutter/flutter_export_environment.sh
 **/ios/Runner/GeneratedPluginRegistrant.*
+
+# scripts/release_build.sh 产物
+release-out/
