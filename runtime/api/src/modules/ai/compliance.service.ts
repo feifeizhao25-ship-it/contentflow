@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
+import { evaluateDomesticContent, locateHitTerms } from '../../common/domestic-content-compliance';
 import { evaluateDomesticRequest } from '../../common/domestic-request-compliance';
 import { evaluateInternationalContent, evaluateInternationalRequest } from '../../common/international-content-compliance';
 import type { TargetMarket } from '../../common/target-market';
@@ -175,11 +175,14 @@ export class ComplianceService {
     if (!result.passed) {
       throw new BadRequestException({
         code: 'CONTENT_COMPLIANCE_BLOCKED',
-        message: `AI 生成的内容未通过发布前合规检查。命中规则：${describeBlockingHits(result.hits, false)}。请换个说法或调整主题后重试。这不是法律意见。`,
+        message: `AI 生成的内容未通过发布前合规检查。命中规则：${describeBlockingHits(result.hits, false)}。草稿已一并返回，请修改标出的位置后再用。这不是法律意见。`,
         ruleSetVersion: result.ruleSetVersion,
         level: result.level,
         disclaimer: result.disclaimer,
-        hits: result.hits,
+        // P0-13：被拦时把草稿和命中位置一起返回（仍是 400，不算生成成功，不可直接导出）。
+        hits: result.hits.map((hit) => ({ ...hit, positions: locateHitTerms(content, hit.matchedTerms) })),
+        draft: content,
+        draftExportable: false,
       });
     }
     return content;

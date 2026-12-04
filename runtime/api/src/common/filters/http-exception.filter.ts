@@ -49,10 +49,22 @@ function compliancePayload(resp: Record<string, any>, english = false) {
         const matchedTerms = Array.isArray(hit.matchedTerms)
           ? hit.matchedTerms.filter((t: unknown): t is string => typeof t === 'string' && t.length > 0 && t.length <= (english ? 60 : 30)).slice(0, 5)
           : [];
-        return [{ ruleId, severity, reason, ...(matchedTerms.length ? { matchedTerms } : {}) }];
+        // P0-13：命中位置（原文字符下标），只收 {term,index}，最多 10 个。
+        const positions = Array.isArray(hit.positions)
+          ? hit.positions
+              .filter((p: any) => p && typeof p.term === 'string' && p.term.length <= 30 && Number.isSafeInteger(p.index) && p.index >= 0)
+              .slice(0, 10)
+              .map((p: any) => ({ term: p.term, index: p.index }))
+          : [];
+        return [{ ruleId, severity, reason, ...(matchedTerms.length ? { matchedTerms } : {}), ...(positions.length ? { positions } : {}) }];
       })
     : [];
   if (!disclaimer && !level && !hits.length) return undefined;
+  // P0-13：国内版被拦时一并返回草稿（不可直接导出），让用户按命中位置修改。
+  const draft = !english && typeof resp.draft === 'string' && resp.draft.length > 0 && resp.draft.length <= 50000 ? resp.draft : undefined;
+  if (draft) {
+    return { ...(disclaimer ? { disclaimer } : {}), ...(level ? { level } : {}), ...(hits.length ? { hits } : {}), draft, draftExportable: false };
+  }
   // 国际版：中文字段被丢掉后只剩 level 时不单独返回，免得界面显示一个没有说明的等级。
   if (english && !disclaimer && !hits.length) return undefined;
   return { ...(disclaimer ? { disclaimer } : {}), ...(level ? { level } : {}), ...(hits.length ? { hits } : {}) };
