@@ -238,3 +238,39 @@ describe('国内版：校验消息去重', () => {
     expect(hit.severity).toBe('block');
   });
 });
+
+describe('P0-13 被拦时返回草稿与命中位置（国内版）', () => {
+  const previousRegion = process.env.MARKET_REGION;
+  afterEach(() => { process.env.MARKET_REGION = previousRegion; });
+
+  it('CONTENT_COMPLIANCE_BLOCKED 带 draft、draftExportable=false 和 positions', () => {
+    process.env.MARKET_REGION = 'cn';
+    const json = jest.fn();
+    const status = jest.fn();
+    new HttpExceptionFilter().catch(new BadRequestException({
+      code: 'CONTENT_COMPLIANCE_BLOCKED',
+      message: 'AI 生成的内容未通过发布前合规检查。',
+      level: 'violation',
+      disclaimer: '这不是法律意见。',
+      hits: [{ ruleId: 'CN-INDUSTRY-001', severity: 'block', reason: '疑似包含需要专项资质与证据复核的行业承诺', matchedTerms: ['根治'], positions: [{ term: '根治', index: 7 }] }],
+      draft: '喝这个汤可以根治老胃病。',
+      draftExportable: false,
+    }), hostFor(json, status));
+    const c = json.mock.calls[0][0].error.compliance;
+    expect(c.draft).toBe('喝这个汤可以根治老胃病。');
+    expect(c.draftExportable).toBe(false);
+    expect(c.hits[0].positions).toEqual([{ term: '根治', index: 7 }]);
+  });
+
+  it('国际版不带 draft', () => {
+    process.env.MARKET_REGION = 'global';
+    const json = jest.fn();
+    const status = jest.fn();
+    new HttpExceptionFilter().catch(new BadRequestException({
+      code: 'CONTENT_COMPLIANCE_BLOCKED', message: 'blocked', level: 'violation',
+      hits: [{ ruleId: 'GL-X-001', severity: 'block', reason: 'Matched.', matchedTerms: ['cure'] }],
+      draft: 'This tea will cure everything.',
+    }), hostFor(json, status));
+    expect(JSON.stringify(json.mock.calls[0][0])).not.toContain('This tea will cure');
+  });
+});

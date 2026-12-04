@@ -506,11 +506,84 @@ export function countHits(hits: ReadonlyArray<{ severity: 'block' | 'review' }>)
   return { block, review, total: hits.length };
 }
 
+/**
+ * P0-13：模型常在正文或文末核对清单里写「避免使用「根治」「治愈」等绝对化用语」。
+ * 这是在提醒别用这些词，不是在用。只有「提醒动词 + 引号里的词 + 等…用语/说法/表述」
+ * 这一完整句式才算提及，扫描时把这一段换成等长空白（位置不变）。
+ * 「不要错过「根治糖尿病」的神药」没有「…用语/说法」收尾，不算提及，照拦。
+ */
+const AVOID_CUE = '(?:避免|不要|不得|禁止|切勿|切忌|勿|慎用|不使用|不用|别用|不能用|不可用|不宜用|杜绝|不能出现|不要出现|避免出现|不出现|也别用|也不要用|也别)';
+/** 「别说/不能说/不要写」后面直接跟引号：说的是「别这么说」。 */
+const SAY_CUE = '(?:别说|不要说|不能说|不可说|别写|不要写|不能写|也别说|也不要说|也不能说|不说|不写)';
+/** 核对清单里的提问：「是否出现……等用语？」「有没有……这类词？」「全文未出现……等用语」。 */
+const CHECK_CUE = '(?:是否|有没有|有无|未|没有)(?:\\*{0,2})(?:出现|使用|用了|使用了|含有|包含|写了|涉及)?了?';
+const MENTION_QUOTE = '[「“"‘『\'][^」”"’』\'\\n]{1,20}[」”"’』\']';
+const MENTION_LIST = `(?:${MENTION_QUOTE}[、，,和及与或/]?\\s?){1,12}`;
+const MENTION_NOUN = '(?:用语|用词|词语|词汇|字眼|字样|说法|表述|表达|词)';
+const MENTION_TAIL = `(?:等|这类|之类|这些|此类|这样的|一类|类)?[^\\n。，,；;！？「“"‘『']{0,14}?${MENTION_NOUN}`;
+/** 没有提醒动词时，只认「引号列表 + 等/这类/之类/此类/类 + …用语/说法/词」这种明确的元叙述。 */
+const META_TAIL = `(?:等|这类|之类|此类|类)[^\\n。，,；;！？「“"‘『']{0,14}?${MENTION_NOUN}`;
+/** 不带引号的并列词：「是否出现疾病治疗、治愈、疗效等医疗用语」。必须以「等…用语/说法」收尾。 */
+const BARE_LIST = '(?:[^\\s、，,。；;？?！!“”"「」『』‘’\']{1,8}、){1,8}[^\\s、，,。；;？?！!“”"「」『』‘’\']{1,8}';
+const BARE_TAIL = `等[^\\n。，,；;！？「“"‘『']{0,14}?${MENTION_NOUN}`;
+/**
+ * 核对清单里的反问：「是否……或把护理建议包装成“治疗”“根治”？」。
+ * 必须同一句里有「是否/有没有/有无」+ 审查动词（出现/使用/写成/包装成/宣传成/涉及/夸大…），且引号列表后紧跟问号。
+ * 「你是否也想“根治”？」没有审查动词，不算。
+ */
+const CHECK_QUESTION = `(?:是否|有没有|有无)[^。！？?\\n]{0,40}?(?:出现|使用|用了|写了|写成|说成|包装成|宣传成|涉及|夸大成|标榜)[^。！？?\\n]{0,12}?${MENTION_LIST}(?=(?:的情况|的情形|的说法|的表述|的字眼)?[？?])`;
+/**
+ * 避坑指导：「凡是宣传里出现"包治""根治"的，直接划掉」「看到写着“医用级”的直接绕开」。
+ * 必须以「的」+ 回避动作（划掉/绕开/别买/远离…）收尾；「只要看到“根治”的字样就放心买」不算。
+ */
+const AVOID_ACTION = '(?:划掉|绕开|避开|别买|不要买|不买|拉黑|跳过|远离|警惕|小心|别信|不要信|别碰|pass掉|排除)';
+const GUIDANCE = `(?:凡是|只要|看到|遇到|如果|一旦|但凡|别信|不要信)[^。！？?\\n]{0,12}?(?:出现|写着|写有|标着|标有|宣称|号称|打着|带有|含有)${MENTION_LIST}(?:等|这类|之类)?[^。！？?\\n「“"‘『']{0,10}?的[^。！？?\\n「“"‘『']{0,8}?${AVOID_ACTION}`;
+/** 举例：「如“治疗”“根治”等表述」「（如“治失眠”“降血压”）」。 */
+const EXAMPLE_CUE = '(?:如|例如|比如|像)';
+const AVOIDANCE_MENTION = new RegExp(
+  `${AVOID_CUE}(?:使用|出现|写|提及|用|含有|包含)?${MENTION_LIST}${MENTION_TAIL}` +
+  `|${CHECK_CUE}${MENTION_LIST}(?:${MENTION_TAIL})?` +
+  `|${SAY_CUE}[^。！？\\n「“"‘『']{0,8}${MENTION_LIST}` +
+  `|${EXAMPLE_CUE}${MENTION_LIST}${MENTION_TAIL}` +
+  `|[（(]${EXAMPLE_CUE}${MENTION_LIST}等?[）)]` +
+  `|${CHECK_QUESTION}` +
+  `|${GUIDANCE}` +
+  `|${MENTION_LIST}${META_TAIL}` +
+  `|(?:${AVOID_CUE}|${CHECK_CUE})${BARE_LIST}${BARE_TAIL}`,
+  'g',
+);
+
+export function stripAvoidanceMentions(text: string): string {
+  return String(text || '').replace(AVOIDANCE_MENTION, (m) => ' '.repeat(m.length));
+}
+
+/** P0-13：命中词在原文里的位置（已排除上面的「提及」段），每个词最多 5 处。 */
+export function locateHitTerms(content: string, terms: readonly string[]): Array<{ term: string; index: number }> {
+  const scan = stripAvoidanceMentions(String(content || '')).normalize('NFKC').toLowerCase();
+  const out: Array<{ term: string; index: number }> = [];
+  for (const term of terms) {
+    const needle = String(term || '').normalize('NFKC').toLowerCase();
+    if (!needle) continue;
+    let from = 0;
+    let n = 0;
+    while (n < 5) {
+      const i = scan.indexOf(needle, from);
+      if (i === -1) break;
+      out.push({ term, index: i });
+      from = i + needle.length;
+      n += 1;
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
 export function evaluateDomesticContent(content: string, options?: { conservative?: boolean; candidatePreview?: boolean }): DomesticComplianceResult {
-  const normalized = String(content || '').normalize('NFKC').toLowerCase();
+  // P0-13：词表与功效类检查只看去掉「提醒别用某词」段落后的正文；标识、披露类检查仍看原文。
+  const scan = stripAvoidanceMentions(String(content || ''));
+  const normalized = scan.normalize('NFKC').toLowerCase();
   const preview = candidatePreviewRequested(options);
   const hits: DomesticComplianceHit[] = RULES.flatMap((rule) => {
-    const details = rule.structuredTerms ? matchStructuredTerms(content, rule.structuredTerms) : [];
+    const details = rule.structuredTerms ? matchStructuredTerms(scan, rule.structuredTerms) : [];
     const matchedTerms = rule.structuredTerms
       ? details.map((detail) => detail.term)
       : rule.terms.filter((term) => plainTermHits(normalized, term));
@@ -527,7 +600,7 @@ export function evaluateDomesticContent(content: string, options?: { conservativ
       humanOverrideAllowed: rule.humanOverrideAllowed,
     }] : [];
   });
-  const extras = [checkAdDisclosure(content), checkEducationResultPromise(content), checkHealthClaim(content), checkHealthPageCommerce(content), checkInvestmentGuarantee(content), checkAbsoluteSafety(content), checkSyntheticLabel(content), ...checkReviewOnly(content), ...(preview ? matchCandidateRuleHits(content) : [])];
+  const extras = [checkAdDisclosure(content), checkEducationResultPromise(scan), checkHealthClaim(scan), checkHealthPageCommerce(scan), checkInvestmentGuarantee(scan), checkAbsoluteSafety(scan), checkSyntheticLabel(content), ...checkReviewOnly(content), ...(preview ? matchCandidateRuleHits(scan) : [])];
   const order = (gate: DomesticGateId) => DOMESTIC_GATE_ORDER_INTERNAL.indexOf(gate);
   for (const extra of extras) {
     if (!extra) continue;
