@@ -41,6 +41,18 @@ it('shows the used-up-today message for the product daily cap, with no retry and
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
+it('shows the same used-up-today message for the tenant daily budget (429 AI_DAILY_LIMIT), with no retry', async () => {
+  fetchMock.mockResolvedValue(response({ success: false, error: { code: 'AI_DAILY_LIMIT', message: 'Spent $123.45 of the $100 limit.' } }, 429));
+  render(<CreatePage />); submit();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent("Today's AI usage limit has been reached. Please try again tomorrow.");
+  expect(alert).toHaveAttribute('data-reason', 'daily_limit');
+  expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Generate review draft' })).toBeDisabled();
+  expect(document.body.textContent).not.toMatch(/[$¥￥€£]\s?\d/);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
 // 2026-11-22: Global /create runs the same brief precheck and draft post-check as the China viral flow.
 const blockedBody = (stage: string) => ({ success: false, error: { code: 'CONTENT_COMPLIANCE_BLOCKED', stage, message: stage === 'brief' ? 'This brief was not sent for generation. It matched pre-publish compliance rules: INTL-DISEASE-CLAIM.' : 'The generated draft was withheld.', compliance: { level: 'violation', hits: [{ ruleId: 'INTL-DISEASE-CLAIM', severity: 'block', reason: 'Claims to cure or treat a disease', matchedTerms: ['cures diabetes'] }] } } });
 it('shows a blocked brief with the rule and matched terms, and no draft', async () => {

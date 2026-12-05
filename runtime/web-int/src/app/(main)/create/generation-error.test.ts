@@ -46,6 +46,12 @@ describe('create page error copy', () => {
     expect(failure.message).not.toMatch(/retry/i);
     expect(failure.message).not.toMatch(/spent|limit\.$/i);
     expect(describeGenerationFailure(503, { error: { code: 'AI_UNAVAILABLE' } }).kind).toBe('outage');
-    expect(describeGenerationFailure(429, { error: { code: 'AI_DAILY_LIMIT' } }).kind).not.toBe('daily_limit');
+  });
+
+  it('answers the tenant daily budget (429 AI_DAILY_LIMIT) with the same fixed sentence, never an amount', () => {
+    const failure = describeGenerationFailure(429, { error: { code: 'AI_DAILY_LIMIT', message: 'Spent $123.45 of the $100 limit.' } });
+    expect(failure.kind).toBe('daily_limit');
+    expect(failure.message).toBe(AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+    expect(failure.message).not.toMatch(/[$\u00a5\uffe5\u20ac\u00a3]|\d/);
   });
 });

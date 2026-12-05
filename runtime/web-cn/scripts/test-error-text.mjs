@@ -133,10 +133,16 @@ await check('今日用量上限（503 AI_PRODUCT_DAILY_LIMIT）：固定中文�
   assert.match(AI_PRODUCT_DAILY_LIMIT_MESSAGE, /今天/);
   assert.match(AI_PRODUCT_DAILY_LIMIT_MESSAGE, /明天再试/);
   assert.doesNotMatch(AI_PRODUCT_DAILY_LIMIT_MESSAGE, /[¥￥$€£]|\d|元|重试|已生成/);
-  // 与月额度（QUOTA_EXHAUSTED）、服务故障是不同的句子；租户级 AI_DAILY_LIMIT 不受影响
+  // 与月额度（QUOTA_EXHAUSTED）、服务故障是不同的句子
   assert.notEqual(AI_PRODUCT_DAILY_LIMIT_MESSAGE, apiErrorText({ error: { code: 'AI_MONTHLY_QUOTA', message: 'quota' } }));
   assert.notEqual(AI_PRODUCT_DAILY_LIMIT_MESSAGE, apiErrorText({ error: { code: 'SERVICE_UNAVAILABLE', message: 'x' } }));
-  assert.equal(apiErrorText(envelope('今日 AI 用量已达上限，请明天再试', 'AI_DAILY_LIMIT')), '今日 AI 用量已达上限，请明天再试');
+});
+
+await check('租户级每日上限（429 AI_DAILY_LIMIT）：同样只显示固定中文，不带金额、不给重试', () => {
+  assert.equal(apiErrorText(envelope('今日 AI 用量已达上限，请明天再试', 'AI_DAILY_LIMIT')), AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+  assert.equal(apiErrorText(envelope('今日已花费 ¥123.45，上限 ¥100', 'AI_DAILY_LIMIT')), AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+  assert.equal(apiErrorText({ statusCode: 429, error: 'AI_DAILY_LIMIT', message: '今日已花费 ¥123.45' }), AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+  assert.equal(isDailyLimitError({ code: 'AI_DAILY_LIMIT', message: '今日 AI 用量已达上限，请明天再试' }), true);
 });
 
 await check('今日用量上限：apiClient 抛出 status 503 + code，isDailyLimitError 认得出（含经服务端路由转发后只剩文案的情形）', async () => {
