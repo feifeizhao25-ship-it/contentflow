@@ -1,6 +1,6 @@
 import { ERROR_CATALOG as apiCatalog } from '../../../../../api/src/common/error-catalog';
 import { ERROR_CATALOG } from '@/lib/error-catalog';
-import { describeGenerationFailure } from './generation-error';
+import { AI_PRODUCT_DAILY_LIMIT_MESSAGE, describeGenerationFailure } from './generation-error';
 
 describe('create page error copy', () => {
   it('uses the same English sentences as the API catalog', () => {
@@ -27,5 +27,31 @@ describe('create page error copy', () => {
     expect(describeGenerationFailure(401, { error: { code: 'UNAUTHORIZED' } }).message).toBe(ERROR_CATALOG.AUTHENTICATION_REQUIRED.en);
     expect(describeGenerationFailure(429, { error: { code: 'AI_MONTHLY_QUOTA', message: 'Monthly allowance reached.' } }).message).toBe('Monthly allowance reached.');
     expect(describeGenerationFailure(503, { error: { code: 'NOT_CONFIGURED' } }).message).toBe(ERROR_CATALOG.NOT_CONFIGURED.en);
+  });
+
+  it('answers the product daily cap with one fixed sentence: used up today, try tomorrow', () => {
+    const failure = describeGenerationFailure(503, { error: { code: 'AI_PRODUCT_DAILY_LIMIT', message: 'The AI service has reached its daily limit. Please try again tomorrow.' } });
+    expect(failure.kind).toBe('daily_limit');
+    expect(failure.message).toBe(AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+    expect(failure.message).toMatch(/today/i);
+    expect(failure.message).toMatch(/tomorrow/i);
+    // Not the outage sentence, not the monthly allowance sentence.
+    expect(failure.message).not.toBe(ERROR_CATALOG.SERVICE_UNAVAILABLE.en);
+    expect(failure.message).not.toBe(ERROR_CATALOG.QUOTA_EXHAUSTED.en);
+  });
+
+  it('never shows an amount or the API text for the daily cap, and keeps plain 503 as an outage', () => {
+    const failure = describeGenerationFailure(503, { error: { code: 'AI_PRODUCT_DAILY_LIMIT', message: 'Spent $123.45 of the $100 limit.' } });
+    expect(failure.message).not.toMatch(/[$\u00a5\uffe5\u20ac\u00a3]|\d/);
+    expect(failure.message).not.toMatch(/retry/i);
+    expect(failure.message).not.toMatch(/spent|limit\.$/i);
+    expect(describeGenerationFailure(503, { error: { code: 'AI_UNAVAILABLE' } }).kind).toBe('outage');
+  });
+
+  it('answers the tenant daily budget (429 AI_DAILY_LIMIT) with the same fixed sentence, never an amount', () => {
+    const failure = describeGenerationFailure(429, { error: { code: 'AI_DAILY_LIMIT', message: 'Spent $123.45 of the $100 limit.' } });
+    expect(failure.kind).toBe('daily_limit');
+    expect(failure.message).toBe(AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+    expect(failure.message).not.toMatch(/[$\u00a5\uffe5\u20ac\u00a3]|\d/);
   });
 });

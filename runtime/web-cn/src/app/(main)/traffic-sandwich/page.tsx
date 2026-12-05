@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiClient } from '@/lib/api-client';
+import { AI_PRODUCT_DAILY_LIMIT_MESSAGE, isDailyLimitError } from '@/lib/api-error';
 import { SpeakButton, VoiceField, VoiceMicButton, appendVoice } from '@/components/voice/VoiceControls';
 import { useRouter } from 'next/navigation';
 
@@ -94,7 +95,7 @@ export default function TrafficSandwichPage() {
             message.success('流量策略已为您规划完成');
             setActiveStep(1);
         } catch (e) {
-            message.error('生成建议失败');
+            message.error(isDailyLimitError(e) ? AI_PRODUCT_DAILY_LIMIT_MESSAGE : '生成建议失败');
         } finally {
             setIsGenerating(false);
         }

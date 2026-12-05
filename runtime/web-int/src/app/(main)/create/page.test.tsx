@@ -23,6 +23,36 @@ it('puts a mic on the brief and a speaker beside the draft, not inside the draft
   expect(screen.getAllByRole('button', { name: 'Read aloud' }).length).toBeGreaterThan(1);
 });
 
+// Product daily cap (503 AI_PRODUCT_DAILY_LIMIT): used-up message, no retry, nothing shown as generated.
+it('shows the used-up-today message for the product daily cap, with no retry and no generated draft', async () => {
+  fetchMock.mockResolvedValue(response({ success: false, error: { code: 'AI_PRODUCT_DAILY_LIMIT', message: 'The AI service has reached its daily limit. Please try again tomorrow.' } }, 503));
+  render(<CreatePage />); submit();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent("Today's AI usage limit has been reached. Please try again tomorrow.");
+  expect(alert).toHaveAttribute('data-reason', 'daily_limit');
+  expect(alert).not.toHaveTextContent(/temporarily unavailable/i);
+  expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Generate review draft' })).toBeDisabled();
+  expect(screen.queryByTestId('draft-content')).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Generated for/)).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/[$\u00a5\uffe5\u20ac\u00a3]\s?\d/);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Generate review draft' }));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('shows the same used-up-today message for the tenant daily budget (429 AI_DAILY_LIMIT), with no retry', async () => {
+  fetchMock.mockResolvedValue(response({ success: false, error: { code: 'AI_DAILY_LIMIT', message: 'Spent $123.45 of the $100 limit.' } }, 429));
+  render(<CreatePage />); submit();
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent("Today's AI usage limit has been reached. Please try again tomorrow.");
+  expect(alert).toHaveAttribute('data-reason', 'daily_limit');
+  expect(screen.queryByRole('button', { name: /retry|try again/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Generate review draft' })).toBeDisabled();
+  expect(document.body.textContent).not.toMatch(/[$¥￥€£]\s?\d/);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
 // 2026-11-22: Global /create runs the same brief precheck and draft post-check as the China viral flow.
 const blockedBody = (stage: string) => ({ success: false, error: { code: 'CONTENT_COMPLIANCE_BLOCKED', stage, message: stage === 'brief' ? 'This brief was not sent for generation. It matched pre-publish compliance rules: INTL-DISEASE-CLAIM.' : 'The generated draft was withheld.', compliance: { level: 'violation', hits: [{ ruleId: 'INTL-DISEASE-CLAIM', severity: 'block', reason: 'Claims to cure or treat a disease', matchedTerms: ['cures diabetes'] }] } } });
 it('shows a blocked brief with the rule and matched terms, and no draft', async () => {
