@@ -37,6 +37,7 @@ import {
 } from './domestic-model-router';
 import { DOMESTIC_VIDEO_CNY_PER_SECOND } from './model-pricing';
 import { fetchWithRetry, retryPolicyFrom } from './ai-retry';
+import { AiCircuitBreaker, CircuitOpenError, flagFrom, numberFrom } from './ai-guard';
 
 interface AIResponse {
   content: string;
@@ -247,6 +248,8 @@ export class AIService {
   private readonly openRouterUrl: string;
   private readonly marketRegion: string;
   private openRouterFailures = 0;
+  /** P0-01：覆盖所有文本上游的熔断，默认关闭（见 ai-guard.ts）。 */
+  private readonly aiBreaker = new AiCircuitBreaker();
   private openRouterOpenUntil = 0;
   private localStub = false;
   private readonly promptCache = new PromptResultCache();
@@ -337,7 +340,7 @@ export class AIService {
         usage: hit.usage,
       };
     }
-    const result = await this.generateTextUncached(params);
+    const result = await this.guardedUpstream(() => this.generateTextUncached(params));
     this.promptCache.storeResult(key, {
       content: result.content,
       model: result.model,
@@ -346,6 +349,40 @@ export class AIService {
       usage: result.usage,
     });
     return result;
+  }
+
+  private configGet(): (key: string, fallback?: unknown) => unknown {
+    return (key, fallback) => this.configService.get(key, fallback as never);
+  }
+
+  /** 熔断（默认关闭）：连续 N 次「重试用尽仍不可用」后短时间内快速失败，不再打上游。 */
+  private async guardedUpstream<T>(call: () => Promise<T>): Promise<T> {
+    const get = this.configGet();
+    if (!AiCircuitBreaker.enabled(get)) return call();
+    try {
+      this.aiBreaker.beforeCall(get);
+    } catch (error) {
+      if (error instanceof CircuitOpenError) {
+        throw isDomesticMarket(this.marketRegion)
+          ? aiUnavailable(AI_UNAVAILABLE_MESSAGE, 'AI_UNAVAILABLE')
+          : aiUnavailable(AI_UNAVAILABLE_MESSAGE_EN, 'AI_UNAVAILABLE');
+      }
+      throw error;
+    }
+    try {
+      const result = await call();
+      this.aiBreaker.recordSuccess();
+      return result;
+    } catch (error) {
+      const upstreamDown = error instanceof ServiceUnavailableException
+        && (error.getResponse() as { error?: string })?.error === 'AI_UNAVAILABLE';
+      if (upstreamDown) {
+        if (this.aiBreaker.recordFailure(get)) this.logger.warn('AI circuit opened: upstream kept failing after retries');
+      } else {
+        this.aiBreaker.releaseTrial();
+      }
+      throw error;
+    }
   }
 
   private async generateTextUncached(params: {
@@ -752,7 +789,35 @@ ${content}
     return { analysis, model: result.model, provider: result.provider, latency_ms: result.latency_ms, cost_amount: result.cost_amount, usage: result.usage };
   }
 
+  /**
+   * 每产品（所有租户合计）每日成本上限。开关 AI_PRODUCT_DAILY_COST_CAP_ENABLED 默认关闭；
+   * 金额 AI_PRODUCT_DAILY_COST_CAP 默认留空（留空 = 不限制）。超出就拒绝调用模型。
+   */
+  async assertProductDailyCap(): Promise<void> {
+    const get = this.configGet();
+    if (!flagFrom(get, 'AI_PRODUCT_DAILY_COST_CAP_ENABLED')) return;
+    const cap = numberFrom(get, 'AI_PRODUCT_DAILY_COST_CAP');
+    if (cap === undefined) {
+      this.logger.warn('AI_PRODUCT_DAILY_COST_CAP_ENABLED is on but AI_PRODUCT_DAILY_COST_CAP is empty: no product cap enforced');
+      return;
+    }
+    const aggregate = await this.prisma.aIGeneration.aggregate({
+      where: { status: 'success', created_at: { gte: chinaDayStart() } },
+      _sum: { cost_amount: true },
+    });
+    const spent = Number(aggregate._sum.cost_amount || 0);
+    if (spent >= cap) {
+      this.logger.warn(`AI product daily cost cap reached (${spent.toFixed(4)}/${cap})`);
+      const domestic = isDomesticMarket(this.marketRegion);
+      throw new ServiceUnavailableException({
+        message: domestic ? '今日 AI 服务已达产品级用量上限，请明天再试' : 'The AI service has reached its daily limit. Please try again tomorrow.',
+        error: 'AI_PRODUCT_DAILY_LIMIT',
+      });
+    }
+  }
+
   async assertTenantDailyBudget(tenantId: string): Promise<void> {
+    await this.assertProductDailyCap();
     const usage = await this.getTenantDailyBudgetUsage(tenantId);
     if (usage.limit > 0 && usage.spent >= usage.limit) {
       // 原来抛英文 Error，经全局过滤器后只剩「服务暂时出错」，用户不知道是额度用完了。
