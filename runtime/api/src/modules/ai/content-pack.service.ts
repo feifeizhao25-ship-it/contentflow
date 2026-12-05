@@ -51,6 +51,14 @@ export class ContentPackService {
                     where: { id: personaId, OR: [{ tenant_id: tenantId }, { is_system: true }] },
                     select: { name: true, description: true, config: true },
                 });
+            } else if (this.prisma) {
+                // 客户端都不传 personaId，人设从来没生效过（诊断报告 P1-15d：positioning_used.persona 全为 false）。
+                // 没选人设时用本租户自己最近改过的人设；系统模板不自动套用。
+                persona = await this.prisma.persona.findFirst({
+                    where: { tenant_id: tenantId, is_system: false },
+                    orderBy: { updated_at: 'desc' },
+                    select: { name: true, description: true, config: true },
+                });
             }
             if (this.prisma) {
                 topTitles = await this.prisma.content.findMany({
