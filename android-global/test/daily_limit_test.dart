@@ -74,9 +74,11 @@ void main() {
       expect(noBody.message, ApiException.statusMessage(503));
     });
 
-    test('the other per-user quota code AI_DAILY_LIMIT is not treated as the product limit', () {
-      final e = ApiException.fromDio(_dio({'error': 'AI_DAILY_LIMIT', 'message': 'Your daily AI usage limit is reached.'}, status: 429));
-      expect(e.dailyLimit, isFalse);
+    test('the tenant budget code AI_DAILY_LIMIT (429) uses the same fixed sentence', () {
+      final e = ApiException.fromDio(_dio({'error': 'AI_DAILY_LIMIT', 'message': 'Spent 123.45 of 100.00 CNY.'}, status: 429));
+      expect(e.dailyLimit, isTrue);
+      expect(e.message, _fixed);
+      expect(e.message, isNot(matches(_amountOrMoney)));
     });
   });
 

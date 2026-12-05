@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 /// Product-level daily AI limit: HTTP 503 with error.code = AI_PRODUCT_DAILY_LIMIT.
 /// The UI always shows this fixed sentence: no amounts, no raw server text, no retry.
 const String kAiProductDailyLimitCode = 'AI_PRODUCT_DAILY_LIMIT';
+const String kAiTenantDailyLimitCode = 'AI_DAILY_LIMIT';
 const String kAiProductDailyLimitMessage = "Today's AI usage limit has been reached. Please try again tomorrow.";
 
 class ApiException implements Exception {
@@ -20,11 +21,14 @@ class ApiException implements Exception {
 
   /// Whether a response body carries the daily-limit code: envelope `{error: {code}}`,
   /// raw Nest body `{error: 'CODE'}`, or `{code}`.
-  static bool isDailyLimitBody(Object? data) {
+  static bool _isDailyLimitCode(Object? value) =>
+      value == kAiProductDailyLimitCode || value == kAiTenantDailyLimitCode;
+
+    static bool isDailyLimitBody(Object? data) {
     if (data is! Map) return false;
     final err = data['error'];
-    if (err is Map && err['code'] == kAiProductDailyLimitCode) return true;
-    return err == kAiProductDailyLimitCode || data['code'] == kAiProductDailyLimitCode;
+    if (err is Map && _isDailyLimitCode(err['code'])) return true;
+    return _isDailyLimitCode(err) || _isDailyLimitCode(data['code']);
   }
 
   // i18n guard: never surface raw Chinese backend messages (international build).

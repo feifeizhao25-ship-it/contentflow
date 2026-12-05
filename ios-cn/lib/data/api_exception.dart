@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 /// 后端产品级每日用量上限：503 + error.code = AI_PRODUCT_DAILY_LIMIT（今天整个产品的 AI 总量用完了）。
 /// 界面一律显示这句固定中文：不展示金额，不展示后端原文，也不给「重试」。
 const String kAiProductDailyLimitCode = 'AI_PRODUCT_DAILY_LIMIT';
+const String kAiTenantDailyLimitCode = 'AI_DAILY_LIMIT';
 const String kAiProductDailyLimitMessage = '今天的 AI 额度已用完，请明天再试。';
 
 /// 合规检查命中的一条规则（发布前检查拦截时由后端放在 error.compliance.hits 里）。
@@ -50,11 +51,14 @@ class ApiException implements Exception {
   ApiException(this.message, {this.statusCode, this.timedOut = false, this.hits = const [], this.dailyLimit = false});
 
   /// 响应体是否带每日用量上限错误码：信封 `{error: {code}}`、Nest 原始体 `{error: 'CODE'}` 或 `{code}`。
-  static bool isDailyLimitBody(Object? data) {
+  static bool _isDailyLimitCode(Object? value) =>
+      value == kAiProductDailyLimitCode || value == kAiTenantDailyLimitCode;
+
+    static bool isDailyLimitBody(Object? data) {
     if (data is! Map) return false;
     final err = data['error'];
-    if (err is Map && err['code'] == kAiProductDailyLimitCode) return true;
-    return err == kAiProductDailyLimitCode || data['code'] == kAiProductDailyLimitCode;
+    if (err is Map && _isDailyLimitCode(err['code'])) return true;
+    return _isDailyLimitCode(err) || _isDailyLimitCode(data['code']);
   }
 
   /// 按状态码给出中文说明（后端没有给出可展示的中文原因时使用）。
