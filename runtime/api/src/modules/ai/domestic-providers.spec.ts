@@ -86,12 +86,19 @@ describe('domestic text generation', () => {
   });
 
   it('falls back to the other domestic provider when the first fails', async () => {
+    // P0-01：第一家先重试（1 次首发 + 3 次重试）仍失败，才换第二家。
     global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
       .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
       .mockResolvedValueOnce(chatOk('来自 DeepSeek')) as jest.Mock;
     const result = await service({ MARKET_REGION: 'cn', QWEN_API_KEY: 'qk', DEEPSEEK_API_KEY: 'dk' }).generateText({ prompt: '测试' });
     expect(result.content).toBe('来自 DeepSeek');
-    expect((global.fetch as jest.Mock).mock.calls.map((c) => c[0])).toEqual([DOMESTIC_CHAT_ENDPOINTS.qwen, DOMESTIC_CHAT_ENDPOINTS.deepseek]);
+    expect((global.fetch as jest.Mock).mock.calls.map((c) => c[0])).toEqual([
+      DOMESTIC_CHAT_ENDPOINTS.qwen, DOMESTIC_CHAT_ENDPOINTS.qwen, DOMESTIC_CHAT_ENDPOINTS.qwen, DOMESTIC_CHAT_ENDPOINTS.qwen,
+      DOMESTIC_CHAT_ENDPOINTS.deepseek,
+    ]);
   });
 
   it('never leaves the country, even with an OpenRouter key present', async () => {
