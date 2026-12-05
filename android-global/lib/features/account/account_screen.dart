@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
 import 'package:contentflow_global/core/friendly_error.dart';
+import 'package:contentflow_global/data/api_exception.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -68,6 +69,9 @@ class AccountScreen extends ConsumerWidget {
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.info_outline, 'About', ''),
         ),
+
+        SliverToBoxAdapter(child: _buildSectionTitle('Privacy & account')),
+        SliverToBoxAdapter(child: _buildDeleteAccountItem(context, ref)),
 
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
 
@@ -239,6 +243,111 @@ class AccountScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  /// Delete account: required in-app (App Store 5.1.1(v), Google Play account
+  /// deletion policy). Calls the existing server endpoint; cannot be undone.
+  Widget _buildDeleteAccountItem(BuildContext context, WidgetRef ref) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.card(context),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        key: const Key('delete-account-tile'),
+        leading: const Icon(Icons.person_remove_outlined, color: Colors.red),
+        title: const Text('Delete account', style: TextStyle(color: Colors.red)),
+        subtitle: const Text('Permanently delete your account and personal data'),
+        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        onTap: () => _confirmDeleteAccount(context, ref),
+      ),
+    );
+  }
+
+  static final RegExp _cjk = RegExp(r'[\u4e00-\u9fff]');
+
+  static String deleteAccountErrorText(Object error) {
+    const fallback = 'Could not delete your account. Please try again in a moment.';
+    if (error is ApiException) {
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        return 'That password is not correct. Please try again.';
+      }
+      if (error.statusCode == 429) {
+        return 'Too many attempts. Please wait a minute and try again.';
+      }
+      final msg = error.message.trim();
+      if (msg.isNotEmpty && !_cjk.hasMatch(msg)) return msg;
+    }
+    return fallback;
+  }
+
+  Future<void> _confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
+    final passwordController = TextEditingController();
+    var acknowledged = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setState) => AlertDialog(
+          title: const Text('Delete account?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Your account, your content and your personal information will be deleted. This cannot be undone. Order, subscription and payment records are kept as financial records.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('delete-account-password'),
+                  controller: passwordController,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Password (leave empty if you signed in without one)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                CheckboxListTile(
+                  key: const Key('delete-account-ack'),
+                  contentPadding: EdgeInsets.zero,
+                  value: acknowledged,
+                  onChanged: (v) => setState(() => acknowledged = v ?? false),
+                  title: const Text('I understand this cannot be undone'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              key: const Key('delete-account-confirm'),
+              onPressed: acknowledged ? () => Navigator.pop(dialogContext, true) : null,
+              child: const Text('Delete account', style: TextStyle(color: Colors.red)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(apiClientProvider).deleteAccount(password: passwordController.text);
+      ref.invalidate(authStateProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your account has been deleted')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(deleteAccountErrorText(e))),
+        );
+      }
+    }
   }
 
   Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
