@@ -12,6 +12,9 @@ import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
 import '../../core/markdown_text.dart';
 
+/// 服务端返回了空内容包时给用户看的说明。
+const kEmptyPackMessage = '这次没有生成出内容（服务端返回为空），未保存，也不算一次成功生成。请重新生成。';
+
 class CreateScreen extends ConsumerStatefulWidget {
   const CreateScreen({super.key});
 
@@ -70,7 +73,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       );
       if (mounted) {
         setState(() {
-          _generatedPack = pack;
+          if (pack.isEmpty) {
+            // 空结果不当成功：不显示「内容包已生成」，也不给保存入口。
+            _generatedPack = null;
+            _generateError = kEmptyPackMessage;
+          } else {
+            _generatedPack = pack;
+          }
           _saved = false;
         });
       }
