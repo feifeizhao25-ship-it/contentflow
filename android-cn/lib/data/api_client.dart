@@ -99,7 +99,8 @@ class ApiClient {
 
   Future<ContentPack> generateContentPack({
     required String topic,
-    int titleCount = 5,
+    // 开发文档：一次请求产出 10 个标题（诊断报告 P2-03a，原来只要 5 个）。
+    int titleCount = 10,
     List<String>? platforms,
     List<String>? avoidTerms,
   }) async {
