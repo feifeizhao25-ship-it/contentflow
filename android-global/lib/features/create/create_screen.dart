@@ -12,6 +12,10 @@ import 'market_options.dart';
 import '../voice/voice.dart';
 import '../../core/markdown_text.dart';
 
+/// Shown when the server answered with an empty content pack.
+const kEmptyPackMessage =
+    'Nothing was generated this time (the server returned an empty result). It was not saved and does not count as a successful generation. Please try again.';
+
 class CreateScreen extends ConsumerStatefulWidget {
   const CreateScreen({super.key});
 
@@ -71,7 +75,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       );
       if (mounted) {
         setState(() {
-          _generatedPack = pack;
+          if (pack.isEmpty) {
+            // An empty result is not a success: no "Content pack ready", no save button.
+            _generatedPack = null;
+            _generateError = kEmptyPackMessage;
+          } else {
+            _generatedPack = pack;
+          }
           _saved = false;
         });
       }
