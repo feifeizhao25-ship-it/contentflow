@@ -30,6 +30,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   bool _saving = false;
   bool _saved = false;
   String? _generateError;
+  // 今天的 AI 额度已用完（AI_PRODUCT_DAILY_LIMIT）：停用生成按钮，直到离开本页再进来。
+  bool _dailyLimit = false;
   List<ComplianceHit> _generateHits = const [];
   int _elapsedSeconds = 0;
   Timer? _ticker;
@@ -88,6 +90,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
         setState(() {
           _generateError = _describeGenerateError(e);
           _generateHits = e is ApiException ? e.hits : const [];
+          if (e is ApiException && e.dailyLimit) _dailyLimit = true;
         });
       }
     } finally {
@@ -101,6 +104,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   }
 
   String _describeGenerateError(Object e) {
+    if (e is ApiException && e.dailyLimit) return kAiProductDailyLimitMessage;
     if (e is ApiException && e.timedOut) {
       return '生成耗时过长，已中止。你的网络可能较慢，请重试。';
     }
@@ -231,7 +235,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
-              onPressed: _isGenerating ? null : _generateContentPack,
+              onPressed: (_isGenerating || _dailyLimit) ? null : _generateContentPack,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).primaryColor,
                 foregroundColor: Colors.white,
@@ -264,6 +268,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               elapsedSeconds: _elapsedSeconds,
               error: _generateError,
               hits: _generateHits,
+              dailyLimit: _dailyLimit,
               onRetry: _generateContentPack,
               onRewrite: (terms) => _generateContentPack(avoidTerms: terms),
             ),

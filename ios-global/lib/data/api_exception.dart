@@ -1,5 +1,10 @@
 import 'package:dio/dio.dart';
 
+/// Product-level daily AI limit: HTTP 503 with error.code = AI_PRODUCT_DAILY_LIMIT.
+/// The UI always shows this fixed sentence: no amounts, no raw server text, no retry.
+const String kAiProductDailyLimitCode = 'AI_PRODUCT_DAILY_LIMIT';
+const String kAiProductDailyLimitMessage = "Today's AI usage limit has been reached. Please try again tomorrow.";
+
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
@@ -7,7 +12,20 @@ class ApiException implements Exception {
   /// True when the connection or the response timed out (the apps offer a retry for these).
   final bool timedOut;
 
-  ApiException(this.message, {this.statusCode, this.timedOut = false});
+  /// True when the server said today's product-level AI quota is used up (AI_PRODUCT_DAILY_LIMIT).
+  /// Retrying cannot help until tomorrow, so the screens turn generation off instead of offering a retry.
+  final bool dailyLimit;
+
+  ApiException(this.message, {this.statusCode, this.timedOut = false, this.dailyLimit = false});
+
+  /// Whether a response body carries the daily-limit code: envelope `{error: {code}}`,
+  /// raw Nest body `{error: 'CODE'}`, or `{code}`.
+  static bool isDailyLimitBody(Object? data) {
+    if (data is! Map) return false;
+    final err = data['error'];
+    if (err is Map && err['code'] == kAiProductDailyLimitCode) return true;
+    return err == kAiProductDailyLimitCode || data['code'] == kAiProductDailyLimitCode;
+  }
 
   // i18n guard: never surface raw Chinese backend messages (international build).
   static final RegExp _cjk = RegExp(r'[\u4e00-\u9fff]');
@@ -64,6 +82,10 @@ class ApiException implements Exception {
   factory ApiException.fromDio(DioException error) {
     final statusCode = error.response?.statusCode;
     final data = error.response?.data;
+    // Daily limit: always the fixed English sentence; never the server's own text (it may carry numbers).
+    if (isDailyLimitBody(data)) {
+      return ApiException(kAiProductDailyLimitMessage, statusCode: statusCode, dailyLimit: true);
+    }
     if (data is Map<String, dynamic>) {
       final msg = data['message'] ?? data['error'];
       if (msg is String && msg.isNotEmpty) {
