@@ -27,6 +27,14 @@ class ContentPack {
     this.serverNotes = const {},
   });
 
+  /// The server returned nothing usable (titles, hooks, script and hashtags all empty or blank).
+  /// Such a result must not be shown as "ready" and cannot be saved.
+  bool get isEmpty =>
+      titles.every((t) => t.trim().isEmpty) &&
+      hooks.every((h) => h.trim().isEmpty) &&
+      script.trim().isEmpty &&
+      hashtags.every((h) => h.trim().isEmpty);
+
   factory ContentPack.fromJson(Map<String, dynamic> json) {
     return ContentPack(
       id: json['id'] ?? '',
