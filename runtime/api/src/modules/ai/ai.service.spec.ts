@@ -34,7 +34,7 @@ describe('AIService OpenRouter routing', () => {
     const config = { get: jest.fn((key: string, fallback: string) => key === 'OPENROUTER_API_KEY' ? 'test-key' : fallback) };
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: '' } }] }) }) as jest.Mock;
     const service = new AIService({} as never, config as never);
-    await expect(service.generateText({ prompt: '测试' })).rejects.toThrow('empty content');
+    await expect(service.generateText({ prompt: '测试' })).rejects.toMatchObject({ status: 503, response: { error: 'AI_UNAVAILABLE' } });
   });
 
   it('opens the circuit after consecutive provider failures', async () => {
@@ -47,10 +47,11 @@ describe('AIService OpenRouter routing', () => {
     };
     global.fetch = jest.fn().mockRejectedValue(new Error('network unavailable')) as jest.Mock;
     const service = new AIService({} as never, config as never);
-    await expect(service.generateText({ prompt: '测试1' })).rejects.toThrow('network unavailable');
-    await expect(service.generateText({ prompt: '测试2' })).rejects.toThrow('network unavailable');
+    // P0-01：每次调用先重试（1 次首发 + 3 次重试 = 4 次），用尽后才算一次失败；失败是 503 + code，不是 500。
+    await expect(service.generateText({ prompt: '测试1' })).rejects.toMatchObject({ status: 503, response: { error: 'AI_UNAVAILABLE' } });
+    await expect(service.generateText({ prompt: '测试2' })).rejects.toMatchObject({ status: 503, response: { error: 'AI_UNAVAILABLE' } });
     await expect(service.generateText({ prompt: '测试3' })).rejects.toThrow('circuit is open');
-    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(global.fetch).toHaveBeenCalledTimes(8);
   });
 
   it('blocks a tenant that has reached its daily AI cost budget', async () => {

@@ -36,6 +36,7 @@ import {
   type FenfaxiaTextRoute,
 } from './domestic-model-router';
 import { DOMESTIC_VIDEO_CNY_PER_SECOND } from './model-pricing';
+import { fetchWithRetry, retryPolicyFrom } from './ai-retry';
 
 interface AIResponse {
   content: string;
@@ -135,6 +136,8 @@ export const QWEN_DEFAULT_MODEL = 'qwen-flash';
  * 供应商返回的细节只写日志，不带给前端。
  */
 export const AI_UNAVAILABLE_MESSAGE = 'AI 服务暂不可用，请稍后再试';
+/** 国际版（OpenRouter 路径）用的英文提示；国际版界面不能出现中文。 */
+export const AI_UNAVAILABLE_MESSAGE_EN = 'The AI service is temporarily unavailable. Please try again in a moment.';
 export const AI_NOT_CONFIGURED_MESSAGE = 'AI 服务暂未开通，请联系工作区管理员';
 export const AI_IMAGE_UNAVAILABLE_MESSAGE = '封面生成服务暂不可用，请稍后再试';
 
@@ -373,26 +376,33 @@ export class AIService {
         ...this.configService.get<string>('OPENROUTER_FALLBACK_MODELS', 'deepseek/deepseek-v3.2,google/gemini-2.5-flash-lite')
           .split(',').map((item: string) => item.trim()).filter(Boolean),
       ];
+      const openRouterTimeoutMs = Math.max(1000, Number(this.configService.get('OPENROUTER_TIMEOUT_MS', 60000)) || 60000);
       let response: Response;
       try {
-        response = await fetch(this.openRouterUrl, {
+        // 重试在这一层做；只有重试用尽后才登记一次熔断失败，避免一次抖动就把线路熔断。
+        response = await this.upstreamFetch('openrouter', () => fetch(this.openRouterUrl, {
+          signal: AbortSignal.timeout(openRouterTimeoutMs),
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.openRouterApiKey}`, 'HTTP-Referer': this.configService.get('OPENROUTER_SITE_URL', 'https://fenfa.ai'), 'X-Title': openRouterHeaderValue('Fenfa AI') },
           body: JSON.stringify({ models, messages: [{ role: 'user', content: params.prompt }], max_tokens: maxTokens, temperature: params.temperature ?? 0.7, provider: { data_collection: 'deny', zdr: true, require_parameters: true } }),
-        });
+        }));
       } catch (error) {
         this.registerOpenRouterFailure();
-        throw error;
+        this.logger.error(`OpenRouter request failed after retries: ${error instanceof Error ? error.name : 'error'}`);
+        throw aiUnavailable(AI_UNAVAILABLE_MESSAGE_EN, 'AI_UNAVAILABLE');
       }
       if (!response.ok) {
         this.registerOpenRouterFailure();
-        throw new Error(`OpenRouter API error: ${response.status} ${await response.text()}`);
+        // 供应商返回的原文只写日志状态码，不带给前端。
+        this.logger.error(`OpenRouter API error after retries: ${response.status}`);
+        throw aiUnavailable(AI_UNAVAILABLE_MESSAGE_EN, 'AI_UNAVAILABLE');
       }
       const data = await response.json();
       const content = data.choices?.[0]?.message?.content;
       if (!content) {
         this.registerOpenRouterFailure();
-        throw new Error('OpenRouter returned empty content');
+        this.logger.error('OpenRouter returned empty content');
+        throw aiUnavailable(AI_UNAVAILABLE_MESSAGE_EN, 'AI_UNAVAILABLE');
       }
       this.openRouterFailures = 0;
       this.openRouterOpenUntil = 0;
@@ -458,7 +468,7 @@ export class AIService {
     const failures: string[] = [];
     for (const candidate of usable) {
       try {
-        const response = await fetch(DOMESTIC_CHAT_ENDPOINTS[candidate.provider], {
+        const response = await this.upstreamFetch(candidate.provider, () => fetch(DOMESTIC_CHAT_ENDPOINTS[candidate.provider], {
           signal: AbortSignal.timeout(30000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${candidate.key}` },
@@ -468,7 +478,7 @@ export class AIService {
             max_tokens: maxTokens,
             temperature: params.temperature ?? 0.7,
           }),
-        });
+        }));
         if (!response.ok) {
           failures.push(`${candidate.provider}:${response.status}`);
           continue;
@@ -536,12 +546,12 @@ export class AIService {
     const failures: string[] = [];
     for (const candidate of usable) {
       try {
-        const response = await fetch(candidate.endpoint, {
+        const response = await this.upstreamFetch(candidate.provider, () => fetch(candidate.endpoint, {
           signal: AbortSignal.timeout(30000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${candidate.key}` },
           body: JSON.stringify(chatBody(candidate, params.prompt, maxTokens, params.temperature ?? 0.7)),
-        });
+        }));
         if (!response.ok) {
           failures.push(`${candidate.provider}:${response.status}`);
           continue;
@@ -574,6 +584,13 @@ export class AIService {
     }
     this.logger.error(`Routed domestic providers all failed (${route}): ${failures.join(', ')}`);
     throw aiUnavailable(AI_UNAVAILABLE_MESSAGE, 'AI_UNAVAILABLE');
+  }
+
+  /** 模型上游调用统一经过这里：瞬时故障（网络、超时、408/409/425/429/5xx）按指数退避重试。 */
+  private upstreamFetch(provider: string, attempt: () => Promise<Response>): Promise<Response> {
+    const policy = retryPolicyFrom((key, fallback) => this.configService.get(key, fallback as never));
+    return fetchWithRetry(attempt, policy, ({ attempt: n, reason, delayMs }) =>
+      this.logger.warn(`模型上游 ${provider} 瞬时故障（${reason}），${Math.round(delayMs)}ms 后第 ${n} 次重试`));
   }
 
   private registerOpenRouterFailure() {

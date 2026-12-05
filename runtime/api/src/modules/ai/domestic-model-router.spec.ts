@@ -28,7 +28,11 @@ describe('分发侠国内模型路由', () => {
   afterEach(() => { global.fetch = originalFetch; });
 
   it('长文优先 deepseek-flash，失败再走豆包 lite，不访问境外', async () => {
+    // P0-01：瞬时故障先在同一家重试（1 次首发 + 3 次重试），用尽后才换下一家。
     global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
       .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
       .mockResolvedValueOnce(chatOk('豆包正文')) as jest.Mock;
     const result = await service({
@@ -43,12 +47,17 @@ describe('分发侠国内模型路由', () => {
     expect(calls[0][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.deepseek);
     expect(JSON.parse(calls[0][1].body).model).toBe('deepseek-flash');
     expect(JSON.parse(calls[0][1].body).thinking).toEqual({ type: 'disabled' });
-    expect(calls[1][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.ark);
+    expect(calls).toHaveLength(5);
+    expect(calls[3][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.deepseek);
+    expect(calls[4][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.ark);
     expect(calls.map((call) => String(call[0])).join(' ')).not.toMatch(/fal\.|openrouter/);
   });
 
   it('标题走豆包 mini，失败退回 qwen-flash', async () => {
     global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
       .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
       .mockResolvedValueOnce(chatOk('秋日咖啡笔记')) as jest.Mock;
     const result = await service({
@@ -61,7 +70,8 @@ describe('分发侠国内模型路由', () => {
     expect(result.model).toBe('qwen-flash');
     const calls = (global.fetch as jest.Mock).mock.calls;
     expect(JSON.parse(calls[0][1].body).model).toBe(FENFAXIA_MODELS.title);
-    expect(calls[1][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.qwen);
+    expect(calls).toHaveLength(5);
+    expect(calls[4][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.qwen);
   });
 
   it('评审只用 qwen3.5-plus，不退回写稿模型', async () => {
@@ -73,8 +83,9 @@ describe('分发侠国内模型路由', () => {
       QWEN_API_KEY: 'qk',
     }).generateText({ prompt: '审这篇', route: 'review' })).rejects.toThrow(AI_UNAVAILABLE_MESSAGE);
     const calls = (global.fetch as jest.Mock).mock.calls;
-    expect(calls).toHaveLength(1);
-    expect(calls[0][0]).toBe(FENFAXIA_CHAT_ENDPOINTS.qwen);
+    // 评审只有千问一家：同一家重试 3 次后报「暂不可用」，不退回写稿模型。
+    expect(calls).toHaveLength(4);
+    for (const call of calls) expect(call[0]).toBe(FENFAXIA_CHAT_ENDPOINTS.qwen);
     const body = JSON.parse(calls[0][1].body);
     expect(body.model).toBe('qwen3.5-plus');
     expect(body.enable_thinking).toBe(false);
