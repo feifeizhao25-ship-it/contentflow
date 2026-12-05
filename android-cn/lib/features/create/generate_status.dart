@@ -12,6 +12,9 @@ class GenerateStatusCard extends StatelessWidget {
   final List<ComplianceHit> hits;
   final VoidCallback onRetry;
 
+  /// 今天的 AI 额度用完：只显示固定说明，不给「重新生成」「按建议改写重试」。
+  final bool dailyLimit;
+
   /// 一键「按建议改写重试」：带着被拦下的用语重新生成（只在有被拦用语时出现）。
   final ValueChanged<List<String>>? onRewrite;
 
@@ -21,6 +24,7 @@ class GenerateStatusCard extends StatelessWidget {
     required this.elapsedSeconds,
     required this.error,
     this.hits = const [],
+    this.dailyLimit = false,
     required this.onRetry,
     this.onRewrite,
   });
@@ -117,7 +121,7 @@ class GenerateStatusCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(message, style: const TextStyle(fontSize: 13)),
-            if (hits.isNotEmpty) ...[
+            if (!dailyLimit && hits.isNotEmpty) ...[
               const SizedBox(height: 10),
               const Text('命中的规则', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               for (final hit in hits)
@@ -138,8 +142,8 @@ class GenerateStatusCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('可以点「按建议改写重试」让系统避开这些用语重写，也可以自己修改主题或要点后重新生成。改写后的内容仍会再过一遍合规检查，这不是法律意见。', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
             ],
-            const SizedBox(height: 12),
-            Wrap(
+            if (!dailyLimit) const SizedBox(height: 12),
+            if (!dailyLimit) Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [

@@ -7,12 +7,16 @@ class GenerateStatusCard extends StatelessWidget {
   final String? error;
   final VoidCallback onRetry;
 
+  /// Today's AI quota is used up: show the fixed sentence only, with no "Try again" button.
+  final bool dailyLimit;
+
   const GenerateStatusCard({
     super.key,
     required this.generating,
     required this.elapsedSeconds,
     required this.error,
     required this.onRetry,
+    this.dailyLimit = false,
   });
 
   @override
@@ -95,12 +99,13 @@ class GenerateStatusCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(message, style: const TextStyle(fontSize: 13)),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Try again'),
-            ),
+            if (!dailyLimit) const SizedBox(height: 12),
+            if (!dailyLimit)
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Try again'),
+              ),
           ],
         ),
       ),

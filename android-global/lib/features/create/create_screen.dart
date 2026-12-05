@@ -33,6 +33,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   bool _saving = false;
   bool _saved = false;
   String? _generateError;
+  // Today's AI quota is used up (AI_PRODUCT_DAILY_LIMIT): generation stays off until the user leaves and reopens this screen.
+  bool _dailyLimit = false;
   int _elapsedSeconds = 0;
   Timer? _ticker;
 
@@ -86,7 +88,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _generateError = _describeGenerateError(e));
+      if (mounted) {
+        setState(() {
+          _generateError = _describeGenerateError(e);
+          if (e is ApiException && e.dailyLimit) _dailyLimit = true;
+        });
+      }
     } finally {
       _ticker?.cancel();
       if (mounted) {
@@ -98,6 +105,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   }
 
   String _describeGenerateError(Object e) {
+    if (e is ApiException && e.dailyLimit) return kAiProductDailyLimitMessage;
     if (e is ApiException && e.timedOut) {
       return 'Generation took too long and was stopped. Your connection may be slow, so please try again.';
     }
@@ -240,7 +248,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
-              onPressed: _isGenerating ? null : _generateContentPack,
+              onPressed: (_isGenerating || _dailyLimit) ? null : _generateContentPack,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Theme.of(context).primaryColor,
                 foregroundColor: Colors.white,
@@ -272,6 +280,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               generating: _isGenerating,
               elapsedSeconds: _elapsedSeconds,
               error: _generateError,
+              dailyLimit: _dailyLimit,
               onRetry: _generateContentPack,
             ),
           ],
