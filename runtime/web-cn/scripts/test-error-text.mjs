@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server.js';
-import { apiErrorText, safeErrorText } from '../src/lib/api-error.ts';
+import { AI_PRODUCT_DAILY_LIMIT_MESSAGE, apiErrorText, isDailyLimitError, safeErrorText } from '../src/lib/api-error.ts';
 import { ERROR_CATALOG as pageCatalog } from '../src/lib/error-catalog.ts';
 import { ERROR_CATALOG as apiCatalog } from '../../api/src/common/error-catalog.ts';
 import { apiClient } from '../src/lib/api-client.ts';
@@ -122,6 +122,50 @@ await check('生成脚本路由：后端错误信封里的中文原因被带出�
   const res = await POST(new NextRequest('http://w/api/ai/generate-script', { method: 'POST', headers: { cookie: 'ff_token=t', 'content-type': 'application/json' }, body: '{}' }));
   assert.equal(res.status, 400);
   assert.equal((await res.json()).error, '请输入创作主题');
+});
+
+await check('今日用量上限（503 AI_PRODUCT_DAILY_LIMIT）：固定中文「今天额度已用完，请明天再试」，不带金额、不给重试', () => {
+  assert.equal(AI_PRODUCT_DAILY_LIMIT_MESSAGE, '今天的 AI 额度已用完，请明天再试。');
+  // 无论后端原文写什么（哪怕将来带数字），界面只显示这一句
+  assert.equal(apiErrorText(envelope('今日 AI 服务已达产品级用量上限，请明天再试', 'AI_PRODUCT_DAILY_LIMIT')), AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+  assert.equal(apiErrorText(envelope('今日已花费 ¥123.45，上限 ¥100', 'AI_PRODUCT_DAILY_LIMIT')), AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+  assert.equal(apiErrorText(envelope('The AI service has reached its daily limit. Please try again tomorrow.', 'AI_PRODUCT_DAILY_LIMIT')), AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+  assert.match(AI_PRODUCT_DAILY_LIMIT_MESSAGE, /今天/);
+  assert.match(AI_PRODUCT_DAILY_LIMIT_MESSAGE, /明天再试/);
+  assert.doesNotMatch(AI_PRODUCT_DAILY_LIMIT_MESSAGE, /[¥￥$€£]|\d|元|重试|已生成/);
+  // 与月额度（QUOTA_EXHAUSTED）、服务故障是不同的句子；租户级 AI_DAILY_LIMIT 不受影响
+  assert.notEqual(AI_PRODUCT_DAILY_LIMIT_MESSAGE, apiErrorText({ error: { code: 'AI_MONTHLY_QUOTA', message: 'quota' } }));
+  assert.notEqual(AI_PRODUCT_DAILY_LIMIT_MESSAGE, apiErrorText({ error: { code: 'SERVICE_UNAVAILABLE', message: 'x' } }));
+  assert.equal(apiErrorText(envelope('今日 AI 用量已达上限，请明天再试', 'AI_DAILY_LIMIT')), '今日 AI 用量已达上限，请明天再试');
+});
+
+await check('今日用量上限：apiClient 抛出 status 503 + code，isDailyLimitError 认得出（含经服务端路由转发后只剩文案的情形）', async () => {
+  globalThis.fetch = async () => json(503, envelope('今日 AI 服务已达产品级用量上限，请明天再试', 'AI_PRODUCT_DAILY_LIMIT'));
+  await assert.rejects(
+    () => apiClient.post('/ai/generate/article', { topic: 'x' }),
+    (e) => e.message === AI_PRODUCT_DAILY_LIMIT_MESSAGE && e.status === 503 && e.code === 'AI_PRODUCT_DAILY_LIMIT' && isDailyLimitError(e),
+  );
+  assert.equal(isDailyLimitError(new Error(AI_PRODUCT_DAILY_LIMIT_MESSAGE)), true);
+  assert.equal(isDailyLimitError(new Error('服务响应异常，请稍后重试')), false);
+  assert.equal(isDailyLimitError(Object.assign(new Error('x'), { code: 'AI_UNAVAILABLE' })), false);
+  assert.equal(isDailyLimitError(undefined), false);
+});
+
+await check('今日用量上限：生成脚本路由原样保留 503，并只带固定中文文案', async () => {
+  process.env.API_INTERNAL_URL = 'http://api.test:4000';
+  globalThis.fetch = async (url) => (String(url).endsWith('/auth/profile') ? json(200, { success: true }) : json(503, envelope('今日 AI 服务已达产品级用量上限，请明天再试', 'AI_PRODUCT_DAILY_LIMIT')));
+  const { POST } = await import('../src/app/api/ai/generate-script/route.ts');
+  const res = await POST(new NextRequest('http://w/api/ai/generate-script', { method: 'POST', headers: { cookie: 'ff_token=t', 'content-type': 'application/json' }, body: '{}' }));
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, AI_PRODUCT_DAILY_LIMIT_MESSAGE);
+});
+
+await check('源码：内容工作室遇到今日用量上限后，生成内容包 / 生成封面 / 重新生成封面三个入口全部停用，没有重试按钮', () => {
+  const studio = fs.readFileSync(path.join(ROOT, 'src/app/(main)/studio/page.tsx'), 'utf8');
+  assert.equal((studio.match(/disabled=\{allowance\.exhausted \|\| dailyLimit\}/g) || []).length, 3);
+  assert.equal((studio.match(/if \(isDailyLimitError\(e\)\) setDailyLimit\(true\)/g) || []).length, 2);
+  const sandwich = fs.readFileSync(path.join(ROOT, 'src/app/(main)/traffic-sandwich/page.tsx'), 'utf8');
+  assert.match(sandwich, /isDailyLimitError\(e\) \? AI_PRODUCT_DAILY_LIMIT_MESSAGE/);
 });
 
 await check('源码：界面里不再直接渲染 error.message（一律走 safeErrorText / apiErrorText）', () => {

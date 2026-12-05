@@ -12,7 +12,7 @@ import { apiClient } from '@/lib/api-client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAchievementStore } from '@/store/appStore';
 import { trackEvent } from '@/lib/analytics';
-import { safeErrorText } from '@/lib/api-error';
+import { isDailyLimitError, safeErrorText } from '@/lib/api-error';
 import { isAiGeneratedText } from '@/lib/ai-content-label';
 import { LibraryHomeCard } from '@/components/library/LibraryHomeCard';
 import { TodayCard } from '@/components/home/TodayCard';
@@ -57,6 +57,8 @@ function StudioContent() {
   const [visualPrompts, setVisualPrompts] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
+  // 今天的 AI 总量用完：生成入口全部停用，不给重试；刷新页面也不会恢复，次日再用
+  const [dailyLimit, setDailyLimit] = useState(false);
   const [complianceView, setComplianceView] = useState<ComplianceView | null>(null);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
 
@@ -223,6 +225,7 @@ function StudioContent() {
       message.success({ content: '内容包生成完成', key: 'gen' });
     } catch (e: any) {
       console.error('Generation Error Detail:', e);
+      if (isDailyLimitError(e)) setDailyLimit(true);
       const errorText = safeErrorText(e, '生成失败，请稍后重试');
       setGenerationError(errorText);
       message.error({ content: errorText, key: 'gen' });
@@ -267,6 +270,7 @@ function StudioContent() {
       });
       message.success({ content: '封面已生成', key: 'cover' });
     } catch (e: any) {
+      if (isDailyLimitError(e)) setDailyLimit(true);
       const errorText = safeErrorText(e, '封面生成失败');
       setCoverError(errorText);
       message.error({ content: errorText, key: 'cover' });
@@ -470,7 +474,7 @@ function StudioContent() {
             icon={<Sparkles className="w-4 h-4" />}
             className="mt-6 bg-[#1f4d4f] border-none w-full"
             loading={isGenerating}
-            disabled={allowance.exhausted}
+            disabled={allowance.exhausted || dailyLimit}
             onClick={handleGeneratePack}
           >
             一键生成文案包
@@ -499,7 +503,7 @@ function StudioContent() {
               <Layers className="w-4 h-4 text-emerald-600" />
               内容包结构预览
             </h3>
-            <Button aria-label="生成封面" aria-busy={isGeneratingImage} icon={<ImageIcon className="w-4 h-4" />} onClick={handleGenerateCover} loading={isGeneratingImage} disabled={allowance.exhausted}>
+            <Button aria-label="生成封面" aria-busy={isGeneratingImage} icon={<ImageIcon className="w-4 h-4" />} onClick={handleGenerateCover} loading={isGeneratingImage} disabled={allowance.exhausted || dailyLimit}>
               生成封面
             </Button>
           </div>
@@ -569,7 +573,7 @@ function StudioContent() {
               <div>
                 <div className="text-xs text-zinc-500 mb-2 flex justify-between items-center">
                   <span>封面预览</span>
-                  {coverUrl && <Button aria-label="重新生成" aria-busy={isGeneratingImage} type="link" size="small" className="p-0 h-auto text-xs" loading={isGeneratingImage} disabled={allowance.exhausted} onClick={handleGenerateCover}>重新生成</Button>}
+                  {coverUrl && <Button aria-label="重新生成" aria-busy={isGeneratingImage} type="link" size="small" className="p-0 h-auto text-xs" loading={isGeneratingImage} disabled={allowance.exhausted || dailyLimit} onClick={handleGenerateCover}>重新生成</Button>}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="relative aspect-video rounded-2xl border border-zinc-200 overflow-hidden bg-zinc-100">

@@ -17,6 +17,26 @@ const CODE_ALIAS: Record<string, keyof typeof ERROR_CATALOG> = {
   QUOTA_EXCEEDED: 'QUOTA_EXHAUSTED',
 };
 
+/**
+ * 产品级每日用量上限：后端 503 + error.code = AI_PRODUCT_DAILY_LIMIT（今天的 AI 总量用完了，与租户额度无关）。
+ * 界面一律显示这句固定中文：说明今天额度用完、请明天再试。不给「重试」入口，也不把后端原文
+ * （将来可能带数字）原样展示；任何地方都不出现金额。
+ */
+export const AI_PRODUCT_DAILY_LIMIT_CODE = 'AI_PRODUCT_DAILY_LIMIT';
+export const AI_PRODUCT_DAILY_LIMIT_MESSAGE = '今天的 AI 额度已用完，请明天再试。';
+
+function errorCode(body: unknown): string | undefined {
+  const code = body && typeof body === 'object' ? (body as { error?: { code?: unknown } }).error?.code : undefined;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/** 捕获到的异常是否是「今日用量上限」：认 FriendlyApiError.code，也认经服务端路由转发后只剩的固定文案。 */
+export function isDailyLimitError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return code === AI_PRODUCT_DAILY_LIMIT_CODE || message === AI_PRODUCT_DAILY_LIMIT_MESSAGE;
+}
+
 export const hasChinese = (value: unknown): value is string => typeof value === 'string' && CJK.test(value);
 
 function candidates(body: any): unknown[] {
@@ -27,10 +47,11 @@ function candidates(body: any): unknown[] {
 
 /** 从响应体里取第一条中文原因；没有中文时按错误码对照表取中文。仍没有则返回 null。 */
 export function apiErrorText(body: unknown): string | null {
+  if (errorCode(body) === AI_PRODUCT_DAILY_LIMIT_CODE) return AI_PRODUCT_DAILY_LIMIT_MESSAGE;
   for (const item of candidates(body)) {
     if (hasChinese(item)) return item;
   }
-  const code = body && typeof body === 'object' ? (body as { error?: { code?: unknown } }).error?.code : undefined;
+  const code = errorCode(body);
   if (typeof code !== 'string') return null;
   const key = CODE_ALIAS[code] || code;
   return key in ERROR_CATALOG ? fallbackMessage(key, false) : null;

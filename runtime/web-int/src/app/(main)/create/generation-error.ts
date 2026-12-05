@@ -4,9 +4,18 @@ export type GenerationFailure =
   | { kind: 'blocked'; stage: 'brief' | 'draft'; message: string }
   | { kind: 'signin'; message: string }
   | { kind: 'quota'; message: string }
+  | { kind: 'daily_limit'; message: string }
   | { kind: 'missing'; message: string }
   | { kind: 'outage'; message: string }
   | { kind: 'invalid'; message: string };
+
+/**
+ * Product-wide daily cap: the API answers 503 with error.code AI_PRODUCT_DAILY_LIMIT.
+ * It is not an outage and not the monthly plan allowance, so it gets its own fixed sentence:
+ * today's usage is used up, try again tomorrow. No retry, no amounts, and the API text is not shown.
+ */
+export const AI_PRODUCT_DAILY_LIMIT_CODE = 'AI_PRODUCT_DAILY_LIMIT';
+export const AI_PRODUCT_DAILY_LIMIT_MESSAGE = "Today's AI usage limit has been reached. Please try again tomorrow.";
 
 const BLOCKED = new Set(['CONTENT_COMPLIANCE_BLOCKED', 'REQUEST_NOT_ALLOWED']);
 const QUOTA = new Set(['QUOTA_EXHAUSTED', 'AI_MONTHLY_QUOTA', 'QUOTA_EXCEEDED']);
@@ -19,6 +28,7 @@ function englishMessage(value: unknown, fallback: string): string {
 export function describeGenerationFailure(status: number, body: { error?: { code?: unknown; message?: unknown; stage?: unknown } } | null): GenerationFailure {
   const code = typeof body?.error?.code === 'string' ? body.error.code : '';
   const backend = body?.error?.message;
+  if (code === AI_PRODUCT_DAILY_LIMIT_CODE) return { kind: 'daily_limit', message: AI_PRODUCT_DAILY_LIMIT_MESSAGE };
   if (BLOCKED.has(code)) {
     const stage = body?.error?.stage === 'draft' ? 'draft' : 'brief';
     return { kind: 'blocked', stage, message: englishMessage(backend, fallbackMessage(code, true)) };

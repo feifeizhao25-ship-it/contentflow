@@ -88,7 +88,7 @@ export default function CreatePage() {
         <VoiceMicButton onFinal={(spoken) => setTopic((current) => appendVoice(current, spoken))} />
       </div>
       <label>Primary market<select value={market} onChange={e=>setMarket(e.target.value)}><option value="US">United States</option><option value="UK">United Kingdom</option><option value="EU">European Union</option><option value="AU">Australia</option><option value="CA">Canada</option><option value="IN">India</option><option value="SG">Singapore</option></select></label>
-      <button className="button" disabled={loading || !topic.trim()} onClick={generate}>{loading ? 'Generating…' : 'Generate review draft'}</button>
+      <button className="button" disabled={loading || !topic.trim() || errorKind === 'daily_limit'} onClick={generate}>{loading ? 'Generating…' : 'Generate review draft'}</button>
       {loading && <p role="status">Waiting for the generation service. Please keep this page open.</p>}
       {blocked && <div role="alert" data-reason="compliance" aria-label="Compliance check"><p><strong>{blocked.stage === 'draft' ? 'Draft withheld by the compliance check' : 'Brief blocked by the compliance check'}</strong></p>
         <p>{blocked.message || (blocked.stage === 'draft' ? 'The generated draft matched a blocking rule and was not shown.' : 'The brief matched a blocking rule and was not sent for generation.')}</p>
