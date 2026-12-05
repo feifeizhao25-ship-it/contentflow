@@ -58,14 +58,26 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   } else {
     body = bodyLines.join('\n');
   }
-  if (body.length > rule.maxChars) { body = body.slice(0, rule.maxChars); notes.push(global() ? `Trimmed to the ${rule.name} limit of ${rule.maxChars} characters; please read the cut point.` : `已按${rule.name}长度上限截断到 ${rule.maxChars} 字，截断处请人工顺一遍。`); }
   const aiTag = global() ? '#AIGenerated' : '#AI生成内容';
   const tags = topic && rule.tags ? [`#${topic.replace(/\s+/g, '')}`, aiTag].slice(0, rule.tags) : (rule.tags ? [aiTag] : []);
   // 令第23号第十七条：一稿多发必须按平台改写。这一行写进正文，使各平台版本不能是同一稿。
   const confirmLine = global()
     ? `Rewritten for ${rule.name}. Confirm this version yourself before publishing.`
     : `按${rule.name}改写。请人工确认这一版后再发布。`;
-  const outBody = [adLabel, label, body, confirmLine, tags.length ? tags.join(' ') : ''].filter(Boolean).join('\n');
+  // 诊断报告 P1-15：原来只把正文截到上限，再拼上广告标识、AI 标识、确认行和标签，X 版本实测 415–438 字。
+  // 现在按整条成品计数：标识和标签必须保留，确认行放得下才放进正文，放不下改写进 notes；正文用剩下的字数。
+  const tagLine = tags.length ? tags.join(' ') : '';
+  const assemble = (b: string, withConfirm: boolean) => [adLabel, label, b, withConfirm ? confirmLine : '', tagLine].filter(Boolean).join('\n');
+  let withConfirm = true;
+  if (assemble(body, true).length > rule.maxChars) {
+    const fixed = assemble('', true).length + 1;
+    if (fixed >= rule.maxChars || rule.maxChars - fixed < Math.min(body.length, 40)) withConfirm = false;
+    const budget = Math.max(0, rule.maxChars - assemble('', withConfirm).length - 1);
+    body = body.slice(0, budget).trimEnd();
+    notes.push(global() ? `Trimmed to the ${rule.name} limit of ${rule.maxChars} characters (labels and hashtags included); please read the cut point.` : `已按${rule.name}长度上限（含标识和标签）截断到 ${rule.maxChars} 字，截断处请人工顺一遍。`);
+    if (!withConfirm) notes.push(confirmLine);
+  }
+  const outBody = assemble(body, withConfirm);
   return { platform, title: '', body: outBody, hashtags: tags, char_count: outBody.length, notes, rule_version: PLATFORM_ADAPT_RULE_VERSION };
 }
 export function adaptForPlatforms(body: string, platforms: string[] = [], topic = '', adLabel = ''): PlatformVariant[] {
