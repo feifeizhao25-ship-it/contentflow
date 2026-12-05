@@ -22,6 +22,14 @@ class ContentPack {
     required this.createdAt,
   });
 
+  /// 服务端没给出任何可用内容（标题、钩子、正文、标签全空或只有空白）。
+  /// 这种结果不能当成「已生成」展示，也不能保存。
+  bool get isEmpty =>
+      titles.every((t) => t.trim().isEmpty) &&
+      hooks.every((h) => h.trim().isEmpty) &&
+      script.trim().isEmpty &&
+      hashtags.every((h) => h.trim().isEmpty);
+
   factory ContentPack.fromJson(Map<String, dynamic> json) {
     return ContentPack(
       id: json['id'] ?? '',
