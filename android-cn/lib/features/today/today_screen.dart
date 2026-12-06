@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'daily_focus.dart';
+import '../create/rule_material_page.dart';
 import '../../core/error_text.dart';
 import '../../core/cn_format.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
@@ -31,6 +32,7 @@ class TodayScreen extends ConsumerWidget {
             slivers: [
               // Header
               SliverToBoxAdapter(child: _buildHeader(context)),
+              SliverToBoxAdapter(child: ruleMaterialEntry(context)),
 
               // Today's Date
               SliverToBoxAdapter(child: _buildDateHeader(context)),
