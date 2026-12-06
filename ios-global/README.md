@@ -1,6 +1,6 @@
 # ContentFlow (international iOS)
 
-English mobile app for ContentFlow. It is a separate product from 分发侠 (ios-cn).
+English mobile app for ContentFlow. It is a separate product from the domestic iOS app in ios-cn.
 
 Navigation is Brief, Draft, Shelf, Signal, and Desk. The visual system uses the ink and mint palette from the international web app. It does not translate the China app’s tabs or indigo theme.
 

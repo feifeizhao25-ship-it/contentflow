@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// International information architecture. Not a translation of 今日 / 创作 / 素材 / 复盘 / 我的.
+/// International information architecture. Not a translation of the domestic tab names.
 const kGlobalNav = <({IconData icon, IconData selected, String label})>[
   (icon: Icons.menu_book_outlined, selected: Icons.menu_book, label: 'Brief'),
   (icon: Icons.edit_outlined, selected: Icons.edit, label: 'Draft'),
