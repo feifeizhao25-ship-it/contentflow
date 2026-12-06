@@ -12,6 +12,7 @@ interface TodayData {
 export function TodayCard() {
   const [data, setData] = useState<TodayData | null>(null);
   useEffect(() => {
+    if (typeof fetch !== 'function') return;
     let alive = true;
     fetch('/api/v1/home/today', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
