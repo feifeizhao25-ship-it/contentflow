@@ -47,7 +47,7 @@ class AppConfig {
     {'id': 'weibo', 'name': '微博'},
   ];
 
-  // 支付
+  // 在线支付未开放。不预选渠道，也不在这里写价格。
   static const currency = 'CNY';
-  static const paymentMethods = ['alipay', 'wechat_pay'];
+  static const paymentMethods = <String>[];
 }

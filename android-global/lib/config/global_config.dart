@@ -29,7 +29,7 @@ class AppConfig {
     {'id': 'tiktok', 'name': 'TikTok'},
   ];
 
-  // Payment
+  // Online payment stays off. No provider is selected here.
   static const currency = 'USD';
-  static const paymentMethods = ['stripe', 'paypal'];
+  static const paymentMethods = <String>[];
 }
