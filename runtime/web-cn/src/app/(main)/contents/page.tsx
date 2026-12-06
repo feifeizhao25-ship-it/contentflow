@@ -447,6 +447,7 @@ function ContentsContent() {
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                     <h1 className="m-0 whitespace-nowrap text-2xl font-bold">内容库管理</h1>
+                    <p data-testid="library-pending">内容资料标为待审核。审核人留空。未审核的新版不会替换旧版。</p>
                     <Text type="secondary">管理您的所有 AI 创作与手动上传的内容</Text>
                 </div>
                 <Button type="primary" icon={<PlusOutlined aria-hidden />} size="large" className="self-start sm:self-auto" style={{ borderRadius: 8 }} onClick={() => openEditor('create')}>
