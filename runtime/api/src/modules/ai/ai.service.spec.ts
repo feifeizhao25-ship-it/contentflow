@@ -8,6 +8,7 @@ describe('AIService OpenRouter routing', () => {
     const config = {
       get: jest.fn((key: string, fallback: string) => ({
         OPENROUTER_API_KEY: 'test-key',
+        INTL_MODEL_PROVIDER: 'openrouter',
         OPENROUTER_MODEL_FAST: 'qwen/qwen3-30b-a3b-instruct-2507',
         OPENROUTER_FALLBACK_MODELS: 'deepseek/deepseek-v3.2,google/gemini-2.5-flash-lite',
       }[key] ?? fallback)),
@@ -31,7 +32,7 @@ describe('AIService OpenRouter routing', () => {
   });
 
   it('fails closed when OpenRouter returns empty content', async () => {
-    const config = { get: jest.fn((key: string, fallback: string) => key === 'OPENROUTER_API_KEY' ? 'test-key' : fallback) };
+    const config = { get: jest.fn((key: string, fallback: string) => key === 'OPENROUTER_API_KEY' ? 'test-key' : key === 'INTL_MODEL_PROVIDER' ? 'openrouter' : fallback) };
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: '' } }] }) }) as jest.Mock;
     const service = new AIService({} as never, config as never);
     await expect(service.generateText({ prompt: '测试' })).rejects.toMatchObject({ status: 503, response: { error: 'AI_UNAVAILABLE' } });
@@ -41,6 +42,7 @@ describe('AIService OpenRouter routing', () => {
     const config = {
       get: jest.fn((key: string, fallback: unknown) => ({
         OPENROUTER_API_KEY: 'test-key',
+        INTL_MODEL_PROVIDER: 'openrouter',
         OPENROUTER_CIRCUIT_FAILURES: 2,
         OPENROUTER_CIRCUIT_COOLDOWN_MS: 60000,
       }[key] ?? fallback)),
@@ -55,14 +57,14 @@ describe('AIService OpenRouter routing', () => {
   });
 
   it('blocks a tenant that has reached its daily AI cost budget', async () => {
-    const config = { get: jest.fn((key: string, fallback: unknown) => key === 'AI_TENANT_DAILY_BUDGET_USD' ? 1 : fallback) };
+    const config = { get: jest.fn((key: string, fallback: unknown) => key === 'AI_TENANT_DAILY_BUDGET_ENABLED' ? 'true' : key === 'AI_TENANT_DAILY_BUDGET_USD' ? 1 : fallback) };
     const prisma = { aIGeneration: { aggregate: jest.fn().mockResolvedValue({ _sum: { cost_amount: 1.01 } }) } };
     const service = new AIService(prisma as never, config as never);
     await expect(service.assertTenantDailyBudget('tenant-1')).rejects.toThrow('今日 AI 用量已达上限');
   });
 
   it('reports the 80 percent budget warning level', async () => {
-    const config = { get: jest.fn((key: string, fallback: unknown) => key === 'AI_TENANT_DAILY_BUDGET_USD' ? 10 : fallback) };
+    const config = { get: jest.fn((key: string, fallback: unknown) => key === 'AI_TENANT_DAILY_BUDGET_ENABLED' ? 'true' : key === 'AI_TENANT_DAILY_BUDGET_USD' ? 10 : fallback) };
     const prisma = { aIGeneration: { aggregate: jest.fn().mockResolvedValue({ _sum: { cost_amount: 8.5 } }) } };
     const service = new AIService(prisma as never, config as never);
     const usage = await service.getTenantDailyBudgetUsage('tenant-1');

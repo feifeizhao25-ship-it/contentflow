@@ -397,6 +397,7 @@ export class AIService {
     const decision = resolveTextProvider({
       marketRegion: this.marketRegion,
       openRouterApiKey: this.openRouterApiKey,
+      intlModelProvider: this.configService.get<string>('INTL_MODEL_PROVIDER'),
       requestedModel: params.model,
       offshoreDefaultModel: this.configService.get<string>(
         'OPENROUTER_MODEL_FAST',
@@ -831,16 +832,16 @@ ${content}
 
   /**
    * 租户每日 AI 成本预算。
-   * - 国内版：成本记录（cost_amount）是人民币（见 model-pricing.ts），预算读 AI_TENANT_DAILY_BUDGET_CNY，
-   *   默认 140 元——与原来「20 美元 × 折算 7」的效果相同，只是不再经过没有出处的汇率；具体额度需运营确认。
-   * - 国际版：沿用美元（境外聚合通道直接返回美元金额）与 AI_TENANT_DAILY_BUDGET_USD，行为不变。
+   * AI_TENANT_DAILY_BUDGET_ENABLED 默认关闭。关闭时不使用任何默认金额。
+   * 打开后金额读 AI_TENANT_DAILY_BUDGET_CNY 或 AI_TENANT_DAILY_BUDGET_USD，留空则仍不限制。
    */
   async getTenantDailyBudgetUsage(tenantId: string) {
     const domestic = isDomesticMarket(this.marketRegion);
     const currency: 'CNY' | 'USD' = domestic ? 'CNY' : 'USD';
-    const budget = Math.max(0, Number(domestic
-      ? this.configService.get<number>('AI_TENANT_DAILY_BUDGET_CNY', 140)
-      : this.configService.get<number>('AI_TENANT_DAILY_BUDGET_USD', 20)) || 0);
+    const get = (key: string, fallback?: unknown) => this.configService.get(key, fallback);
+    const enabled = flagFrom(get, 'AI_TENANT_DAILY_BUDGET_ENABLED');
+    const configured = enabled ? numberFrom(get, domestic ? 'AI_TENANT_DAILY_BUDGET_CNY' : 'AI_TENANT_DAILY_BUDGET_USD') : undefined;
+    const budget = configured ?? 0;
     const withLegacy = (u: { spent: number; limit: number; remaining: number }) =>
       currency === 'USD' ? { spent_usd: u.spent, limit_usd: u.limit, remaining_usd: u.remaining } : {};
     if (budget === 0) {

@@ -498,6 +498,7 @@ export default function SettingsPage() {
             <div style={{ marginBottom: 24 }}>
                 <h1 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>管理设置</h1>
                 <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
+                <p data-testid="model-switches" style={{ color: '#6b7280', marginTop: 8 }}>每日 AI 成本上限默认关闭，金额未配置。国际模型供应商默认关闭，不会因此发请求。</p>
             </div>
 
             <Card styles={{ body: { padding: '0 24px 24px' } }} style={{ borderRadius: 16 }}>

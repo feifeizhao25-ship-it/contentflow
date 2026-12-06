@@ -26,7 +26,7 @@ describe('国内市场的模型供应商边界', () => {
       src.indexOf('export function resolveTextProvider'),
       src.indexOf('export function assertDomesticProviderConfigured'),
     );
-    expect(fn).toContain('const useOpenRouter = !domestic && key.length > 0');
+    expect(fn).toContain('const useOpenRouter = !domestic && key.length > 0 && intlModelProviderEnabled(input.intlModelProvider)');
     expect(fn).not.toMatch(/useOpenRouter\s*=\s*true/);
     expect(fn).not.toMatch(/useOpenRouter:\s*true/);
     for (const marketRegion of ['cn', 'china', 'zh-cn']) {
@@ -59,14 +59,25 @@ describe('国内市场的模型供应商边界', () => {
     ).toBe(false);
   });
 
-  it('境外市场不受影响：有 key 就照常走聚合路由', () => {
+  it('境外市场不受影响：开关打开且有 key 才走聚合路由', () => {
+    const decision = resolveTextProvider({
+      marketRegion: 'global',
+      openRouterApiKey: 'sk-or-real',
+      intlModelProvider: 'openrouter',
+      offshoreDefaultModel,
+    });
+    expect(decision.useOpenRouter).toBe(true);
+    expect(decision.model).toBe(offshoreDefaultModel);
+  });
+
+  it('INTL_MODEL_PROVIDER 默认关闭：有 key 也不出境', () => {
     const decision = resolveTextProvider({
       marketRegion: 'global',
       openRouterApiKey: 'sk-or-real',
       offshoreDefaultModel,
     });
-    expect(decision.useOpenRouter).toBe(true);
-    expect(decision.model).toBe(offshoreDefaultModel);
+    expect(decision.useOpenRouter).toBe(false);
+    expect(decision.model).toBe('qwen-flash');
   });
 
   it('境外市场没有 key 时回落到境内直连，而不是报错', () => {
@@ -107,6 +118,7 @@ describe('国内市场的模型供应商边界', () => {
     const decision = resolveTextProvider({
       marketRegion: 'global',
       openRouterApiKey: 'k',
+      intlModelProvider: 'openrouter',
       requestedModel: 'google/gemini-2.5-flash-lite',
       offshoreDefaultModel,
     });
