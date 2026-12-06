@@ -27,6 +27,18 @@ export class HotService {
     return url ? { url, key: process.env.HOT_PROVIDER_KEY || '', name: process.env.HOT_PROVIDER_NAME || '已签约热点数据服务' } : null;
   }
 
+  private unavailable(kind: 'missing' | 'down') {
+    const english = process.env.MARKET_REGION === 'global';
+    if (kind === 'missing') {
+      return english
+        ? 'No hot-topic source is connected. This list stays empty. Nothing is invented.'
+        : '热点数据源尚未接入：需要接入合规授权的数据服务后才能提供真实热点';
+    }
+    return english
+      ? 'The hot-topic source did not respond. This list stays empty. Nothing is invented.'
+      : '热点数据源暂时不可用，本次没有展示热点（不会用编造数据代替）';
+  }
+
   async getHotList(platform = 'xhs', category?: string) {
     const p = this.provider();
     if (!p) {
@@ -35,7 +47,7 @@ export class HotService {
         source: null as string | null,
         fetchedAt: null as string | null,
         topics: [] as Array<{ id: string; topic: string; heat: number; platform: string; fetchedAt: string; source: string }>,
-        message: '热点数据源尚未接入：需要接入合规授权的数据服务后才能提供真实热点',
+        message: this.unavailable('missing'),
       };
     }
     try {
@@ -61,7 +73,7 @@ export class HotService {
       return { available: true, source: p.name, fetchedAt, topics, message: '' };
     } catch (e: any) {
       this.logger.warn(`hot provider failed: ${e?.message ?? e}`);
-      return { available: false, source: null, fetchedAt: null, topics: [], message: '热点数据源暂时不可用，本次没有展示热点（不会用编造数据代替）' };
+      return { available: false, source: null, fetchedAt: null, topics: [], message: this.unavailable('down') };
     }
   }
 }
