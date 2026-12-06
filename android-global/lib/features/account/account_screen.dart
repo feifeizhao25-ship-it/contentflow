@@ -58,6 +58,10 @@ class AccountScreen extends ConsumerWidget {
           ),
         ),
 
+        const SliverToBoxAdapter(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text('Online payment is off. No charge is made.', key: ValueKey('payment-switch')),
+        )),
         SliverToBoxAdapter(child: _buildSectionTitle('Settings')),
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.settings, 'App settings', ''),

@@ -65,6 +65,10 @@ class AccountScreen extends ConsumerWidget {
         ),
 
         // 隐私与账号：原来 App 里没有隐私政策链接，也没有注销入口
+        const SliverToBoxAdapter(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text('在线支付未开放。没有扣款。', key: ValueKey('payment-switch')),
+        )),
         SliverToBoxAdapter(child: _buildSectionTitle('隐私与账号')),
         SliverToBoxAdapter(
           child: _buildLinkItem(context, Icons.privacy_tip_outlined, '隐私政策', AppConfig.privacyUrl),
