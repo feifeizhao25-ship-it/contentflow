@@ -34,12 +34,58 @@ class ComplianceHit {
   }
 }
 
+/// 合规结果三栏的数据：发现的问题、已检查条数、没有检查的项目。
+class ComplianceColumnView {
+  final String level;
+  final String disclaimer;
+  final int? rulesChecked;
+  final List<ComplianceHit> hits;
+  final List<ComplianceHit> candidateHits;
+  final List<String> notChecked;
+
+  const ComplianceColumnView({
+    this.level = '',
+    this.disclaimer = '',
+    this.rulesChecked,
+    this.hits = const [],
+    this.candidateHits = const [],
+    this.notChecked = const [],
+  });
+
+  bool get hasContent =>
+      level.isNotEmpty || disclaimer.isNotEmpty || hits.isNotEmpty || candidateHits.isNotEmpty || notChecked.isNotEmpty || rulesChecked != null;
+
+  static List<String> _strings(Object? raw) {
+    if (raw is! List) return const [];
+    return raw.whereType<String>().map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
+  }
+
+  static ComplianceColumnView? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final levelRaw = raw['level'];
+    final level = levelRaw == 'violation' || levelRaw == 'risk' || levelRaw == 'clear' ? levelRaw as String : '';
+    final rulesRaw = raw['rulesChecked'] ?? raw['rules_checked'];
+    final view = ComplianceColumnView(
+      level: level,
+      disclaimer: raw['disclaimer'] is String ? (raw['disclaimer'] as String).trim() : '',
+      rulesChecked: rulesRaw is num ? rulesRaw.toInt() : null,
+      hits: ComplianceHit.parseList(raw['hits']),
+      candidateHits: ComplianceHit.parseList(raw['candidateHits'] ?? raw['candidate_hits']),
+      notChecked: _strings(raw['notChecked'] ?? raw['not_checked']),
+    );
+    return view.hasContent ? view : null;
+  }
+}
+
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
 
   /// 被合规检查拦下时命中的规则；其他错误为空。
   final List<ComplianceHit> hits;
+
+  /// 三栏结果。接口没给合规块时为空。
+  final ComplianceColumnView? complianceView;
 
   /// True when the connection or the response timed out (the apps offer a retry for these).
   final bool timedOut;
@@ -48,7 +94,7 @@ class ApiException implements Exception {
   /// Retrying cannot help until tomorrow, so the screens turn off generation instead of offering a retry.
   final bool dailyLimit;
 
-  ApiException(this.message, {this.statusCode, this.timedOut = false, this.hits = const [], this.dailyLimit = false});
+  ApiException(this.message, {this.statusCode, this.timedOut = false, this.hits = const [], this.dailyLimit = false, this.complianceView});
 
   /// 响应体是否带每日用量上限错误码：信封 `{error: {code}}`、Nest 原始体 `{error: 'CODE'}` 或 `{code}`。
   static bool _isDailyLimitCode(Object? value) =>
@@ -102,10 +148,12 @@ class ApiException implements Exception {
       final msg = raw is List ? raw.whereType<String>().join('；') : raw;
       if (msg is String && RegExp(r'[\u4e00-\u9fff]').hasMatch(msg)) {
         final compliance = err is Map ? err['compliance'] : null;
+        final view = ComplianceColumnView.tryParse(compliance);
         return ApiException(
           msg,
           statusCode: statusCode,
-          hits: compliance is Map ? ComplianceHit.parseList(compliance['hits']) : const [],
+          hits: view?.hits ?? const [],
+          complianceView: view,
         );
       }
     }

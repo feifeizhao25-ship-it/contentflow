@@ -38,8 +38,8 @@ function compliancePayload(resp: Record<string, any>, english = false) {
   const marketText = (value: unknown): value is string => typeof value === 'string' && (english ? !containsCjk(value) : containsCjk(value));
   const disclaimer = marketText(resp.disclaimer) ? resp.disclaimer : undefined;
   const level = COMPLIANCE_LEVELS.has(resp.level) ? String(resp.level) : undefined;
-  const hits = Array.isArray(resp.hits)
-    ? resp.hits.slice(0, 20).flatMap((hit) => {
+  const readHits = (value: unknown) => Array.isArray(value)
+    ? value.slice(0, 20).flatMap((hit) => {
         if (!hit || typeof hit !== 'object') return [];
         const reason = marketText(hit.reason) ? hit.reason : '';
         if (!reason) return [];
@@ -59,15 +59,28 @@ function compliancePayload(resp: Record<string, any>, english = false) {
         return [{ ruleId, severity, reason, ...(matchedTerms.length ? { matchedTerms } : {}), ...(positions.length ? { positions } : {}) }];
       })
     : [];
-  if (!disclaimer && !level && !hits.length) return undefined;
+  const hits = readHits(resp.hits);
+  const candidateHits = readHits(resp.candidateHits);
+  const notChecked = Array.isArray(resp.notChecked)
+    ? resp.notChecked.filter((item: unknown): item is string => marketText(item) && item.trim().length > 0).slice(0, 20)
+    : [];
+  const rulesChecked = Number.isInteger(resp.rulesChecked) && resp.rulesChecked >= 0 && resp.rulesChecked <= 10000
+    ? resp.rulesChecked
+    : undefined;
+  if (!disclaimer && !level && !hits.length && !candidateHits.length && !notChecked.length && rulesChecked === undefined) return undefined;
+  const columns = {
+    ...(candidateHits.length ? { candidateHits } : {}),
+    ...(notChecked.length ? { notChecked } : {}),
+    ...(rulesChecked !== undefined ? { rulesChecked } : {}),
+  };
   // P0-13：国内版被拦时一并返回草稿（不可直接导出），让用户按命中位置修改。
   const draft = !english && typeof resp.draft === 'string' && resp.draft.length > 0 && resp.draft.length <= 50000 ? resp.draft : undefined;
   if (draft) {
-    return { ...(disclaimer ? { disclaimer } : {}), ...(level ? { level } : {}), ...(hits.length ? { hits } : {}), draft, draftExportable: false };
+    return { ...(disclaimer ? { disclaimer } : {}), ...(level ? { level } : {}), ...(hits.length ? { hits } : {}), ...columns, draft, draftExportable: false };
   }
   // 国际版：中文字段被丢掉后只剩 level 时不单独返回，免得界面显示一个没有说明的等级。
-  if (english && !disclaimer && !hits.length) return undefined;
-  return { ...(disclaimer ? { disclaimer } : {}), ...(level ? { level } : {}), ...(hits.length ? { hits } : {}) };
+  if (english && !disclaimer && !hits.length && !candidateHits.length && !notChecked.length) return undefined;
+  return { ...(disclaimer ? { disclaimer } : {}), ...(level ? { level } : {}), ...(hits.length ? { hits } : {}), ...columns };
 }
 
 @Catch()
