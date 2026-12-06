@@ -141,7 +141,7 @@ export default function LoginPage() {
                                     </Form.Item>
                                     {failureAlert}
                                     <Form.Item>
-                                        <Button type="primary" htmlType="submit" block loading={loading} className="cn-cjk-pair">
+                                        <Button type="primary" htmlType="submit" block loading={loading} className="cn-cjk-pair cn-login-submit">
                                             登录
                                         </Button>
                                     </Form.Item>
@@ -168,7 +168,7 @@ export default function LoginPage() {
                                     </Form.Item>
                                     {failureAlert}
                                     <Form.Item>
-                                        <Button type="primary" htmlType="submit" block loading={loading} className="cn-cjk-pair">
+                                        <Button type="primary" htmlType="submit" block loading={loading} className="cn-cjk-pair cn-login-submit">
                                             登录
                                         </Button>
                                         <div style={{ marginTop: 8, textAlign: 'right' }}>
