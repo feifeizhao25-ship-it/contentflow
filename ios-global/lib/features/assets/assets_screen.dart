@@ -24,6 +24,10 @@ class AssetsScreen extends ConsumerWidget {
           children: [
             // Header
             _buildHeader(context, ref),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Library items stay pending review. The reviewer field is blank. An unreviewed revision does not replace the previous one.', key: ValueKey('library-pending')),
+            ),
 
             // Filter Tabs
             _buildFilterTabs(context, ref, selectedType),
