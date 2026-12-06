@@ -7,6 +7,8 @@ import 'plan_usage_screen.dart';
 import '../../core/error_text.dart';
 import 'package:flutter/services.dart';
 import '../../config/cn_config.dart';
+import 'account_slots.dart';
+import 'platform_auth_page.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
 
 class AccountScreen extends ConsumerWidget {
@@ -73,6 +75,13 @@ class AccountScreen extends ConsumerWidget {
           child: _buildLinkItem(context, Icons.description_outlined, '用户协议', AppConfig.termsUrl),
         ),
         SliverToBoxAdapter(child: _buildDeleteAccountItem(context, ref)),
+        const SliverToBoxAdapter(child: AutoRenewNotice()),
+        const SliverToBoxAdapter(child: FilingSlot()),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(context, Icons.link_off, '平台授权状态', '未接通和到期停用会逐个标出', onTap: () {
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PlatformAuthPage()));
+          }),
+        ),
 
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
 

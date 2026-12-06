@@ -192,6 +192,13 @@ class ApiClient {
 
   // ============== Analytics ==============
 
+  Future<List<Map<String, dynamic>>> listPlatformAccounts() {
+    return _handle(
+      () => _dio.get('/accounts'),
+      (payload) => _extractList(payload).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(),
+    );
+  }
+
   Future<AnalyticsSummary> getAnalyticsSummary() async {
     return _handle(
       () => _dio.get('/analytics/dashboard'),
