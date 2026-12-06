@@ -1,16 +1,11 @@
-# contentflow_global
+# ContentFlow (international iOS)
 
-A new Flutter project.
+English mobile app for ContentFlow. It is a separate product from the domestic iOS app in ios-cn.
 
-## Getting Started
+Navigation is Brief, Draft, Shelf, Signal, and Desk. The visual system uses the ink and mint palette from the international web app. It does not translate the China app’s tabs or indigo theme.
 
-This project is a starting point for a Flutter application.
+Voice input and read-aloud use the device. No voice vendor is selected in this app.
 
-A few resources to get you started if this is your first Flutter project:
+Build with Flutter. Pass `API_BASE_URL` as an HTTPS URL ending in `/api/v1`. Signing secrets stay in CI, not in this repository.
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The production API is the Nest service under `runtime/api`. Older Nest samples under `基础设施/` are not the production entry.
