@@ -11,7 +11,7 @@ import { labelAiGeneratedText, aiTextLabel, aigcProviderCode } from '../../commo
 import { domesticExplicitLabelBlock } from '../ai/compliance/rules/domestic-explicit-label';
 import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normalizeManualPostUrl } from './manual-publish';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
-import { adaptBodyForPlatform } from '../ai/platform-adaptation';
+import { adaptBodyForPlatform, platformAllowlistHttpBody } from '../ai/platform-adaptation';
 import { bulkPublishBlockReason } from './bulk-identical';
 import { WebhookService } from '../developer/webhook.service';
 import { RagPolicyService } from '../ai/rag-policy.service';
@@ -30,6 +30,17 @@ export class PublishService {
     @Optional() private readonly webhooks?: WebhookService,
     @Optional() private readonly rag?: RagPolicyService,
   ) {}
+
+  /** 国际版未启用的平台（含 douyin / xhs）返回 400，不改写成通用英文稿。 */
+  private adaptPublishBody(body: string, platform: string, title: string) {
+    try {
+      return adaptBodyForPlatform(body, platform, title);
+    } catch (err) {
+      const httpBody = platformAllowlistHttpBody(err);
+      if (httpBody) throw new BadRequestException(httpBody);
+      throw err;
+    }
+  }
 
   /**
    * 发布信息类服务要求实名：REAL_NAME_REQUIRED_FOR_PUBLISH 打开时，必须已验证手机号并完成实名认证。
@@ -118,7 +129,7 @@ export class PublishService {
     const snapshots = new Map<string, string>();
     if (accounts.length >= 2) {
       const items = accounts.map((account) => {
-        const variant = adaptBodyForPlatform(content.body || '', account.platform, content.title || '');
+        const variant = this.adaptPublishBody(content.body || '', account.platform, content.title || '');
         const snapshot = content.source === 'ai' ? labelAiGeneratedText(variant.body) : variant.body;
         snapshots.set(account.id, snapshot);
         return { key: `${account.platform}:${account.id}`, body: snapshot };
@@ -277,7 +288,7 @@ export class PublishService {
     const aiGenerated = content.source === 'ai';
     const body = content.body || '';
     const snapshots = platforms.map((platform) => {
-      const variant = adaptBodyForPlatform(body, platform, content.title || '');
+      const variant = this.adaptPublishBody(body, platform, content.title || '');
       const snapshot = aiGenerated ? labelAiGeneratedText(variant.body) : variant.body;
       return { platform, snapshot };
     });

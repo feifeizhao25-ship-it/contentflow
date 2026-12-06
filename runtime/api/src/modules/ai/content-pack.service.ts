@@ -1,4 +1,4 @@
-import { Injectable, Logger, InternalServerErrorException, HttpException, HttpStatus } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, InternalServerErrorException, HttpException, HttpStatus } from '@nestjs/common';
 import { AIService } from './ai.service';
 import { PROMO_NOTICE_EN, PROMO_NOTICE_ZH, findUnsuppliedPromoClaims, promoPromptLine } from './promo-claims';
 import { quotaExceededException } from '../../common/quota-error';
@@ -8,7 +8,7 @@ import { ComplianceService } from './compliance.service';
 import { GenerateContentPackDto } from './dto/generate-content-pack.dto';
 import { labelAiGeneratedText, buildAiMediaMetadata, aiTextLabel } from '../../common/ai-content-label';
 import { RagPolicyService } from './rag-policy.service';
-import { adaptForPlatforms } from './platform-adaptation';
+import { adaptForPlatforms, platformAllowlistHttpBody } from './platform-adaptation';
 import { isGlobalMarket, mt } from '../../common/i18n/market-text';
 import { Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
@@ -71,6 +71,16 @@ export class ContentPackService {
         // Global: fake reviews, fake followers, hidden AI labels, synthetic endorsements.
         // China: 刷单, 虚假好评, 虚构用户证言.
         this.complianceService.guardRequest?.(dto.topic, dto.material);
+        // 国际版：未启用的平台（含 douyin / xhs，以及默认关闭的第三方平台）在写库和调用模型之前返回 400。
+        if (isGlobalMarket()) {
+            try {
+                adaptForPlatforms('', dto.platforms || []);
+            } catch (err) {
+                const body = platformAllowlistHttpBody(err);
+                if (body) throw new BadRequestException(body);
+                throw err;
+            }
+        }
         // 额度闸：先查每日成本预算，再在数据库里占住本月令牌。占住之后才调用模型。
         await this.aiService.assertTenantDailyBudget(tenantId);
         this.logger.log(`Generating content pack for topic: ${dto.topic}`);
@@ -146,7 +156,14 @@ export class ContentPackService {
 
             // 4. AI 生成内容显式标识（导出文本必须可辨识为 AI 生成）
             script = labelAiGeneratedText(script);
-            const variants = adaptForPlatforms(script, dto.platforms || [], dto.topic, adLabel);
+            let variants;
+            try {
+                variants = adaptForPlatforms(script, dto.platforms || [], dto.topic, adLabel);
+            } catch (err) {
+                const body = platformAllowlistHttpBody(err);
+                if (body) throw new BadRequestException(body);
+                throw err;
+            }
             const surface = packSurface(script, variants);
             if (adLabel) script = `${adLabel}\n${script}`;
 

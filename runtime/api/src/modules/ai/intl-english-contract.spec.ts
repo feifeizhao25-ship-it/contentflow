@@ -12,7 +12,12 @@ const answer = (content: string, n = 1) => ({ content, model: 'm', provider: 'p'
 
 describe('International edition: English-only generation', () => {
   const previous = process.env.MARKET_REGION;
-  afterEach(() => { process.env.MARKET_REGION = previous; });
+  const previousList = process.env.INTL_PLATFORM_ALLOWLIST;
+  afterEach(() => {
+    process.env.MARKET_REGION = previous;
+    if (previousList === undefined) delete process.env.INTL_PLATFORM_ALLOWLIST;
+    else process.env.INTL_PLATFORM_ALLOWLIST = previousList;
+  });
 
   it('the AI label follows the market and is never added twice', () => {
     process.env.MARKET_REGION = 'global';
@@ -105,6 +110,7 @@ describe('International edition: English-only generation', () => {
 
   it('platform variants for international platforms are English', () => {
     process.env.MARKET_REGION = 'global';
+    process.env.INTL_PLATFORM_ALLOWLIST = 'tiktok,instagram';
     const out = adaptBodyForPlatform(`${AI_TEXT_LABEL_EN}\nA long enough body about coffee.`, 'tiktok', 'coffee');
     expect(containsCjk(out)).toBe(false);
     expect(out.hashtags).toContain('#AIGenerated');
@@ -113,6 +119,7 @@ describe('International edition: English-only generation', () => {
 
   it('content pack answers contain no Chinese: label, sources note, variants', async () => {
     process.env.MARKET_REGION = 'global';
+    process.env.INTL_PLATFORM_ALLOWLIST = 'tiktok,instagram';
     const ai = {
       assertTenantDailyBudget: jest.fn(),
       generateTitlesWithUsage: jest.fn().mockResolvedValue({ titles: ['Slow mornings'], usage: usage(1), cost_amount: 0 }),
