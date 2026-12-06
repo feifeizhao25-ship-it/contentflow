@@ -6,13 +6,13 @@
 
 ## 计数
 
-| 批次 | 条数 | 本轮已改并开 PR | main 已无此问题（本轮复核） | 待验证清单不改代码 | 待主人拍板 / 未改 |
+| 批次 | 条数 | 已开 PR 覆盖 | main 已无此问题 | 待验证不改 | 仍未改或只留开关 |
 | --- | --- | --- | --- | --- | --- |
-| P0 | 4 | 3 | 1 | 0（其中 Web/后端另见待验证） | 0 |
-| P1 | 4 | 0 | 0 | 1（U-流-INDEP 的 Web） | 4 |
-| P2 | 5 | 0 | 1 | 2（仅 Web/后端已列入待验证的端） | 4 |
-| P3 | 119 | 0 | 0 | 若干端已在文末待验证清单 | 119 |
-| 合计 | 132 | 3 | 2 | — | 127 |
+| P0 | 4 | 3 | 1 | Web/后端见待验证 | 0 |
+| P1 | 4 | 3 | 0 | U-流-INDEP 的 Web | 1（U-流-MODEL 不调用模型） |
+| P2 | 5 | 3 | 1 | Web/后端见待验证 | 0 |
+| P3 | 119 | 2 条附在 #206（README） | 0 | 若干端见文末 | 117 |
+| 合计 | 132 | 见下表 | 2 | — | 118 |
 
 「待主人拍板 / 未改」含：定价、备案号、审核人、第三方平台是否打开、语音与国际模型、预算金额、律师文本，以及需要开放平台资质、真实支付、真机或夜间运维才能收口的条目。这些本轮没有填具体值，也没有假装做完。
 
@@ -21,8 +21,13 @@
 | PR | 标题 | 条目 | 提交 | CI（查询时） |
 | --- | --- | --- | --- | --- |
 | [#201](https://github.com/feifeizhao25-ship-it/contentflow/pull/201) | 国际版平台白名单默认关闭，douyin/xhs 返回 400 | XG-流4 | `390e2e36953147686e48ada65bc8519958874c1e` | 已列出的检查全部通过 |
-| [#202](https://github.com/feifeizhao25-ship-it/contentflow/pull/202) | 分发侠安卓和 iOS 补上合规结果三栏 | XG-分5 | `57c06cdf5b039f104699a7819fb5ce6d7ec0363b` | 部分已通过，其余仍在跑 |
-| [#203](https://github.com/feifeizhao25-ship-it/contentflow/pull/203) | 分发侠手机端补上规则资料横幅和规则卡 | XG-分4 | `1f090c708bb48aa6120c52fef7bf0f58451bdf2c` | 部分已通过，其余仍在跑 |
+| [#202](https://github.com/feifeizhao25-ship-it/contentflow/pull/202) | 分发侠安卓和 iOS 补上合规结果三栏 | XG-分5 | `57c06cdf5b039f104699a7819fb5ce6d7ec0363b` | 复查时未再看到失败 |
+| [#203](https://github.com/feifeizhao25-ship-it/contentflow/pull/203) | 分发侠手机端补上规则资料横幅和规则卡 | XG-分4 | `1f090c708bb48aa6120c52fef7bf0f58451bdf2c` | 复查时未再看到失败 |
+| [#204](https://github.com/feifeizhao25-ship-it/contentflow/pull/204) | 记录 2026-12-06 实施清单进度 | 进度表 | `7077292c` | 复查时未再看到失败 |
+| [#205](https://github.com/feifeizhao25-ship-it/contentflow/pull/205) | 网页语音供应商开关默认关闭 | U-分-VOICE-W | `b5fd533aeffa9570ec05613efe3a2f261dbc2184` | 推送后检查中 |
+| [#206](https://github.com/feifeizhao25-ship-it/contentflow/pull/206) | 国际手机端独立导航和墨绿色视觉 | U-流-INDEP、B10-022、B11-008 | `728d201` | 语言门禁曾因注释里的汉字失败，已修并再推 |
+| [#207](https://github.com/feifeizhao25-ship-it/contentflow/pull/207) | 分发侠手机端备案位、续费说明、未接通授权和规则版本 | XG-分12、XG-分7、XG-分11 | `604ebcdd8d10aca79e56c7a0bb18d07b5ada64d2` | 推送后检查中 |
+| [#208](https://github.com/feifeizhao25-ship-it/contentflow/pull/208) | 国际站鼓励语按真实发布数 | XG-流8 | `afaa884b742128e76ccf474df68101eba277cafd` | 推送后检查中 |
 
 本地验证（非真机）：
 
@@ -44,21 +49,25 @@
 | 编号 | 状态 | PR | 提交 | 说明 |
 | --- | --- | --- | --- | --- |
 | U-分-MODEL | 待拍板，本轮不改数字 | — | main `9e0a1a2` | 产品级开关 `AI_PRODUCT_DAILY_COST_CAP_ENABLED` 默认关闭，金额 `AI_PRODUCT_DAILY_COST_CAP` 留空（`ai.service.ts` 约 793 行，`ai-guard.spec.ts`）。租户日预算仍读 `AI_TENANT_DAILY_BUDGET_CNY` 默认 140。红线禁止本轮改这个金额，是否改成留空待主人拍板。未调用付费模型。 |
-| U-分-VOICE-W | 未改 | — | — | 网页 `VoiceControls.tsx` 使用浏览器系统语音。未新增 `VOICE_PROVIDER`，也不接入新的语音供应商。待主人拍板供应商后再加开关，默认关闭。 |
-| U-流-MODEL | 待拍板 | — | — | 不新增国际模型调用，不把 `INTL_MODEL_PROVIDER` 打开。密钥不进仓库。 |
-| U-流-INDEP | 手机端仍部分；Web 不改 | — | — | `android-global/lib` 与 `ios-global/lib` 检索中文为 0，包名 `contentflow_global`，有 `illustrated_gl.dart`、`market_options.dart`。主题种子色仍是 `0xFF6366F1`，和国内版相同，信息架构平行。本轮没有做整套视觉重做。Web 在待验证清单。 |
+| U-分-VOICE-W | 已实现 | #205 | `b5fd533` | `NEXT_PUBLIC_VOICE_PROVIDER` 默认关闭。写成供应商名字也不发请求。国内站和国际站都改了。 |
+| U-流-MODEL | 待拍板，不改 | — | — | 不新增国际模型调用，不打开 `INTL_MODEL_PROVIDER`。不调用付费模型。 |
+| U-流-INDEP | 手机端已实现；Web 不改 | #206 | `728d201` | 导航 Brief / Draft / Shelf / Signal / Desk。墨色 `#071310`、薄荷绿 `#70E1BB`。Web 在待验证清单。 |
 
 ## P2
 
 | 编号 | 状态 | PR | 提交 | 说明 |
 | --- | --- | --- | --- | --- |
-| XG-分12 | 手机端未改；Web 不改 | — | — | Web 在待验证清单（`97d47597`）。安卓/iOS 已有注销和隐私链接（`account_screen.dart`），未见自动续费说明和备案位。备案号只允许配置项且空则不显示，本轮未加。 |
-| XG-分11 | 手机端未改；Web/后端不改 | — | — | Web 与后端在待验证清单（`504f51b6`、`2c31c106`）。手机端 `PlatformPayload` 未展示 `rule_version`。 |
+| XG-分12 | 手机端已实现；Web 不改 | #207 | `604ebcd` | 备案位显示「未配置」，不写文号。自动续费说明开关 `AUTORENEW_DISCLOSURE_ENABLED` 默认关闭，不写价格。Web 在待验证清单。 |
+| XG-分11 | 手机端已实现；Web/后端不改 | #207 | `604ebcd` | 适配卡显示 `rule_version`。没有则写「接口未返回」。Web 与后端在待验证清单。 |
 | XG-分8 | main 已无此问题 | — | 现于 main | 清单检索路径写成 `runtime/modules/auth`，实际文件是 `runtime/api/src/modules/auth/sms/sms-gateway.factory.ts`。未配置走 `NotConfiguredSmsGateway`，发送时报「短信服务未配置」。`auth-phone.spec.ts` 断言状态不是 200。本轮不改。 |
-| XG-分7 | 手机端未改；Web 不改 | — | — | Web 在待验证清单（`3cb069a8`）。手机端未做「未接通」和到期账号逐个标注。 |
-| XG-流8 | 未在本轮改代码 | — | 历史 `d8a07347` | 清单写 Web 未核。本轮没有复测国际站鼓励语和待办计数，因此不记成已完成。 |
+| XG-分7 | 手机端已实现；Web 不改 | #207 | `604ebcd` | 占位授权显示「未接通」，超额显示「已暂停（超出套餐名额）」，过期显示「授权已过期」。Web 在待验证清单。 |
+| XG-流8 | 已实现 | #208 | `afaa884` | 发布数为 0 时鼓励语不是 Nice rhythm。待办标题仍用接口原文。 |
 
 ## P3
+
+P3 没有按类别再开一整组 PR。除 #206 改掉的两份国际端 README 外，其余条目仍是「未改」。原因仍是：待拍板不填值、真机或线上验收不改代码、开放平台和真实支付不假装接通。下面按原分类保留。
+
+## P3 明细
 
 状态一律是「未改」。原因分四类，表里用简称：
 
@@ -227,8 +236,8 @@
 | REQ-C22 | AI | 未改 | 未改。 |
 | B2-D4-FF-5-1 | AI | 未改 | 拍板：Privacy/Terms 最终文本待律师。不编造法律文本。 |
 | REQ-C14 | 平台 | 未改 | 拍板。 |
-| B10-022 | 平台 | 未改 | 未改：android-global README。 |
-| B11-008 | 平台 | 未改 | 未改：ios-global README。 |
+| B10-022 | 平台 | 已实现 | #206：android-global README 改为产品说明。 |
+| B11-008 | 平台 | 已实现 | #206：ios-global README 改为产品说明，并写明 `基础设施/` 不是生产入口。 |
 | REQ-C23 | 内容库 | 未改 | 拍板：价目。 |
 | B2-D4-FF-7-1 | 内容库 | 未改 | 拍板：reviewed_by 留空。 |
 | REQ-C19 | 语言 | 未改 | Web 独立站已有部分页面。手机端见 U-流-INDEP。Cookie/Privacy 最终文本待律师，不编造。 |
