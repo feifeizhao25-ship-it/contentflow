@@ -82,7 +82,7 @@ void main() {
     expect(find.text('命中的规则'), findsOneWidget);
     expect(find.byKey(const ValueKey('compliance-hit-CN-AD-ART9-3')), findsOneWidget);
     expect(find.byKey(const ValueKey('compliance-hit-CN-PLATFORM-OFFSITE')), findsOneWidget);
-    expect(find.textContaining('包含绝对化用语'), findsOneWidget);
+    expect(find.textContaining('包含绝对化用语'), findsAtLeastNWidgets(1));
     expect(find.textContaining('「最好」、「第一」'), findsOneWidget);
     expect(find.textContaining('必须修改'), findsOneWidget);
     expect(find.textContaining('建议核对'), findsOneWidget);

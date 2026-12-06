@@ -119,6 +119,8 @@ export class ComplianceService {
         level: r.level,
         disclaimer: r.disclaimer,
         hits: r.hits.map(publicHit),
+        rulesChecked: r.rulesChecked,
+        notChecked: r.notChecked,
       });
     }
     return { level: r.level === 'risk' ? 'risk' : 'clear', hits: r.hits.map(publicHit) };
@@ -135,6 +137,8 @@ export class ComplianceService {
         level: r.level,
         disclaimer: r.disclaimer,
         hits: r.hits.map(publicHit),
+        rulesChecked: r.rulesChecked,
+        notChecked: r.notChecked,
       });
     }
     const reviewHits = [...brief.hits, ...r.hits.map(publicHit)].filter((h) => h.severity === 'review');
@@ -167,6 +171,8 @@ export class ComplianceService {
           level: intl.level,
           disclaimer: intl.disclaimer,
           hits: intl.hits,
+          rulesChecked: intl.rulesChecked,
+          notChecked: intl.notChecked,
         });
       }
       return content;
@@ -179,6 +185,8 @@ export class ComplianceService {
         ruleSetVersion: result.ruleSetVersion,
         level: result.level,
         disclaimer: result.disclaimer,
+        rulesChecked: result.rulesChecked,
+        notChecked: result.notChecked,
         // P0-13：被拦时把草稿和命中位置一起返回（仍是 400，不算生成成功，不可直接导出）。
         hits: result.hits.map((hit) => ({ ...hit, positions: locateHitTerms(content, hit.matchedTerms) })),
         draft: content,

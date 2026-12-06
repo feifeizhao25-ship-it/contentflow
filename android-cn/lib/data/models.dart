@@ -1,4 +1,5 @@
 // ContentFlow Mobile - Models
+import 'api_exception.dart';
 
 // ============== Content Pack ==============
 class ContentPack {
@@ -10,6 +11,7 @@ class ContentPack {
   final List<String> hashtags;
   final Map<String, PlatformPayload>? platformPayloads;
   final DateTime createdAt;
+  final ComplianceColumnView? compliance;
 
   ContentPack({
     required this.id,
@@ -20,6 +22,7 @@ class ContentPack {
     required this.hashtags,
     this.platformPayloads,
     required this.createdAt,
+    this.compliance,
   });
 
   /// 服务端没给出任何可用内容（标题、钩子、正文、标签全空或只有空白）。
@@ -40,6 +43,7 @@ class ContentPack {
       hashtags: List<String>.from(json['hashtags'] ?? []),
       platformPayloads: PlatformPayload.mapFromJson(json),
       createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
+      compliance: ComplianceColumnView.tryParse(json['compliance']),
     );
   }
 
