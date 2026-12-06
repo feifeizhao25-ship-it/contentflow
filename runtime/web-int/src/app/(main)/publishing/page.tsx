@@ -8,7 +8,7 @@ export default function PublishingPage() {
     <RecordPage
       eyebrow="Publishing"
       title="Tasks waiting on a person, not an autopilot."
-      lede="Each row is a publish task stored for this workspace. Approving a task still happens outside this list."
+      lede="Nothing posts automatically. Copy the draft and publish it yourself. Each row is a publish task stored for this workspace."
       path="/api/v1/publish/tasks?pageSize=50"
       present={publishRows}
     />
