@@ -25,8 +25,8 @@
 | [#203](https://github.com/feifeizhao25-ship-it/contentflow/pull/203) | 分发侠手机端补上规则资料横幅和规则卡 | XG-分4 | `1f090c708bb48aa6120c52fef7bf0f58451bdf2c` | 复查时未再看到失败 |
 | [#204](https://github.com/feifeizhao25-ship-it/contentflow/pull/204) | 记录 2026-12-06 实施清单进度 | 进度表 | `7077292c` | 复查时未再看到失败 |
 | [#205](https://github.com/feifeizhao25-ship-it/contentflow/pull/205) | 网页语音供应商开关默认关闭 | U-分-VOICE-W | `b5fd533aeffa9570ec05613efe3a2f261dbc2184` | 推送后检查中 |
-| [#206](https://github.com/feifeizhao25-ship-it/contentflow/pull/206) | 国际手机端独立导航和墨绿色视觉 | U-流-INDEP、B10-022、B11-008 | `728d201` | 语言门禁曾因注释里的汉字失败，已修并再推 |
-| [#207](https://github.com/feifeizhao25-ship-it/contentflow/pull/207) | 分发侠手机端备案位、续费说明、未接通授权和规则版本 | XG-分12、XG-分7、XG-分11 | `604ebcdd8d10aca79e56c7a0bb18d07b5ada64d2` | 推送后检查中 |
+| [#206](https://github.com/feifeizhao25-ship-it/contentflow/pull/206) | 国际手机端独立导航和墨绿色视觉 | U-流-INDEP、B10-022、B11-008 | `e80c107` | 语言门禁已修。安卓构建曾因 Maven 429 失败，已空提交重跑 |
+| [#207](https://github.com/feifeizhao25-ship-it/contentflow/pull/207) | 分发侠手机端备案位、续费说明、未接通授权和规则版本 | XG-分12、XG-分7、XG-分11 | `2223d79` | Key routes 登录对比度已修，等待重跑 |
 | [#208](https://github.com/feifeizhao25-ship-it/contentflow/pull/208) | 国际站鼓励语按真实发布数 | XG-流8 | `afaa884b742128e76ccf474df68101eba277cafd` | 推送后检查中 |
 | [#209](https://github.com/feifeizhao25-ship-it/contentflow/pull/209) | 国际模型和租户日预算默认关闭 | U-分-MODEL、U-流-MODEL | `d7ff826350c076ca01401eef53c2d704720b6665` | 刚推送 |
 | [#210](https://github.com/feifeizhao25-ship-it/contentflow/pull/210) | 热点未接入时国内国际四端都是空状态 | REQ-C16 两边 | `915375e25c14609113a4750b4b524c9b0fdd5458` | 复查时仍在跑，未见失败 |
