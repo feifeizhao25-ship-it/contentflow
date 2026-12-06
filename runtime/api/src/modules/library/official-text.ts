@@ -74,10 +74,26 @@ export function admitPlatformRule(rule: PlatformRuleDraft): RuleAdmission {
   };
 }
 
-/** 只在内存里决定去向。不写规则库文件，不填复核人。 */
+function alreadyReviewed(entry: { id: string }): boolean {
+  const status = String((entry as { review_status?: string }).review_status ?? '');
+  return status === '已审核' || status === '已发布';
+}
+
+/** 只在内存里决定去向。不写规则库文件，不填复核人。已审核的旧版不会被未审核的新版替换。 */
 export function applyPlatformRule<T extends { id: string }>(entries: T[], rule: PlatformRuleDraft): { entries: Array<T | AdmittedRule>; admission: RuleAdmission } {
   const admission = admitPlatformRule(rule);
   if (admission.destination !== 'library') return { entries: [...entries], admission };
+  const current = entries.find((entry) => entry.id === rule.id);
+  if (current && alreadyReviewed(current)) {
+    return {
+      entries: [...entries],
+      admission: {
+        ...admission,
+        destination: 'candidate',
+        reason: '已有已审核版本，未审核的新版不会替换旧版',
+      },
+    };
+  }
   const kept = entries.filter((entry) => entry.id !== rule.id);
   const admitted: AdmittedRule = {
     id: rule.id,
