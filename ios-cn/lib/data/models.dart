@@ -67,6 +67,7 @@ class PlatformPayload {
   final List<String> hashtags;
   final int? charCount;
   final List<String> notes;
+  final String ruleVersion;
 
   PlatformPayload({
     required this.platform,
@@ -76,6 +77,7 @@ class PlatformPayload {
     this.hashtags = const [],
     this.charCount,
     this.notes = const [],
+    this.ruleVersion = '',
   });
 
   /// Reads the server's per-platform rewrite. The server sends `platform_variants` (a list of
@@ -116,6 +118,7 @@ class PlatformPayload {
       hashtags: tags is List ? tags.map((e) => '$e').toList() : const [],
       charCount: count is num ? count.toInt() : null,
       notes: notes is List ? notes.map((e) => '$e').toList() : const [],
+      ruleVersion: '${json['rule_version'] ?? json['ruleVersion'] ?? ''}',
     );
   }
 
