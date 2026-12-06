@@ -9,7 +9,7 @@ describe('retrying a checkout', () => {
   const original = process.env;
   beforeEach(() => {
     jest.clearAllMocks();
-    process.env = { ...original, ALIPAY_APP_ID: 'test', ALIPAY_PRIVATE_KEY: 'test', ALIPAY_PUBLIC_KEY: 'test' };
+    process.env = { ...original, ONLINE_PAYMENT_ENABLED: 'true', ALIPAY_APP_ID: 'test', ALIPAY_PRIVATE_KEY: 'test', ALIPAY_PUBLIC_KEY: 'test' };
   });
   afterEach(() => { process.env = original; });
   const request = { planId: 'pro', billingCycle: 'monthly' as const, paymentMethod: 'alipay' as const };

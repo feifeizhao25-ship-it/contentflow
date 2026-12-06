@@ -315,6 +315,7 @@ function PricingContent() {
                             选择适合你的<br className="md:hidden" />
                             <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600">创作方案</span>
                         </h1>
+                        <p data-testid="payment-switch" className="text-sm text-amber-800 mb-4">在线支付未开放。没有扣款。价格仍以档位表为准，这里不新增金额。</p>
                         <p className="text-xl text-zinc-500 dark:text-zinc-400 font-medium max-w-2xl mx-auto leading-relaxed">
                             根据账号数量、发布频次和团队规模，选择适合你的会员方案。<br className="hidden md:block" />
                             各项额度独立计算，付款前请确认价格、有效期和服务范围。

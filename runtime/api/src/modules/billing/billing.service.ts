@@ -12,6 +12,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { CN_PLANS, LEGACY_CN_PLANS, CN_PLAN_VERSION, ChinaPlanDefinition } from './plans.constant';
 import { createAlipayPagePay } from './alipay.adapter';
 import { createWeChatNativePay } from './wechat-pay.adapter';
+import { onlinePaymentClosedMessage, onlinePaymentEnabled } from './payment-switch';
 
 export type BillingCycle = 'monthly' | 'yearly';
 export type PaymentMethod = 'wechat' | 'alipay' | 'bank_transfer';
@@ -37,6 +38,9 @@ export class BillingService {
     input: { planId: string; billingCycle: BillingCycle; paymentMethod: PaymentMethod },
     idempotencyKey: string,
   ) {
+    if (!onlinePaymentEnabled()) {
+      throw new ServiceUnavailableException(onlinePaymentClosedMessage());
+    }
     if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
       throw new BadRequestException('Idempotency-Key 长度必须为 8 到 128 个字符');
     }
