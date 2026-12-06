@@ -1,16 +1,9 @@
-# contentflow_mobile
+# 分发侠（国内安卓）
 
-A new Flutter project.
+这是分发侠的国内安卓客户端，不是 Flutter 示例工程。
 
-## Getting Started
+主要页面：今日、创作、素材、复盘、我的。界面为中文。创作结果里的 AI 标识需要保留。平台授权未接通时不要写成已经可以自动发布。
 
-This project is a starting point for a Flutter application.
+构建使用 Flutter。`API_BASE_URL` 必须是以 `/api/v1` 结尾的 HTTPS 地址。签名密钥不放进这个目录。
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+生产接口在 `runtime/api`。`基础设施/` 里的旧 Nest 示例不是生产入口。
