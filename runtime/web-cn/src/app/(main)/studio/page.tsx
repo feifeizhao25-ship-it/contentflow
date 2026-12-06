@@ -396,6 +396,7 @@ function StudioContent() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-serif text-zinc-900">创作工作室</h1>
+            <p data-testid="compliance-notice">AI 生成标识不能删除。这不是法律意见。作者不能审核自己的稿。</p>
             <p className="text-sm text-zinc-700 mt-2">从灵感到发布，今天就完成一次完整闭环。</p>
           </div>
           <div className="flex items-center gap-3">

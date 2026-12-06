@@ -159,6 +159,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
           slivers: [
             // Header
             SliverToBoxAdapter(child: _buildHeader(context)),
+            const SliverToBoxAdapter(child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: Text('The AI label stays on the draft. This is not legal advice. An author cannot approve their own draft.', key: ValueKey('compliance-notice')),
+            )),
 
             // Input Section
             SliverToBoxAdapter(child: _buildInputSection(context)),
