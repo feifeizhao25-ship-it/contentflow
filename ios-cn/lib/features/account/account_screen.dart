@@ -72,6 +72,7 @@ class AccountScreen extends ConsumerWidget {
         SliverToBoxAdapter(
           child: _buildLinkItem(context, Icons.description_outlined, '用户协议', AppConfig.termsUrl),
         ),
+        SliverToBoxAdapter(child: _buildExportItem(context, ref)),
         SliverToBoxAdapter(child: _buildDeleteAccountItem(context, ref)),
 
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
@@ -257,6 +258,33 @@ class AccountScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 导出个人信息。只确认接口成功，不把导出正文铺在屏幕上。
+  Widget _buildExportItem(BuildContext context, WidgetRef ref) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      decoration: BoxDecoration(color: AppColors.card(context), borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        key: const ValueKey('export-my-data'),
+        leading: const Icon(Icons.download_outlined),
+        title: const Text('导出我的数据'),
+        subtitle: const Text('密码和平台授权凭据不会包含在内'),
+        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        onTap: () async {
+          try {
+            await ref.read(apiClientProvider).exportMyData();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已取回个人数据。密码和平台授权凭据不在其中。')));
+            }
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e, fallback: '导出失败，请稍后重试'))));
+            }
+          }
+        },
       ),
     );
   }
