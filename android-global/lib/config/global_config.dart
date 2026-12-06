@@ -29,7 +29,17 @@ class AppConfig {
     {'id': 'tiktok', 'name': 'TikTok'},
   ];
 
-  // Online payment stays off. No provider is selected here.
+  // Payment providers come from --dart-define=PAYMENT_METHODS (comma-separated). Unset stays empty.
   static const currency = 'USD';
-  static const paymentMethods = <String>[];
+  static const paymentMethodsConfig = String.fromEnvironment('PAYMENT_METHODS');
+  static List<String> get paymentMethods => paymentMethodsFromConfig(paymentMethodsConfig);
+}
+
+/// Splits a config string into provider ids. Blank pieces are dropped.
+List<String> paymentMethodsFromConfig(String raw) {
+  return raw
+      .split(',')
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
 }

@@ -9,8 +9,9 @@
     "package:standalone": "node scripts/package-standalone.js",
     "start": "next start",
     "lint": "eslint src",
-    "test": "npm run test:dev-login && jest",
-    "test:ci": "npm run test:dev-login && jest --ci --coverage",
+    "test": "npm run test:dev-login && npm run test:payment-methods && jest",
+    "test:payment-methods": "node --import ./scripts/ts-extensionless.mjs --experimental-strip-types scripts/test-payment-methods.mjs",
+    "test:ci": "npm run test:dev-login && npm run test:payment-methods && jest --ci --coverage",
     "test:dev-login": "node --import ./scripts/ts-extensionless.mjs --experimental-strip-types scripts/test-dev-login.mjs",
     "test:watch": "jest --watch"
   },

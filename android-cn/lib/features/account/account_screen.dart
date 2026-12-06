@@ -49,6 +49,13 @@ class AccountScreen extends ConsumerWidget {
           child: _buildMenuItem(context, Icons.key, '连接设置', '平台授权在网页端完成'),
         ),
 
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text(
+            AppConfig.paymentMethods.isEmpty ? '在线支付渠道未配置。' : '在线支付渠道：${AppConfig.paymentMethods.join("、")}',
+            key: const ValueKey('payment-methods'),
+          ),
+        )),
         SliverToBoxAdapter(child: _buildSectionTitle('设置')),
         SliverToBoxAdapter(
           child: _buildMenuItem(

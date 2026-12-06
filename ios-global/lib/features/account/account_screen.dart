@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/global_config.dart';
 import '../../core/app_theme.dart';
 import '../../core/illustrated_gl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,6 +59,15 @@ class AccountScreen extends ConsumerWidget {
           ),
         ),
 
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text(
+            AppConfig.paymentMethods.isEmpty
+                ? 'No payment provider is configured.'
+                : 'Payment providers: ${AppConfig.paymentMethods.join(", ")}',
+            key: const ValueKey('payment-methods'),
+          ),
+        )),
         SliverToBoxAdapter(child: _buildSectionTitle('Settings')),
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.settings, 'App settings', ''),
