@@ -31,6 +31,10 @@ class TodayScreen extends ConsumerWidget {
             slivers: [
               // Header
               SliverToBoxAdapter(child: _buildHeader(context)),
+              const SliverToBoxAdapter(child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('当前没有自动发布。需要你复制文案后到平台手动发出。', key: ValueKey('manual-publish')),
+              )),
 
               // Today's Date
               SliverToBoxAdapter(child: _buildDateHeader(context)),

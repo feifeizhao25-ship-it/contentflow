@@ -30,6 +30,10 @@ class TodayScreen extends ConsumerWidget {
             slivers: [
               // Header
               SliverToBoxAdapter(child: _buildHeader(context)),
+              const SliverToBoxAdapter(child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text('Nothing posts automatically. Copy the draft and publish it yourself.', key: ValueKey('manual-publish')),
+              )),
 
               // Today's Date
               SliverToBoxAdapter(child: _buildDateHeader(context)),

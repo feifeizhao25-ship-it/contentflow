@@ -78,6 +78,7 @@ export default function PublishPage() {
             {/* Page Header */}
             <div>
                 <h1 className="text-3xl font-black text-zinc-900 mb-2">发布中心</h1>
+                <p data-testid="manual-publish">当前没有自动发布。需要你复制文案后到平台手动发出。</p>
                 <p className="text-zinc-500 font-medium">管理发布任务（平台授权开通前需手动发布），处理失败原因</p>
             </div>
 
