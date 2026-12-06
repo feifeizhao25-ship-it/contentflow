@@ -33,6 +33,8 @@ export interface TextProviderInput {
   marketRegion?: string | null;
   /** 来自 OPENROUTER_API_KEY 环境变量 */
   openRouterApiKey?: string | null;
+  /** 来自 INTL_MODEL_PROVIDER。默认关闭，有 key 也不出境。 */
+  intlModelProvider?: string | null;
   /** 调用方显式指定的模型，未指定时由本函数给缺省值 */
   requestedModel?: string | null;
   /** 国内默认模型；来自 OPENROUTER_MODEL_FAST 的等价物，但只用于境外市场 */
@@ -50,10 +52,16 @@ export interface TextProviderDecision {
  *
  * 国内市场一律返回 `useOpenRouter: false`，**不论 key 在不在**。
  */
+/** 国际模型供应商。未设置、空、off 都是关闭。名字只是配置，不代表已经选定或已经调用。 */
+export function intlModelProviderEnabled(raw: string | undefined | null): boolean {
+  const name = String(raw ?? '').trim().toLowerCase();
+  return name.length > 0 && !['off', 'false', '0', 'none', 'system'].includes(name);
+}
+
 export function resolveTextProvider(input: TextProviderInput): TextProviderDecision {
   const domestic = isDomesticMarket(input.marketRegion);
   const key = String(input.openRouterApiKey ?? '');
-  const useOpenRouter = !domestic && key.length > 0;
+  const useOpenRouter = !domestic && key.length > 0 && intlModelProviderEnabled(input.intlModelProvider);
 
   if (input.requestedModel) {
     if (domestic && VENDOR_SCOPED_MODEL.test(input.requestedModel)) {

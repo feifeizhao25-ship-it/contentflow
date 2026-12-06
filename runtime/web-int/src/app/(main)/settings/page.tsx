@@ -16,6 +16,10 @@ export default function SettingsPage() {
         present={profileRows}
       />
       <PlanPanel />
+      <section className="card" data-testid="model-switches" style={{ marginTop: 18 }}>
+        <h3>Model switches</h3>
+        <p>The daily cost cap is off until an amount is configured. The international model provider is off, so no vendor is called.</p>
+      </section>
       <AccountControls />
     </>
   );

@@ -65,6 +65,10 @@ class AccountScreen extends ConsumerWidget {
         ),
 
         // 隐私与账号：原来 App 里没有隐私政策链接，也没有注销入口
+        const SliverToBoxAdapter(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text('每日 AI 成本上限默认关闭，金额未配置。国际模型供应商默认关闭，不会因此发请求。', key: ValueKey('model-switches')),
+        )),
         SliverToBoxAdapter(child: _buildSectionTitle('隐私与账号')),
         SliverToBoxAdapter(
           child: _buildLinkItem(context, Icons.privacy_tip_outlined, '隐私政策', AppConfig.privacyUrl),

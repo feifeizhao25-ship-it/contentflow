@@ -58,9 +58,17 @@ describe('国内模型按价目表折算成本', () => {
     expect(result.cost_amount!).toBeGreaterThan(0);
   });
 
-  it('国内版：成本是人民币，预算读 AI_TENANT_DAILY_BUDGET_CNY（默认 140 元），美元预算变量不再参与', async () => {
+  it('租户日预算默认关闭，不使用 140 或任何默认金额；打开后才读人民币配置', async () => {
     const prisma = { aIGeneration: { aggregate: jest.fn().mockResolvedValue({ _sum: { cost_amount: 100 } }) } };
-    const usage = await service({ MARKET_REGION: 'cn', DEEPSEEK_API_KEY: 'dk', AI_TENANT_DAILY_BUDGET_USD: 1 }, prisma).getTenantDailyBudgetUsage('t');
+    const off = await service({ MARKET_REGION: 'cn', DEEPSEEK_API_KEY: 'dk', AI_TENANT_DAILY_BUDGET_CNY: 140 }, prisma).getTenantDailyBudgetUsage('t');
+    expect(off).toMatchObject({ currency: 'CNY', limit: 0, warning_level: 'disabled' });
+    const usage = await service({
+      MARKET_REGION: 'cn',
+      DEEPSEEK_API_KEY: 'dk',
+      AI_TENANT_DAILY_BUDGET_ENABLED: 'true',
+      AI_TENANT_DAILY_BUDGET_CNY: 140,
+      AI_TENANT_DAILY_BUDGET_USD: 1,
+    }, prisma).getTenantDailyBudgetUsage('t');
     expect(usage).toMatchObject({ currency: 'CNY', spent: 100, limit: 140, remaining: 40 });
     expect(usage).not.toHaveProperty('spent_usd');
     // 价目表与源码里都不再有美元汇率
@@ -84,7 +92,7 @@ describe('国内模型按价目表折算成本', () => {
   it('日预算按记录里的金额累计，超出后抛中文 429「今日 AI 用量已达上限」', async () => {
     const prisma = { aIGeneration: { aggregate: jest.fn().mockResolvedValue({ _sum: { cost_amount: 0.5 } }) } };
     // 国内版预算按人民币（AI_TENANT_DAILY_BUDGET_CNY），不再经美元折算
-    const ai = service({ MARKET_REGION: 'cn', DEEPSEEK_API_KEY: 'dk', AI_TENANT_DAILY_BUDGET_CNY: 0.5 }, prisma);
+    const ai = service({ MARKET_REGION: 'cn', DEEPSEEK_API_KEY: 'dk', AI_TENANT_DAILY_BUDGET_ENABLED: 'true', AI_TENANT_DAILY_BUDGET_CNY: 0.5 }, prisma);
     const error = await ai.assertTenantDailyBudget('t').catch((e) => e);
     expect(error).toBeInstanceOf(HttpException);
     expect(error.getStatus()).toBe(429);
@@ -171,7 +179,7 @@ describe('AI 生成接口统一执行套餐 AI 额度', () => {
   });
 
   it.each(endpoints)('%s：今日预算用完 → 中文 429「今日 AI 用量已达上限」', async (url, body, method) => {
-    const real = service({ AI_TENANT_DAILY_BUDGET_USD: 1 }, { aIGeneration: { aggregate: async () => ({ _sum: { cost_amount: 5 } }) } });
+    const real = service({ AI_TENANT_DAILY_BUDGET_ENABLED: 'true', AI_TENANT_DAILY_BUDGET_USD: 1 }, { aIGeneration: { aggregate: async () => ({ _sum: { cost_amount: 5 } }) } });
     ai.assertTenantDailyBudget.mockImplementation((id: string) => real.assertTenantDailyBudget(id));
     const res = await request(app.getHttpServer()).post(url).send(body);
     expect(res.status).toBe(429);

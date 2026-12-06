@@ -58,6 +58,10 @@ class AccountScreen extends ConsumerWidget {
           ),
         ),
 
+        const SliverToBoxAdapter(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text('The daily cost cap is off until an amount is configured. The international model provider is off, so no vendor is called.', key: ValueKey('model-switches')),
+        )),
         SliverToBoxAdapter(child: _buildSectionTitle('Settings')),
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.settings, 'App settings', ''),
