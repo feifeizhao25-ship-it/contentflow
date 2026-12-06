@@ -1,3 +1,4 @@
+import { configuredPaymentMethods } from '@/lib/payment-methods';
 import entitlementsRegistry from '@/lib/entitlements-int.json';
 import { buildFallbackPlans, type EntitlementsRegistry } from '@/lib/entitlements-int';
 
@@ -46,6 +47,7 @@ export default async function PricingPage() {
       <div className="eyebrow">Pricing</div>
       <h1>Plans that scale with your distribution.</h1>
       <p>No plan publishes through an official platform API yet. Drafts, compliance checks, and manual export are available. Connecting a platform API is not turned on. Upgrade when you need more accounts or volume.</p>
+      <p data-testid="payment-methods">{configuredPaymentMethods().length === 0 ? 'No payment provider is configured. No charge is made.' : `Payment providers: ${configuredPaymentMethods().join(', ')}`}</p>
       <div className="grid">
         {displayPlans.map((plan) => (
           <article className="card" key={plan.id}>

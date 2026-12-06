@@ -16,6 +16,7 @@ import clsx from 'clsx';
 import { useRouter, useSearchParams } from 'next/navigation';
 import registry from '@/lib/entitlements.json';
 import { buildFallbackPlans, comingSoonEntitlements, isComingSoonFeature, TIER_IDS, type EntitlementsRegistry, type TierId } from '@/lib/entitlements';
+import { configuredPaymentMethods } from '@/lib/payment-methods';
 import { fetchCurrentUser } from '@/lib/session';
 import { readSignedIn } from '@/lib/public-session';
 import {
@@ -150,6 +151,7 @@ function PricingContent() {
     // 原来无论是否登录，点「申请开通」一律跳登录页，登录回来还是这个按钮：没有任何路径能付款。
     const [checkoutPlan, setCheckoutPlan] = useState<{ id: string; name: string; price: number | null } | null>(null);
     const [payMethod, setPayMethod] = useState<PaymentMethod>('wechat');
+    const paymentMethods = configuredPaymentMethods();
     const [checkout, setCheckout] = useState<CheckoutState>({ step: 'choose' });
     const idempotencyKey = useRef<string>('');
     const baseline = useRef<SubscriptionSnapshot | null>(null);
@@ -319,6 +321,9 @@ function PricingContent() {
                             根据账号数量、发布频次和团队规模，选择适合你的会员方案。<br className="hidden md:block" />
                             各项额度独立计算，付款前请确认价格、有效期和服务范围。
                         </p>
+                        <p className="mt-4 text-sm text-zinc-600" data-testid="payment-methods">
+                            {paymentMethods.length === 0 ? '在线支付渠道未配置。没有扣款。' : `在线支付渠道：${paymentMethods.join('、')}`}
+                        </p>
                     </motion.div>
                 </div>
 
@@ -437,14 +442,18 @@ function PricingContent() {
                             {checkoutPlan?.price != null && (
                                 <p className="text-zinc-600">应付金额以订单为准：<span className="text-2xl font-black">¥{checkoutPlan.price}</span> / {isYearly ? '年（一次支付 12 个月）' : '月'}</p>
                             )}
-                            <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)} disabled={checkout.step === 'creating'}>
-                                <Radio.Button value="wechat">微信支付</Radio.Button>
-                                <Radio.Button value="alipay">支付宝</Radio.Button>
-                            </Radio.Group>
+                            {paymentMethods.length === 0 ? (
+                                <p>在线支付渠道未配置。没有扣款。</p>
+                            ) : (
+                                <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)} disabled={checkout.step === 'creating'}>
+                                    {paymentMethods.includes('wechat') && <Radio.Button value="wechat">微信支付</Radio.Button>}
+                                    {paymentMethods.includes('alipay') && <Radio.Button value="alipay">支付宝</Radio.Button>}
+                                </Radio.Group>
+                            )}
                             <p className="text-xs text-zinc-400">
                                 只有工作区所有者或管理员可以购买。付款成功后由支付平台通知服务端开通，通常几秒内到账。
                             </p>
-                            <Button type="primary" block size="large" loading={checkout.step === 'creating'} onClick={confirmPayment}>
+                            <Button type="primary" block size="large" loading={checkout.step === 'creating'} disabled={paymentMethods.length === 0} onClick={confirmPayment}>
                                 确认并支付
                             </Button>
                         </div>

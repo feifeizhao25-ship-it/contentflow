@@ -47,7 +47,17 @@ class AppConfig {
     {'id': 'weibo', 'name': '微博'},
   ];
 
-  // 支付
+  // 在线支付渠道来自编译参数 PAYMENT_METHODS，逗号分隔。不填就是空，不在这里写死渠道或价格。
   static const currency = 'CNY';
-  static const paymentMethods = ['alipay', 'wechat_pay'];
+  static const paymentMethodsConfig = String.fromEnvironment('PAYMENT_METHODS');
+  static List<String> get paymentMethods => paymentMethodsFromConfig(paymentMethodsConfig);
+}
+
+/// 把配置原文拆成渠道标识。空串、空白和多余逗号都丢掉。
+List<String> paymentMethodsFromConfig(String raw) {
+  return raw
+      .split(',')
+      .map((item) => item.trim())
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
 }
