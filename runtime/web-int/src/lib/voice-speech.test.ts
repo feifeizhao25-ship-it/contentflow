@@ -1,4 +1,5 @@
 import { joinVoiceText, resolveSpeechSource, INTL_TTS_ROUTES } from './voice-speech';
+import { decideVoiceProvider, speechRoutes } from './voice-provider';
 
 /**
  * Test note: international web has no TTS routes, so speech falls through to the browser.
@@ -15,6 +16,25 @@ const audio = {
 
 it('does not invent a TTS route for the international app', () => {
   expect(INTL_TTS_ROUTES).toEqual([]);
+});
+
+it('VOICE_PROVIDER stays off and never calls a named vendor', async () => {
+  for (const raw of [undefined, '', 'off', 'system', 'elevenlabs']) {
+    const decision = decideVoiceProvider(raw);
+    expect(decision.remoteEnabled).toBe(false);
+    expect(speechRoutes(['/api/ai/tts/elevenlabs'], decision)).toEqual([]);
+  }
+  expect(decideVoiceProvider('elevenlabs').note).toMatch(/no provider is selected/i);
+  const calls: string[] = [];
+  const plan = await resolveSpeechSource({
+    text: 'A quiet draft',
+    language: 'en-US',
+    routes: speechRoutes(['/api/ai/tts/elevenlabs'], decideVoiceProvider('elevenlabs')),
+    fetchImpl: async (url) => { calls.push(url); throw new Error('should not fetch'); },
+    browserAvailable: true,
+  });
+  expect(plan.source).toBe('browser');
+  expect(calls).toEqual([]);
 });
 
 it('appends speech after the brief', () => {

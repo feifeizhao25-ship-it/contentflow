@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const { joinVoiceText, resolveSpeechSource, CN_TTS_ROUTES, prepareSpeechText, stripExplicitAiLabel, hasChineseVoice, micRestrictionMessage, voiceLabelsZh } = await import('../src/lib/voice-speech.ts');
+const { decideVoiceProvider, speechRoutes } = await import('../src/lib/voice-provider.ts');
 
 let failures = 0;
 async function check(name, fn) {
@@ -152,6 +153,27 @@ await check('麦克风在不支持或国内网络错误时停用并说明', () =
   assert.equal(micRestrictionMessage('no-speech'), null);
   assert.match(read('src/components/voice/VoiceControls.tsx'), /micRestrictionMessage/);
   assert.match(read('src/components/voice/VoiceControls.tsx'), /disabled=\{Boolean\(blocked\)\}/);
+});
+
+await check('VOICE_PROVIDER 默认关闭，写了供应商名字也不发请求', async () => {
+  for (const raw of [undefined, '', 'off', 'system', 'azure', 'elevenlabs']) {
+    const decision = decideVoiceProvider(raw);
+    assert.equal(decision.remoteEnabled, false);
+    assert.deepEqual(speechRoutes(['/api/ai/tts/azure', ...CN_TTS_ROUTES], decision), []);
+  }
+  assert.match(decideVoiceProvider('azure').note, /不会向任何语音服务发请求/);
+  assert.equal(decideVoiceProvider('').requested, '');
+  const calls = [];
+  const plan = await resolveSpeechSource({
+    text: '要朗读的正文',
+    language: 'zh-CN',
+    routes: speechRoutes(['/api/ai/tts/azure'], decideVoiceProvider('azure')),
+    fetchImpl: async (url) => { calls.push(url); throw new Error('should not fetch'); },
+    browserAvailable: false,
+  });
+  assert.equal(plan.source, 'unavailable');
+  assert.deepEqual(calls, []);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /decideVoiceProvider/);
 });
 
 await check('热点拆解和流量三明治的 AI 产出可以朗读', () => {
