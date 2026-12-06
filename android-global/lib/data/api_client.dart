@@ -208,6 +208,10 @@ class ApiClient {
 
   /// Analytics page: GET /analytics/overview (own data only: publishing tasks, AI generations, failure reasons).
   /// lang=en makes the server return failure reasons and AI type names in English.
+  Future<Map<String, dynamic>> getHotList() {
+    return _handle(() => _dio.get('/hot/list'), _extractMap);
+  }
+
   Future<AnalyticsOverview> getAnalyticsOverview() async {
     return _handle(
       () => _dio.get('/analytics/overview?lang=en'),

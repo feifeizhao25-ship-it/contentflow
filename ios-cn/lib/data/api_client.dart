@@ -200,6 +200,10 @@ class ApiClient {
   }
 
   /// 数据分析页：服务端 GET /analytics/overview（只含自有数据：发布任务、AI 生成、失败原因）。
+  Future<Map<String, dynamic>> getHotList() {
+    return _handle(() => _dio.get('/hot/list'), _extractMap);
+  }
+
   Future<AnalyticsOverview> getAnalyticsOverview() async {
     return _handle(
       () => _dio.get('/analytics/overview'),

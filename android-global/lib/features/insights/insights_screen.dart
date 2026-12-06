@@ -5,6 +5,7 @@ import '../../core/illustrated_gl.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'overview_section.dart';
+import 'hot_topics_page.dart';
 import 'package:contentflow_global/core/friendly_error.dart';
 
 class InsightsScreen extends ConsumerWidget {
@@ -26,6 +27,11 @@ class InsightsScreen extends ConsumerWidget {
             slivers: [
               // Header
               SliverToBoxAdapter(child: _buildHeader(context)),
+              SliverToBoxAdapter(child: Align(alignment: Alignment.centerLeft, child: TextButton(
+                key: const ValueKey('open-hot'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HotTopicsPage())),
+                child: const Text('Topics'),
+              ))),
 
               // Own-data overview (GET /analytics/overview)
               const SliverToBoxAdapter(child: OverviewSection()),
