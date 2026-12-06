@@ -80,7 +80,7 @@ export default function CreatePage() {
       clearTimeout(timeout); inFlight.current = null; setLoading(false);
     }
   }
-  return <main className="shell"><div className="eyebrow">Draft workspace</div><h1>Create for a market, not just a language.</h1>
+  return <main className="shell"><div className="eyebrow">Draft workspace</div><h1>Create for a market, not just a language.</h1><p data-testid="compliance-notice">The AI label stays on the draft. This is not legal advice. An author cannot approve their own draft.</p>
     <TodayCard />
     <div className="grid two" style={{alignItems:'start'}}><section className="card stack" style={{alignContent:'start'}}>
       <div className="voice-field">
