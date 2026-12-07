@@ -397,6 +397,7 @@ export class AIService {
     const decision = resolveTextProvider({
       marketRegion: this.marketRegion,
       openRouterApiKey: this.openRouterApiKey,
+      intlTextProvider: this.configService.get<string>('INTL_TEXT_PROVIDER', ''),
       requestedModel: params.model,
       offshoreDefaultModel: this.configService.get<string>(
         'OPENROUTER_MODEL_FAST',
@@ -421,7 +422,7 @@ export class AIService {
           signal: AbortSignal.timeout(openRouterTimeoutMs),
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.openRouterApiKey}`, 'HTTP-Referer': this.configService.get('OPENROUTER_SITE_URL', 'https://fenfa.ai'), 'X-Title': openRouterHeaderValue('Fenfa AI') },
-          body: JSON.stringify({ models, messages: [{ role: 'user', content: params.prompt }], max_tokens: maxTokens, temperature: params.temperature ?? 0.7, provider: { data_collection: 'deny', zdr: true, require_parameters: true } }),
+          body: JSON.stringify({ models, messages: [{ role: 'system', content: 'Answer in English only.' }, { role: 'user', content: params.prompt }], max_tokens: maxTokens, temperature: params.temperature ?? 0.7, provider: { data_collection: 'deny', zdr: true, require_parameters: true } }),
         }));
       } catch (error) {
         this.registerOpenRouterFailure();
@@ -485,13 +486,16 @@ export class AIService {
         usage: stub.usage,
       };
     }
-    if (params.route && !params.model) {
+    const international = !isDomesticMarket(this.marketRegion);
+    // 国际版默认不走国内分路由（评审千问、标题豆包）。文案、改写、审核都用上面选定的模型。
+    if (params.route && !params.model && !international) {
       return this.generateRoutedText(params.route, params, maxTokens, startedAt);
     }
     const candidates: Array<{ provider: 'qwen' | 'deepseek'; model: string; key: string }> = [];
-    if (params.model) {
-      const provider = model.includes('deepseek') ? 'deepseek' : 'qwen';
-      candidates.push({ provider, model, key: provider === 'deepseek' ? this.deepseekApiKey : this.qwenApiKey });
+    if (params.model || international) {
+      const chosen = params.model || model;
+      const provider = chosen.includes('deepseek') ? 'deepseek' : 'qwen';
+      candidates.push({ provider, model: chosen, key: provider === 'deepseek' ? this.deepseekApiKey : this.qwenApiKey });
     } else {
       if (this.qwenApiKey) candidates.push({ provider: 'qwen', model: this.configService.get('QWEN_MODEL', QWEN_DEFAULT_MODEL), key: this.qwenApiKey });
       if (this.deepseekApiKey) candidates.push({ provider: 'deepseek', model: this.configService.get('DEEPSEEK_MODEL', DEEPSEEK_DEFAULT_MODEL), key: this.deepseekApiKey });
@@ -499,7 +503,10 @@ export class AIService {
     const usable = candidates.filter((c) => c.key);
     if (!usable.length) {
       this.logger.error(`${(candidates[0]?.provider ?? 'qwen').toUpperCase()} API key is not configured`);
-      throw aiUnavailable(AI_NOT_CONFIGURED_MESSAGE, 'AI_NOT_CONFIGURED');
+      throw aiUnavailable(
+        international ? 'The AI service is not configured. Set DEEPSEEK_API_KEY.' : AI_NOT_CONFIGURED_MESSAGE,
+        'AI_NOT_CONFIGURED',
+      );
     }
 
     const failures: string[] = [];
@@ -511,7 +518,9 @@ export class AIService {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${candidate.key}` },
           body: JSON.stringify({
             model: candidate.model,
-            messages: [{ role: 'user', content: params.prompt }],
+            messages: international
+              ? [{ role: 'system', content: 'Answer in English only.' }, { role: 'user', content: params.prompt }]
+              : [{ role: 'user', content: params.prompt }],
             max_tokens: maxTokens,
             temperature: params.temperature ?? 0.7,
           }),
@@ -550,7 +559,7 @@ export class AIService {
     }
     // 不把供应商返回的原文带出去（可能含账户信息），只记失败摘要。
     this.logger.error(`Domestic AI providers all failed: ${failures.join(', ')}`);
-    throw aiUnavailable(AI_UNAVAILABLE_MESSAGE, 'AI_UNAVAILABLE');
+    throw aiUnavailable(international ? AI_UNAVAILABLE_MESSAGE_EN : AI_UNAVAILABLE_MESSAGE, 'AI_UNAVAILABLE');
   }
 
   /** 文档 12 路由。评审没有写稿模型可退；长文在 DeepSeek 与方舟都没配时才用千问。 */

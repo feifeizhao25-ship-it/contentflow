@@ -101,10 +101,10 @@ describe('AIService upstream faults (mock only, no real model is called)', () =>
     expect(firstTryFail / N).toBeGreaterThan(0.2);
   });
 
-  it('30% injected failures on the international (OpenRouter) path as well', async () => {
+  it('30% injected failures on the international DeepSeek path as well', async () => {
     const rnd = seeded(7);
     global.fetch = jest.fn(async () => (rnd() < 0.3 ? status(502) : ok('Usable text'))) as never;
-    const svc = service({ MARKET_REGION: 'global', OPENROUTER_API_KEY: 'k', OPENROUTER_CIRCUIT_FAILURES: 1000 });
+    const svc = service({ MARKET_REGION: 'global', DEEPSEEK_API_KEY: 'dk' });
     const N = 500;
     let failed = 0;
     for (let i = 0; i < N; i++) {
@@ -118,7 +118,7 @@ describe('AIService upstream faults (mock only, no real model is called)', () =>
     const cn = service({ MARKET_REGION: 'cn', QWEN_API_KEY: 'qk' });
     await expect(cn.generateText({ prompt: '测试' })).rejects.toMatchObject({ status: 503, response: { message: AI_UNAVAILABLE_MESSAGE, error: 'AI_UNAVAILABLE' } });
     expect(global.fetch).toHaveBeenCalledTimes(4);
-    const gl = service({ MARKET_REGION: 'global', OPENROUTER_API_KEY: 'k' });
+    const gl = service({ MARKET_REGION: 'global', DEEPSEEK_API_KEY: 'dk' });
     const err: any = await gl.generateText({ prompt: 'test' }).catch((e) => e);
     expect(err.status).toBe(503);
     expect(err.response).toEqual({ message: AI_UNAVAILABLE_MESSAGE_EN, error: 'AI_UNAVAILABLE' });
