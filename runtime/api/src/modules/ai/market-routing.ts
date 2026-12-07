@@ -28,14 +28,31 @@ export function isDomesticMarket(marketRegion: string | undefined | null): boole
   return DOMESTIC_MARKETS.has(String(marketRegion ?? '').trim().toLowerCase());
 }
 
+/** ContentFlow 默认文本模型。主人 2026-12-07 拍板：国际版默认 DeepSeek，走 OpenAI 兼容接口。 */
+export const INTL_DEEPSEEK_MODEL = 'deepseek-chat';
+
+export type IntlTextProviderChoice = 'deepseek' | 'openrouter' | 'qwen';
+
+/**
+ * 国际版文本供应商。未设置、空、deepseek 都是 DeepSeek。
+ * 只有写成 openrouter 或 qwen 才换供应商。
+ */
+export function intlTextProviderChoice(raw: string | undefined | null): IntlTextProviderChoice {
+  const value = String(raw ?? '').trim().toLowerCase();
+  if (value === 'openrouter' || value === 'qwen') return value;
+  return 'deepseek';
+}
+
 export interface TextProviderInput {
   /** 来自 MARKET_REGION 环境变量 */
   marketRegion?: string | null;
   /** 来自 OPENROUTER_API_KEY 环境变量 */
   openRouterApiKey?: string | null;
+  /** 来自 INTL_TEXT_PROVIDER。国际版默认 deepseek。 */
+  intlTextProvider?: string | null;
   /** 调用方显式指定的模型，未指定时由本函数给缺省值 */
   requestedModel?: string | null;
-  /** 国内默认模型；来自 OPENROUTER_MODEL_FAST 的等价物，但只用于境外市场 */
+  /** 仅 INTL_TEXT_PROVIDER=openrouter 时使用 */
   offshoreDefaultModel: string;
   domesticDefaultModel?: string;
 }
@@ -46,14 +63,17 @@ export interface TextProviderDecision {
 }
 
 /**
- * 决定这一次生成走境外聚合路由还是境内直连。
+ * 决定这一次生成走哪一家。
  *
- * 国内市场一律返回 `useOpenRouter: false`，**不论 key 在不在**。
+ * 国内市场一律返回 `useOpenRouter: false`，不论境外密钥在不在。
+ * 国际版默认 DeepSeek（deepseek-chat）。只有 INTL_TEXT_PROVIDER=openrouter
+ * 且配了 OPENROUTER_API_KEY 才走境外聚合路由。
  */
 export function resolveTextProvider(input: TextProviderInput): TextProviderDecision {
   const domestic = isDomesticMarket(input.marketRegion);
   const key = String(input.openRouterApiKey ?? '');
-  const useOpenRouter = !domestic && key.length > 0;
+  const choice = intlTextProviderChoice(input.intlTextProvider);
+  const useOpenRouter = !domestic && choice === 'openrouter' && key.length > 0;
 
   if (input.requestedModel) {
     if (domestic && VENDOR_SCOPED_MODEL.test(input.requestedModel)) {
@@ -66,6 +86,13 @@ export function resolveTextProvider(input: TextProviderInput): TextProviderDecis
       );
     }
     return { useOpenRouter, model: input.requestedModel };
+  }
+
+  if (!domestic && !useOpenRouter) {
+    return {
+      useOpenRouter: false,
+      model: choice === 'qwen' ? (input.domesticDefaultModel ?? 'qwen-flash') : INTL_DEEPSEEK_MODEL,
+    };
   }
 
   const model = useOpenRouter
