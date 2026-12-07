@@ -40,6 +40,7 @@
 | [#218](https://github.com/feifeizhao25-ship-it/contentflow/pull/218) | 规则来源缓存键带上市场 | 语言 | `da4eec43e498c38e725208a8b967baa193fc530a` | 刚推送 |
 | [#219](https://github.com/feifeizhao25-ship-it/contentflow/pull/219) | 手机端补上导出个人数据，国际端补上注销 | 安全合规 | `531e8b8a9935a00a4dd86229531de1e13808da86` | 刚推送 |
 | [#220](https://github.com/feifeizhao25-ship-it/contentflow/pull/220) | 国际手机端写明开发者密钥创建是关闭的 | 平台 | `1ab0822afbd81e7a2f23e89cce9144022cc5632c` | 刚推送 |
+| [#221](https://github.com/feifeizhao25-ship-it/contentflow/pull/221) | ContentFlow 文本默认改用 DeepSeek | 主人 2026-12-07 拍板 | `679bd5f42388ed672a713a7a3ea29168e286e74f` | 刚推送 |
 
 本地验证（非真机）：
 
@@ -56,6 +57,7 @@
 - #218：`market-cache.spec.ts` 2 项通过，`live.spec.ts` 16 项通过。
 - #219：`android-cn` 与 `android-global` 的 `plan_usage_test.dart` 通过。语言合同通过。
 - #220：`android-global` 的 `plan_usage_test.dart` 通过。语言合同通过。
+- #221：国际文本路由相关 7 个 Jest 文件、88 项通过。mock，未调用付费模型。
 
 ## P0
 
@@ -72,7 +74,7 @@
 | --- | --- | --- | --- | --- |
 | U-分-MODEL | 开关已实现，金额不填 | #209 | `d7ff826` | 产品级上限仍默认关闭。租户日预算新增 `AI_TENANT_DAILY_BUDGET_ENABLED`，默认关闭，不再默认 140 元或 20 美元。四个手机端和两个网页都写明开关是关的。 |
 | U-分-VOICE-W | 已实现 | #205 | `b5fd533` | `NEXT_PUBLIC_VOICE_PROVIDER` 默认关闭。写成供应商名字也不发请求。国内站和国际站都改了。 |
-| U-流-MODEL | 开关已实现，供应商不填 | #209 | `d7ff826` | `INTL_MODEL_PROVIDER` 默认关闭。有聚合路由密钥也不出境。不调用付费模型。 |
+| U-流-MODEL | 默认已改为 DeepSeek | #221 | `679bd5f` | 2026-12-07 主人拍板。#209 的关闭开关不再是国际文本默认。`INTL_TEXT_PROVIDER` 仍可切到 openrouter 或 qwen。 |
 | U-流-INDEP | 手机端已实现；Web 不改 | #206 | `728d201` | 导航 Brief / Draft / Shelf / Signal / Desk。墨色 `#071310`、薄荷绿 `#70E1BB`。Web 在待验证清单。 |
 
 ## P2
@@ -281,7 +283,8 @@ D-分-RBAC、D-分-METER、U-分-DEV、XG-分13、XG-分12（仅 Web）、XG-分
 - 支付渠道名单：`PAYMENT_METHODS` / `NEXT_PUBLIC_PAYMENT_METHODS`。#216 默认空。扣款还要 #212 的 `ONLINE_PAYMENT_ENABLED`。
 - 国际平台白名单：`INTL_PLATFORM_ALLOWLIST` 默认空。douyin/xhs 不能打开。
 - 开发者 API 是否开放：`DEVELOPER_API_KEYS_ENABLED` 默认关闭。
-- 语音供应商、国际模型、日预算金额、备案号、审图号、腾讯地图配额、年龄门槛。
+- 国际文本模型：2026-12-07 已拍板，默认 DeepSeek `deepseek-chat`，密钥 `DEEPSEEK_API_KEY`。见 #221。`INTL_TEXT_PROVIDER` 可改成 openrouter 或 qwen。
+- 语音供应商、日预算金额、备案号、审图号、腾讯地图配额、年龄门槛。
 - 档位与席位数字：REQ-R5X-7、B2-M21-2、REQ-D4S-14、REQ-D4S-20、REQ-D6-05。不改 10/30/100，不写 140 元。
 - 其他产品的席位和额度：REQ-R5X-1、REQ-R5X-5、REQ-R5X-6、B10-021。
 - 审核人与人工签字：REQ-D4S-11、B2-F05-11、B2-D4-FF-1-1、B2-D4-FF-18-1、REQ-D4S-16。人选留空。
