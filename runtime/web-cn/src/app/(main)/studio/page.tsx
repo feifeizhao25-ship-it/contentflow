@@ -205,10 +205,10 @@ function StudioContent() {
       const titleRes: any = await apiClient.post('/ai/generate/titles', {
         topic,
         platform: selectedPlatforms[0] || 'xhs',
-        count: requestedTitleCount(topic, 6),
+        count: requestedTitleCount(topic, 10),
       });
       const rawTitles = titleRes?.data?.titles || titleRes?.titles || [];
-      const nextTitles = cleanDisplayedTitles(Array.isArray(rawTitles) ? rawTitles : [], topic, 6);
+      const nextTitles = cleanDisplayedTitles(Array.isArray(rawTitles) ? rawTitles : [], topic, 10);
       if (!Array.isArray(nextTitles) || !nextTitles.length || nextTitles.some((t: unknown) => typeof t !== 'string' || !t.trim())) {
         throw new Error('正文已生成，但没有收到有效标题；正文已保留，请手动填写标题或稍后重试');
       }
