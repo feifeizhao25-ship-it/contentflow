@@ -7,7 +7,10 @@ export class RequestLoggerMiddleware implements NestMiddleware {
 
   use(req: Request, res: Response, next: NextFunction) {
     const startTime = Date.now();
-    const { method, path, ip } = req;
+    const { method, ip } = req;
+    // 中间件挂在 forRoutes('*') 上时 req.path 是相对挂载点的「/」，日志里每条都写成「/」，看不出是哪个接口。
+    // 用 originalUrl 并去掉查询串（查询串里可能有令牌或手机号，不写进日志）。
+    const path = (req.originalUrl || req.url || '').split('?')[0] || '/';
     const userAgent = req.get('user-agent') || '';
 
     // 响应完成时记录日志
