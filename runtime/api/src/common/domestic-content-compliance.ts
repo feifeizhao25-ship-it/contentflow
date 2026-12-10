@@ -486,11 +486,18 @@ export const DOMESTIC_NOT_CHECKED: readonly string[] = [
  * 「治愈系，也能治愈感冒」去掉「治愈系」后还剩「治愈」，仍拦。
  */
 const CURE_MOOD = '治愈系';
+/**
+ * 2026-12-11 本地实测补：真实生成的火锅文案「番茄锅底…在寒冷天气里特别治愈」被整篇判「明确违规」。
+ * 「特别治愈 / 很治愈 / 被治愈 / 治愈感」等是形容心情的口语，后面不接病症。
+ * 只有「程度词 + 治愈」后面紧跟句末标点、或「被治愈 / 治愈感 / 治愈人心 / 治愈心灵」才当氛围说法去掉；
+ * 「特别治愈胃病」后面接的是病症，不去掉，仍拦。「保证治愈」不在名单里，仍拦。
+ */
+const CURE_MOOD_PHRASES = /(?:被治愈(?![^。！!，,\n]{0,4}(?:病|症|炎|癌|痛))|治愈感(?![冒染])|治愈人心|治愈心灵)|(?:很|特别|超级|超|好|太|真|挺|最|十分|非常)治愈(?=[啊呀吧哦的！!。，,～~…\s]|$)/g;
 
 export function plainTermHits(normalized: string, term: string): boolean {
   const needle = term.toLowerCase();
   if (needle !== '治愈') return normalized.includes(needle);
-  const rest = normalized.split(CURE_MOOD).join('');
+  const rest = normalized.split(CURE_MOOD).join('').replace(CURE_MOOD_PHRASES, '');
   return rest.includes(needle);
 }
 
