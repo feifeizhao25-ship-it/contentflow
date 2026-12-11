@@ -2,6 +2,7 @@
 # 证书文件名约定：/etc/nginx/tls/fullchain.pem、/etc/nginx/tls/privkey.pem（服务器上放，不进仓库）。
 limit_req_zone $binary_remote_addr zone=cn_api:10m rate=20r/s;
 limit_req_zone $binary_remote_addr zone=cn_auth:10m rate=5r/m;
+limit_req_status 429;
 
 server {
     listen 80;
