@@ -4,26 +4,162 @@ name: fenfaxia-cn
 #
 # 为什么另起一份（2026-12-11）：docker-compose.production.yml 让国内站和国际站共用一台主机、
 # 一个 Caddy 网关（修改建议第二版第 5 点：国内备案主体与服务器必须对应，建议国内栈单独部署在境内云）。
-# 这里用 `extends` 直接复用 production 文件里的四个国内服务定义，环境变量、只读根文件系统、
-# 健康检查都与 production 一致，不复制一份容易走样的配置。国际服务一个都不起。
+#
+# 2026-12-11 部署演练修正：第一版用 `extends` 引用 production 文件，`docker compose config`
+# 会把整份 production 文件做变量替换，国际版的 INT_POSTGRES_PASSWORD 等必填变量缺了就直接失败——
+# 国内服务器上不应该出现国际版的任何变量。所以这里改为自带四个国内服务的定义（与 production
+# 文件同一份内容，scripts/verify_cn_compose_sync.py 检查两边一致）。
 #
 # 用法（在境内服务器 runtime/ 目录）：
 #   docker compose --env-file /etc/fenfaxia/cn.env -f docker-compose.cn.yml up -d --build
 # cn.env 放在仓库外，权限 600；变量名见 deploy-cn/ENV_VARS_CN.md（只列名字，不含值）。
 
+x-api-common: &api-common
+  build: ./api
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+x-web-common: &web-common
+  restart: unless-stopped
+  expose: ["3000"]
+  read_only: true
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+    - /app/.next/cache:size=128m,mode=1777
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+
 services:
   postgres-cn:
-    extends: {file: docker-compose.production.yml, service: postgres-cn}
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: contentflow_cn
+      POSTGRES_USER: contentflow_cn
+      POSTGRES_PASSWORD: ${CN_POSTGRES_PASSWORD:?CN_POSTGRES_PASSWORD is required}
+    volumes: [postgres_cn_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contentflow_cn -d contentflow_cn"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [cn-data]
+
   redis-cn:
-    extends: {file: docker-compose.production.yml, service: redis-cn}
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${CN_REDIS_PASSWORD:?CN_REDIS_PASSWORD is required}"]
+    environment:
+      REDIS_PASSWORD: ${CN_REDIS_PASSWORD:?CN_REDIS_PASSWORD is required}
+    volumes: [redis_cn_data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [cn-data]
+
   api-cn:
-    extends: {file: docker-compose.production.yml, service: api-cn}
+    <<: *api-common
+    image: contentflow-api-cn:${IMAGE_TAG:?IMAGE_TAG is required}
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MARKET_REGION: cn
+      DATABASE_URL: postgresql://contentflow_cn:${CN_POSTGRES_PASSWORD:?CN_POSTGRES_PASSWORD is required}@postgres-cn:5432/contentflow_cn
+      REDIS_HOST: redis-cn
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${CN_REDIS_PASSWORD:?CN_REDIS_PASSWORD is required}
+      JWT_SECRET: ${CN_JWT_SECRET:?CN_JWT_SECRET is required}
+      JWT_REFRESH_SECRET: ${CN_JWT_REFRESH_SECRET:?CN_JWT_REFRESH_SECRET is required}
+      CORS_ORIGIN: ${CN_CORS_ORIGIN:?CN_CORS_ORIGIN is required}
+      PUBLISH_DISPATCH_WEBHOOK_URL: ${CN_PUBLISH_DISPATCH_WEBHOOK_URL:?CN_PUBLISH_DISPATCH_WEBHOOK_URL is required}
+      PUBLISH_DISPATCH_WEBHOOK_SECRET: ${CN_PUBLISH_DISPATCH_WEBHOOK_SECRET:?CN_PUBLISH_DISPATCH_WEBHOOK_SECRET is required}
+      # 国内栈只接境内模型供应商：QWEN 走 DashScope、DEEPSEEK 走
+      # api.deepseek.com，两把至少要有一把——没有的话 AIService 在
+      # 启动阶段就会拒绝（assertDomesticProviderConfigured）。
+      #
+      # 这里**刻意不注入 OPENROUTER_API_KEY**。代码层也拦着：
+      # MARKET_REGION=cn 时 AIService 一律不持有这把 key，
+      # 所以就算有人把它加回 compose 也不会出境（见 market-routing.ts）。
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      # AI 生成内容隐式标识里的服务提供者编码（如统一社会信用代码）；留空则 provider_code 为空，启动时告警
+      AIGC_PROVIDER_CODE: ${CN_AIGC_PROVIDER_CODE:-}
+      PAYMENT_CALLBACK_SECRET: ${CN_PAYMENT_CALLBACK_SECRET:?CN_PAYMENT_CALLBACK_SECRET is required}
+      # 全站每周漏斗只读令牌：只能 GET /api/v1/growth/site-funnel/weekly。留空 = 关闭（见 runtime/docs/SITE_FUNNEL_WEEKLY.md）。
+      FENFAXIA_FUNNEL_READONLY_TOKEN: ${CN_FENFAXIA_FUNNEL_READONLY_TOKEN:-}
+      BANK_TRANSFER_ACCOUNT_NAME: ${BANK_TRANSFER_ACCOUNT_NAME:-}
+      BANK_TRANSFER_ACCOUNT_NO: ${BANK_TRANSFER_ACCOUNT_NO:-}
+      WECHAT_PAY_MCH_ID: ${WECHAT_PAY_MCH_ID:-}
+      WECHAT_PAY_APP_ID: ${WECHAT_PAY_APP_ID:-}
+      WECHAT_PAY_PRIVATE_KEY: ${WECHAT_PAY_PRIVATE_KEY:-}
+      WECHAT_PAY_SERIAL_NO: ${WECHAT_PAY_SERIAL_NO:-}
+      WECHAT_PAY_API_V3_KEY: ${WECHAT_PAY_API_V3_KEY:-}
+      WECHAT_PAY_NOTIFY_URL: ${WECHAT_PAY_NOTIFY_URL:-}
+      WECHAT_PAY_PLATFORM_PUBLIC_KEY: ${WECHAT_PAY_PLATFORM_PUBLIC_KEY:-}
+      WECHAT_PAY_PLATFORM_SERIAL_NO: ${WECHAT_PAY_PLATFORM_SERIAL_NO:-}
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+      ALIPAY_PUBLIC_KEY: ${ALIPAY_PUBLIC_KEY:-}
+      ALIPAY_SELLER_ID: ${ALIPAY_SELLER_ID:-}
+      ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
+      ALIPAY_RETURN_URL: ${ALIPAY_RETURN_URL:-}
+      ALIPAY_GATEWAY_URL: ${ALIPAY_GATEWAY_URL:-https://openapi.alipay.com/gateway.do}
+      # 手机号 + 短信验证码登录。SMS_PROVIDER 留空 = 短信服务未配置（发送验证码时明确报错，不会假装成功）；
+      # 填 aliyun 就必须配全下面五项，缺一项 api 启动失败。生产环境禁止 dev（固定验证码的开发实现）。
+      SMS_PROVIDER: ${CN_SMS_PROVIDER:-}
+      SMS_CODE_HMAC_SECRET: ${CN_SMS_CODE_HMAC_SECRET:-}
+      ALIYUN_SMS_ACCESS_KEY_ID: ${CN_ALIYUN_SMS_ACCESS_KEY_ID:-}
+      ALIYUN_SMS_ACCESS_KEY_SECRET: ${CN_ALIYUN_SMS_ACCESS_KEY_SECRET:-}
+      ALIYUN_SMS_SIGN_NAME: ${CN_ALIYUN_SMS_SIGN_NAME:-}
+      ALIYUN_SMS_TEMPLATE_CODE: ${CN_ALIYUN_SMS_TEMPLATE_CODE:-}
+      # 发布信息类服务要求实名：打开后，未完成手机号验证与实名认证的用户不能创建发布任务。
+      # 实名认证服务（公安 / 运营商二要素）尚未接入，打开后在接入之前没有人能发布。
+      REAL_NAME_REQUIRED_FOR_PUBLISH: ${CN_REAL_NAME_REQUIRED_FOR_PUBLISH:-false}
+      # Business Webhook 密钥加密。留空时服务可启动，创建订阅会明确拒绝，不会保存明文密钥。
+      WEBHOOK_ENCRYPTION_KEY: ${CN_WEBHOOK_ENCRYPTION_KEY:-}
+      HOT_PROVIDER_URL: ${CN_HOT_PROVIDER_URL:-}
+      HOT_PROVIDER_KEY: ${CN_HOT_PROVIDER_KEY:-}
+      HOT_PROVIDER_NAME: ${CN_HOT_PROVIDER_NAME:-}
+      RAG_MAX_AGE_DAYS: ${CN_RAG_MAX_AGE_DAYS:-30}
+      # 注册来源题「从哪知道我们」。默认关闭；只在国内栈生效（见 runtime/docs/SIGNUP_SOURCE.md）。
+      SIGNUP_SOURCE_ENABLED: ${CN_SIGNUP_SOURCE_ENABLED:-false}
+      ENABLE_API_DOCS: "false"
+    depends_on:
+      postgres-cn: {condition: service_healthy}
+      redis-cn: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [cn-data, cn-edge]
+
   web-cn:
-    extends: {file: docker-compose.production.yml, service: web-cn}
+    <<: *web-common
     build:
       context: ./web-cn
       args:
         NEXT_PUBLIC_ICP_FILING: ${CN_ICP_FILING:-}
+    image: contentflow-web-cn:${IMAGE_TAG:?IMAGE_TAG is required}
+    environment:
+      MARKET_REGION: cn
+      API_INTERNAL_URL: http://api-cn:4000
+      # 导出 AI 图片时写入隐式标识的服务提供者编码（与 api-cn 同一个值）
+      AIGC_PROVIDER_CODE: ${CN_AIGC_PROVIDER_CODE:-}
+      # 国内 Web 不直连任何模型供应商，一律经 api-cn。
+      # 此前这里注入 OPENROUTER_API_KEY，等于国内前端自己出境。
+    depends_on:
+      api-cn: {condition: service_healthy}
+    networks: [cn-edge]
+
 
   gateway-cn:
     image: nginx:1.27-alpine
@@ -39,6 +175,7 @@ services:
       - /etc/fenfaxia/tls:/etc/nginx/tls:ro
     networks: [cn-edge]
 
+
 volumes:
   postgres_cn_data:
   redis_cn_data:
@@ -47,3 +184,4 @@ networks:
   cn-data:
     internal: true
   cn-edge:
+    driver: bridge
