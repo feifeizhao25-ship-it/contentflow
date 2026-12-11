@@ -13,6 +13,9 @@ import { applyViralCompliance, parseViralAnalysis, VIRAL_MAX_TOKENS, viralLength
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
 import { evaluateInternationalContent } from '../../common/international-content-compliance';
 import { estimateImageCost, estimateTextCost } from './model-pricing';
+import { resolveCnImageTestProvider, parseOpenRouterImage, openRouterCostUsd, OPENROUTER_IMAGE_URL, type CnImageTestConfig } from './cn-image-test-provider';
+import { MediaStore } from '../../common/provenance/media-store';
+import { loadProvenanceConfig } from '../../common/provenance/provenance.config';
 import { aigcProviderCode } from '../../common/ai-content-label';
 import { chinaDayStart } from '../../common/china-period';
 import {
@@ -244,6 +247,7 @@ export class AIService {
   private readonly klingAccessKey: string;
   private readonly klingSecretKey: string;
   private readonly falApiKey: string;
+  private readonly cnImageTest: CnImageTestConfig;
   private readonly openRouterApiKey: string;
   private readonly openRouterUrl: string;
   private readonly marketRegion: string;
@@ -280,6 +284,18 @@ export class AIService {
     this.klingSecretKey = keys.klingSecret;
     // 国内栈一律不持有境外图片 key，即使环境里有。国际版仍走原来的 FAL 路径。
     this.falApiKey = isDomesticMarket(this.marketRegion) ? '' : read('FAL_API_KEY');
+    // 国内版封面「测试用」OpenRouter 图片通道：默认关闭；生产环境一律关闭（见 cn-image-test-provider.ts）。
+    this.cnImageTest = isDomesticMarket(this.marketRegion)
+      ? resolveCnImageTestProvider({
+        CN_IMAGE_TEST_PROVIDER: read('CN_IMAGE_TEST_PROVIDER'),
+        OPENROUTER_API_KEY: read('CN_IMAGE_TEST_PROVIDER') ? read('OPENROUTER_API_KEY') : '',
+        CN_IMAGE_TEST_MODEL: read('CN_IMAGE_TEST_MODEL'),
+        NODE_ENV: this.configService.get('NODE_ENV', process.env.NODE_ENV ?? ''),
+      })
+      : { enabled: false, apiKey: '', model: '' };
+    if (this.cnImageTest.enabled) {
+      this.logger.warn(`启动检查：国内版封面使用测试通道 OpenRouter（${this.cnImageTest.model}，境外服务，仅限测试环境，上线前须关闭或由负责人决定）`);
+    }
     // 国内栈一律不持有这把 key，**即使环境里有**。
     // 边界写在代码里而不是只靠 compose：compose 删掉了，下一个人
     // 加回来就又出境了，而且不会有任何报错。
@@ -936,6 +952,9 @@ ${content}
     // 国内版一律走通义万相（境内），不论环境里有没有 FAL_API_KEY——
     // 原来国内版也只会调 fal.ai（境外），给了 key 就出境，不给就永远「未配置」。
     if (isDomesticMarket(this.marketRegion)) {
+      if (!this.arkApiKey && !this.qwenApiKey && this.cnImageTest.enabled) {
+        return this.generateImageCnTest(params);
+      }
       try {
         if (this.arkApiKey) {
           try {
@@ -1063,6 +1082,36 @@ ${content}
   }
 
   /** 通义万相文生图：提交异步任务，轮询到 SUCCEEDED 取结果地址（结果地址约 24 小时有效）。 */
+  /** 测试通道：OpenRouter 出图 → 写入本地媒体目录 → 返回 /api/v1/ai/media/ 地址（不把境外临时链接给前端）。 */
+  private async generateImageCnTest(params: { prompt: string; size?: string }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount: number | null }> {
+    const res = await fetch(OPENROUTER_IMAGE_URL, {
+      signal: AbortSignal.timeout(120000),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.cnImageTest.apiKey}` },
+      body: JSON.stringify({
+        model: this.cnImageTest.model,
+        modalities: ['image', 'text'],
+        usage: { include: true },
+        messages: [{ role: 'user', content: `为中文社交平台内容生成一张封面图（${params.size || '1024x1024'}，画面里不要出现文字）：${params.prompt}` }],
+      }),
+    });
+    if (res.status === 402) {
+      throw aiUnavailable('测试图片服务余额不足，已停止生成封面', 'AI_IMAGE_UNAVAILABLE');
+    }
+    if (!res.ok) {
+      this.logger.error(`测试图片通道失败：HTTP ${res.status}`);
+      throw aiUnavailable(AI_IMAGE_UNAVAILABLE_MESSAGE, 'AI_IMAGE_UNAVAILABLE');
+    }
+    const json = await res.json();
+    const image = parseOpenRouterImage(json);
+    const cfg = loadProvenanceConfig(process.env);
+    const stored = await new MediaStore(cfg.mediaDir, cfg.mediaTtlDays).put(image.buffer, image.mimeType);
+    const usd = openRouterCostUsd(json);
+    this.logger.log(`测试图片通道出图：${this.cnImageTest.model}，${image.buffer.length} 字节，费用（美元，供应商回报）${usd ?? '未回报'}`);
+    // cost_amount 记人民币；供应商只回报美元，这里不自行换算，记 null，费用另在测试报告里按美元记录。
+    return { url: `${cfg.mediaPublicBase}/api/v1/ai/media/${stored.file}`, revisedPrompt: params.prompt, provider: 'openrouter-test', model: this.cnImageTest.model, cost_amount: null };
+  }
+
   private async generateImageDashScope(params: { prompt: string; size?: string; seed?: number }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount: number }> {
     if (!this.qwenApiKey) {
       throw new Error('国内版图片生成使用通义万相，需要配置 QWEN_API_KEY（DashScope）');
