@@ -20,6 +20,10 @@ services:
     extends: {file: docker-compose.production.yml, service: api-cn}
   web-cn:
     extends: {file: docker-compose.production.yml, service: web-cn}
+    build:
+      context: ./web-cn
+      args:
+        NEXT_PUBLIC_ICP_FILING: ${CN_ICP_FILING:-}
 
   gateway-cn:
     image: nginx:1.27-alpine
