@@ -19,6 +19,15 @@ describe('domestic content six-gate compliance', () => {
     ]);
   });
 
+  it('「特别治愈」「被治愈」这类心情口语不整篇拦下，接病症或保证仍拦（2026-12-11 实测）', () => {
+    const soup = evaluateDomesticContent('酸甜口感的锅底在寒冷天气里特别治愈，涮蔬菜和豆制品很搭');
+    expect(soup.hits.find((h) => h.ruleId === 'CN-INDUSTRY-001')).toBeUndefined();
+    expect(evaluateDomesticContent('这碗汤真的很治愈。').hits.find((h) => h.ruleId === 'CN-INDUSTRY-001')).toBeUndefined();
+    expect(evaluateDomesticContent('周末被治愈了').hits.find((h) => h.ruleId === 'CN-INDUSTRY-001')).toBeUndefined();
+    expect(evaluateDomesticContent('这款汤特别治愈胃病').hits.find((h) => h.ruleId === 'CN-INDUSTRY-001')).toBeDefined();
+    expect(evaluateDomesticContent('保证治愈，无效退款').hits.find((h) => h.ruleId === 'CN-INDUSTRY-001')).toBeDefined();
+  });
+
   it('治愈系不被裸词「治愈」整篇拦下，疾病疗效仍然拦下', () => {
     const mood = evaluateDomesticContent('这盏台灯是治愈系，适合晚上看书');
     expect(mood.hits.some((hit) => hit.matchedTerms.includes('治愈'))).toBe(false);
