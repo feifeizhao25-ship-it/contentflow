@@ -49,3 +49,4 @@
 | `WECHAT_PAY_PLATFORM_SERIAL_NO` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_PRIVATE_KEY` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_SERIAL_NO` | 否 | 待主人定 / 运维生成 |
+| `CN_ICP_FILING` | 否 | ICP 备案号，构建时写进页脚；主人提供 |

@@ -7,6 +7,10 @@ RUN npm config set fetch-retries 5 \
     && npm ci
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# 页脚 ICP 备案号是 NEXT_PUBLIC_ 变量，构建时写进页面；运行时再设没有用。
+# 由主人提供真实备案号后用 --build-arg 传入；不传则页脚不显示备案号（不编造）。
+ARG NEXT_PUBLIC_ICP_FILING=
+ENV NEXT_PUBLIC_ICP_FILING=$NEXT_PUBLIC_ICP_FILING
 # 国内版不连 Supabase（境外数据库）：登录、账号、素材一律经 api-cn。
 # 原来这里要求构建时提供 Supabase 地址与匿名公钥，否则拒绝构建——
 # 等于国内版必须接一个境外数据库才能打包。
