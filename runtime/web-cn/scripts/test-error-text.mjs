@@ -166,9 +166,9 @@ await check('今日用量上限：生成脚本路由原样保留 503，并只带
   assert.equal((await res.json()).error, AI_PRODUCT_DAILY_LIMIT_MESSAGE);
 });
 
-await check('源码：内容工作室遇到今日用量上限后，生成内容包 / 生成封面 / 重新生成封面三个入口全部停用，没有重试按钮', () => {
+await check('源码：内容工作室遇到今日用量上限后，生成内容包 / 生成封面 / 重新生成封面 / 多平台适配版四个入口全部停用，没有重试按钮', () => {
   const studio = fs.readFileSync(path.join(ROOT, 'src/app/(main)/studio/page.tsx'), 'utf8');
-  assert.equal((studio.match(/disabled=\{allowance\.exhausted \|\| dailyLimit\}/g) || []).length, 3);
+  assert.equal((studio.match(/disabled=\{allowance\.exhausted \|\| dailyLimit\}/g) || []).length, 4);
   assert.equal((studio.match(/if \(isDailyLimitError\(e\)\) setDailyLimit\(true\)/g) || []).length, 2);
   const sandwich = fs.readFileSync(path.join(ROOT, 'src/app/(main)/traffic-sandwich/page.tsx'), 'utf8');
   assert.match(sandwich, /isDailyLimitError\(e\) \? AI_PRODUCT_DAILY_LIMIT_MESSAGE/);

@@ -15,6 +15,7 @@ import { trackEvent } from '@/lib/analytics';
 import { isDailyLimitError, safeErrorText } from '@/lib/api-error';
 import { isAiGeneratedText } from '@/lib/ai-content-label';
 import { LibraryHomeCard } from '@/components/library/LibraryHomeCard';
+import { PlatformVariantsCard } from '@/components/ai-create/PlatformVariantsCard';
 import { TodayCard } from '@/components/home/TodayCard';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
@@ -486,6 +487,8 @@ function StudioContent() {
             )}
             <div className="text-[11px] text-zinc-700">{allowance.rule}</div>
           </div>
+
+          <PlatformVariantsCard topic={topic} platforms={selectedPlatforms} disabled={allowance.exhausted || dailyLimit} />
 
           <Divider className="my-6" />
 
