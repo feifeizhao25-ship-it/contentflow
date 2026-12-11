@@ -1,0 +1,39 @@
+/** 内容包多平台适配版本的解析与平台中文名（纯函数，供页面与测试共用）。 */
+export interface PlatformVariantView {
+  platform: string;
+  title: string;
+  body: string;
+  hashtags: string[];
+  char_count: number;
+  notes: string[];
+  rule_version: string;
+}
+
+export const PLATFORM_NAMES_ZH: Record<string, string> = {
+  xhs: '小红书', douyin: '抖音', wechat_channels: '视频号', weixin: '视频号', wechat_mp: '公众号', mp: '公众号',
+  bilibili: 'B站', weibo: '微博', kuaishou: '快手', zhihu: '知乎', toutiao: '今日头条',
+};
+
+export function platformNameZh(id: string): string {
+  return PLATFORM_NAMES_ZH[id] ?? '其他平台';
+}
+
+/** 从接口回复里取出适配版本；字段缺失的条目丢掉，不拿空字符串充数。 */
+export function parsePlatformVariants(response: unknown): { titles: string[]; variants: PlatformVariantView[] } {
+  const root: any = response && typeof response === 'object' ? response : {};
+  const data: any = root?.data?.platform_variants ? root.data : root?.platform_variants ? root : root?.data ?? {};
+  const titles = Array.isArray(data?.titles) ? data.titles.filter((t: unknown) => typeof t === 'string' && t.trim()) : [];
+  const variants = (Array.isArray(data?.platform_variants) ? data.platform_variants : [])
+    .filter((v: any) => v && typeof v.platform === 'string' && typeof v.body === 'string' && v.body.trim())
+    .map((v: any) => ({
+      platform: v.platform,
+      title: typeof v.title === 'string' ? v.title : '',
+      body: v.body,
+      hashtags: Array.isArray(v.hashtags) ? v.hashtags.filter((h: unknown) => typeof h === 'string') : [],
+      char_count: Number.isFinite(v.char_count) ? v.char_count : v.body.length,
+      notes: Array.isArray(v.notes) ? v.notes.filter((n: unknown) => typeof n === 'string') : [],
+      rule_version: typeof v.rule_version === 'string' ? v.rule_version : '',
+    }));
+  return { titles, variants };
+}
+
