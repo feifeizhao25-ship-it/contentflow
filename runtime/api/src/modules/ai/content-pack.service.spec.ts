@@ -104,6 +104,20 @@ describe('ContentPackService token accounting', () => {
     expect(result.data.metadata.usage.tokens).toBe(320);
   });
 
+  it('2026-12-11 实测：国内版提示词要求核对清单不复述违禁用语原词（DeepSeek 曾在清单里写出「博彩、刷单、根治」导致整包被拦）', async () => {
+    const prev = process.env.MARKET_REGION;
+    process.env.MARKET_REGION = 'cn';
+    try {
+      ai.generateTitlesWithUsage.mockResolvedValue({ titles: ['杭州圣诞花束预订'], usage: { total_tokens: 10 } });
+      ai.generateTextForMarket.mockResolvedValue({ content: '正文', usage: { total_tokens: 20 } });
+      await service.generatePack('tenant-1', { topic: '圣诞花束', platforms: ['xhs'] }).catch(() => undefined);
+      const prompt = ai.generateTextForMarket.mock.calls[0][0].prompt as string;
+      expect(prompt).toContain('不要列举任何违禁或敏感用语的原词');
+    } finally {
+      process.env.MARKET_REGION = prev;
+    }
+  });
+
   it('B22: drops a title that uses a past year as its badge, writes today\'s date into the prompts, and says so in the response', async () => {
     ai.generateTitlesWithUsage.mockResolvedValue({
       titles: ['Top 5 Home Espresso Machines of 2023!', 'Pull a better shot at home'],
