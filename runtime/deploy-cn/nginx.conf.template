@@ -1,0 +1,61 @@
+# 国内站网关（nginx 官方镜像会用环境变量替换 ${CN_DOMAIN}）。
+# 证书文件名约定：/etc/nginx/tls/fullchain.pem、/etc/nginx/tls/privkey.pem（服务器上放，不进仓库）。
+limit_req_zone $binary_remote_addr zone=cn_api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=cn_auth:10m rate=5r/m;
+
+server {
+    listen 80;
+    server_name ${CN_DOMAIN};
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${CN_DOMAIN};
+    ssl_certificate     /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    client_max_body_size 20m;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), geolocation=(), microphone=(self)" always;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # 登录、注册、验证码单独限速（后端另有 AUTH_THROTTLE_PER_MIN）。
+    location ~ ^/api/(auth|v1/auth)/ {
+        limit_req zone=cn_auth burst=10 nodelay;
+        proxy_pass http://web-cn:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location /api/ {
+        limit_req zone=cn_api burst=40 nodelay;
+        proxy_pass http://web-cn:3000;
+        proxy_read_timeout 180s;  # 内容包生成最长要等模型
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location /_next/static/ {
+        proxy_pass http://web-cn:3000;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+    location / {
+        proxy_pass http://web-cn:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
