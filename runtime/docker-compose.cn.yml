@@ -1,0 +1,49 @@
+name: fenfaxia-cn
+
+# 国内版（分发侠）单独部署用的 compose：只有 postgres-cn / redis-cn / api-cn / web-cn 和国内网关。
+#
+# 为什么另起一份（2026-12-11）：docker-compose.production.yml 让国内站和国际站共用一台主机、
+# 一个 Caddy 网关（修改建议第二版第 5 点：国内备案主体与服务器必须对应，建议国内栈单独部署在境内云）。
+# 这里用 `extends` 直接复用 production 文件里的四个国内服务定义，环境变量、只读根文件系统、
+# 健康检查都与 production 一致，不复制一份容易走样的配置。国际服务一个都不起。
+#
+# 用法（在境内服务器 runtime/ 目录）：
+#   docker compose --env-file /etc/fenfaxia/cn.env -f docker-compose.cn.yml up -d --build
+# cn.env 放在仓库外，权限 600；变量名见 deploy-cn/ENV_VARS_CN.md（只列名字，不含值）。
+
+services:
+  postgres-cn:
+    extends: {file: docker-compose.production.yml, service: postgres-cn}
+  redis-cn:
+    extends: {file: docker-compose.production.yml, service: redis-cn}
+  api-cn:
+    extends: {file: docker-compose.production.yml, service: api-cn}
+  web-cn:
+    extends: {file: docker-compose.production.yml, service: web-cn}
+    build:
+      context: ./web-cn
+      args:
+        NEXT_PUBLIC_ICP_FILING: ${CN_ICP_FILING:-}
+
+  gateway-cn:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      web-cn: {condition: service_started}
+    ports: ["80:80", "443:443"]
+    environment:
+      CN_DOMAIN: ${CN_DOMAIN:?CN_DOMAIN is required}
+    volumes:
+      - ./deploy-cn/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      # 证书由主人在阿里云（或其他境内 CA）申请后放到服务器 /etc/fenfaxia/tls/，仓库里不放证书。
+      - /etc/fenfaxia/tls:/etc/nginx/tls:ro
+    networks: [cn-edge]
+
+volumes:
+  postgres_cn_data:
+  redis_cn_data:
+
+networks:
+  cn-data:
+    internal: true
+  cn-edge:
