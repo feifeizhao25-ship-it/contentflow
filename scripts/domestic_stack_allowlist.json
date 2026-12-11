@@ -19,6 +19,16 @@
       "where": "runtime/api/src/modules/ai/ai.service.ts",
       "what": "fal.run",
       "why": "国际版图片生成路径；generateImage 在国内版（isDomesticMarket）先返回通义万相，不会走到 fal.run"
+    },
+    {
+      "where": "runtime/api/src/modules/ai/cn-image-test-provider.ts",
+      "what": "openrouter.ai",
+      "why": "国内版封面的测试用图片通道（2026-12-11 主人同意用 OpenRouter 做真实测试）。默认关闭，需 CN_IMAGE_TEST_PROVIDER=openrouter；NODE_ENV=production 时一律关闭，cn-image-test-provider.spec.ts 断言。上线是否允许由负责人决定"
+    },
+    {
+      "where": "runtime/api/src/modules/ai/cn-image-test-provider.spec.ts",
+      "what": "openrouter.ai",
+      "why": "测试断言该测试通道默认关闭、生产关闭"
     }
   ],
   "_说明": "每条必须写 why；没有理由的例外等于没有门禁。"
