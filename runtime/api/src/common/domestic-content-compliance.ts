@@ -302,12 +302,14 @@ const ART24_PROMISES: readonly RegExp[] = [
  */
 const PRICE_ABSOLUTE = /(?:全网|全国|全市|全城|史上)?最低价|价格最低|绝对低价|全网最低/g;
 const PERCENT_GUARANTEE = /(?:100\s*%|百分之百|百分百)\s*(?:不|没有|无|会|能|保证|包|有效|成功|治愈|根治|通过)[\u4e00-\u9fa5]{0,4}/g;
+/** 质量、安全性、效果的零风险/绝对化承诺（第3轮复测：「故障率为零」「无任何副作用」「永不起球」「国内顶级品牌」判 clear/risk）。「效果最好」常用于建议（如「锁水效果最好」），不收。 */
+const QUALITY_ABSOLUTE = /(?:故障率|副作用|失败率|不良率|返修率)(?:为|是)?(?:零|0)(?![.\d])|(?:无任何|没有任何|零)副作用|永不(?:起球|褪色|掉色|变形|生锈|磨损|损坏|过时|掉电)|绝对不(?:掉电|坏|褪色|掉色|起球)|(?:国内|全国|全球|世界|行业)?顶级(?:品牌|品质|工艺|产品|质量)|(?:质量|品质)最好/g;
 const NEGATION_BEFORE = /(?:不|没|非|无法|不能|不会|并不|不是|不敢|别)$/;
 
 export function checkAbsoluteGuarantee(content: string): DomesticComplianceHit | null {
   const text = stripAvoidanceMentions(String(content || '')).normalize('NFKC');
   const matchedTerms: string[] = [];
-  for (const pattern of [PRICE_ABSOLUTE, PERCENT_GUARANTEE]) {
+  for (const pattern of [PRICE_ABSOLUTE, PERCENT_GUARANTEE, QUALITY_ABSOLUTE]) {
     for (const match of text.matchAll(new RegExp(pattern.source, 'g'))) {
       const before = text.slice(Math.max(0, (match.index ?? 0) - 3), match.index ?? 0);
       if (NEGATION_BEFORE.test(before)) continue;
