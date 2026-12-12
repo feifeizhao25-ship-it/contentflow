@@ -24,7 +24,8 @@ describe('domestic rules added 2026-11-21', () => {
     ['这款精华美白祛斑，一周见效', 'CN-COSMETIC-ART16', 'review', '美白祛斑'],
     ['美白祈斑小妙招', 'CN-COSMETIC-ART16', 'review', '美白祈斑'],
     ['医院同款修复霜', 'CN-AD-ART17-MEDICAL', 'block', '医院同款'],
-    ['双十一绝对低价', 'CN-AD-SUPERLATIVE', 'review', '绝对低价'],
+    // 2026-12-12 第3轮修复：价格绝对化改为拦截（CN-AD-ABSOLUTE-GUARANTEE）。
+    ['双十一绝对低价', 'CN-AD-ABSOLUTE-GUARANTEE', 'block', '绝对低价'],
     ['收货好评返现5元', 'CN-UNFAIR-ART9-5', 'block', '好评返现'],
   ])('%s -> %s', (text, ruleId, severity, term) => {
     const r = evaluateDomesticContent(text);
@@ -186,7 +187,7 @@ describe('applyViralCompliance', () => {
 
   it('viralReviewHint names review rules and the cap, and is empty for clean copy', () => {
     expect(viralReviewHint(evaluateDomesticContent('周末低糖全麦面包出炉啦'), false)).toBe('');
-    const hint = viralReviewHint(evaluateDomesticContent('双十一绝对低价'), false);
+    const hint = viralReviewHint(evaluateDomesticContent('双十一全网第一'), false);
     expect(hint).toContain('CN-AD-SUPERLATIVE');
     expect(hint).toContain('6/10');
     expect(viralReviewHint(evaluateInternationalContent('Lowest price ever'), true)).not.toMatch(/[\u3400-\u9fff]/);
@@ -258,7 +259,7 @@ describe('AIService.analyzeViralContentWithUsage', () => {
 
   it('domestic review-only copy: analysis returned with 需人工复核', async () => {
     const { service, generateTextForMarket } = make('cn', '{"标题评分": 9.5, "可复制的模板": "{产品}限时价"}');
-    const out = await service.analyzeViralContentWithUsage('双十一绝对低价，错过等一年');
+    const out = await service.analyzeViralContentWithUsage('双十一全网第一，错过等一年');
     expect(generateTextForMarket).toHaveBeenCalledTimes(1);
     expect(out.analysis.标题评分).toBe(6);
     expect(out.analysis.compliance.notice).toContain('需人工复核');
