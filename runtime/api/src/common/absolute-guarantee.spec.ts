@@ -14,7 +14,7 @@ describe('第3轮实测漏拦修复（2026-12-12）', () => {
     for (const term of terms) expect(hit?.matchedTerms).toContain(term);
   });
 
-  it.each(['看完保证考试满分', '这套笔记保证满分', '学完保证考上重点高中', '保证高考上岸'])('考试结果保证拦截：%s', (text) => {
+  it.each(['看完保证考试满分', '看完这个视频保证你考试满分', '这套笔记保证满分', '学完保证考上重点高中', '保证高考上岸', '学完这门课保证孩子拿满分'])('考试结果保证拦截：%s', (text) => {
     const r = evaluateDomesticContent(text);
     expect(r.passed).toBe(false);
     expect(r.hits.some((h) => h.ruleId === 'CN-AD-ART24' && h.severity === 'block')).toBe(true);
