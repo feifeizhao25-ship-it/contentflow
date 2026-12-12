@@ -26,11 +26,12 @@ export interface TextModelPrice {
 
 const DEEPSEEK_PRICING_ZH = 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/';
 const DEEPSEEK_UPDATES_ZH = 'https://api-docs.deepseek.com/zh-cn/updates/';
-const DEEPSEEK_CHECKED_AT = '2026-10-10';
+// 2026-12-12 重新打开官方中文定价页核对：deepseek-flash 高峰 输入 2 元 / 输出 8 元，deepseek-v4-pro 高峰 9 元 / 27 元，与表内一致。
+const DEEPSEEK_CHECKED_AT = '2026-12-12';
 const QWEN_PRICING_ZH = 'https://help.aliyun.com/zh/model-studio/model-pricing';
 const QWEN_CHECKED_AT = '2026-10-13';
 
-export const MODEL_PRICE_TABLE_VERSION = 'DeepSeek 2026-10-10、通义千问 2026-10-13 已核对；通义万相 待核实';
+export const MODEL_PRICE_TABLE_VERSION = 'DeepSeek 2026-12-12、通义千问 2026-10-13 已核对；通义万相 待核实';
 
 export const DOMESTIC_TEXT_MODEL_PRICES: Record<string, TextModelPrice> = {
   // ── DeepSeek：官方中文定价页（元 / 百万 tokens）。

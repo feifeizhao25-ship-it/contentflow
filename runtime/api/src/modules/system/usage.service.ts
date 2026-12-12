@@ -1,3 +1,4 @@
+import { estimateTextCost } from '../ai/model-pricing';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
@@ -109,6 +110,19 @@ export type AiReserveOutcome =
   | { action: 'resume'; reservationId: string }
   | { action: 'in_progress'; reservationId: string }
   | { action: 'replay'; reservationId: string; response: unknown };
+
+/**
+ * 成本台账金额（人民币元）。优先用生成记录里已按价目表算好的 costAmount；没有时按 token 数与
+ * model-pricing.ts 单价现算（DeepSeek 单价出处：https://api-docs.deepseek.com/zh-cn/quick_start/pricing ，
+ * 2026-12-12 重新打开核对，与表内一致）。国内版不折算美元，cost_est_usd 保持 0。
+ */
+export function ledgerCostCny(draft: AiGenerationDraft | null | undefined): { cost_est_cny: number; model_name: string | null } {
+  if (!draft) return { cost_est_cny: 0, model_name: null };
+  const recorded = Number(draft.costAmount);
+  if (Number.isFinite(recorded) && recorded > 0) return { cost_est_cny: recorded, model_name: draft.modelName ?? null };
+  const est = estimateTextCost(String(draft.modelName || ''), Number(draft.tokensInput) || 0, Number(draft.tokensOutput) || 0);
+  return { cost_est_cny: est.cny, model_name: draft.modelName ?? null };
+}
 
 export function finalizeReservedResponse(settlement: { response: unknown; attachContentId?: 'text' | 'image' | null; generation?: object | null }, generationId?: string | null): unknown {
   const response = settlement.response;
@@ -375,7 +389,7 @@ export class UsageService {
         const existingLedger = await tx.costLedger.findFirst({ where: { tenant_id: row.tenant_id, ref_id: row.id } });
         if (!existingLedger) {
           await tx.costLedger.create({
-            data: { tenant_id: row.tenant_id, source: 'ai', tokens_used: charge, cost_est_usd: 0, ref_id: row.id },
+            data: { tenant_id: row.tenant_id, source: 'ai', tokens_used: charge, cost_est_usd: 0, ...ledgerCostCny(settlement.generation), ref_id: row.id },
           });
         }
       }
