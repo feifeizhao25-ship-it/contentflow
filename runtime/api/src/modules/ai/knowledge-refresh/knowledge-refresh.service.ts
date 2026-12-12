@@ -59,6 +59,9 @@ export class KnowledgeReviewerGuard implements CanActivate {
 @UseGuards(JwtAuthGuard, KnowledgeReviewerGuard)
 export class KnowledgeRefreshController {
   constructor(private readonly service: KnowledgeRefreshService) {}
+  /** 审核台用：能走到这里说明已通过审核人守卫。只回报开关状态，不回报名单。 */
+  @Get('access')
+  access() { return { reviewer: true, refresh_enabled: refreshEnabled() }; }
   @Get('candidates')
   list() { return this.service.store().queue().candidates.filter((c) => c.review_status === '待审核'); }
   @Get('history')

@@ -23,6 +23,7 @@ import { parseCompliance, type ComplianceView } from '@/lib/compliance-view';
 import { cleanDisplayedTitles, requestedTitleCount, titleStatusLabel, type TitleStatusText } from '@/lib/title-compliance';
 import { isManualPlatform, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
 import { describeAiAllowance, generatedCoverUrl, parseAccountList, type AiAllowanceView } from '@/lib/page-data';
+import { FormulaText, hasFormula } from '@/components/content/FormulaText';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 
 const { TextArea } = Input;
@@ -44,6 +45,8 @@ function StudioContent() {
   const { unlockAchievement, isUnlocked } = useAchievementStore();
 
   const [topic, setTopic] = useState('');
+  // 三步向导（第3轮实测：整页纵向堆叠）：0 选主题与平台 → 1 预览内容包 → 2 适配与排期
+  const [wizardStep, setWizardStep] = useState(0);
   const [style, setStyle] = useState<'professional' | 'humorous' | 'xhs_influencer' | 'cinematic' | 'storytelling'>('professional');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['xhs']);
   const [titles, setTitles] = useState<string[]>([]);
@@ -391,6 +394,10 @@ function StudioContent() {
     }
   };
 
+  useEffect(() => {
+    if (script) setWizardStep((cur) => (cur === 0 ? 1 : cur));
+  }, [script]);
+
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
       <div className="bg-white/90 border border-zinc-200 rounded-[28px] p-6 shadow-sm">
@@ -406,16 +413,16 @@ function StudioContent() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className={clsx('flex flex-col gap-6', wizardStep !== 0 && 'hidden')}>
         <ComplianceReviewNotice />
         <TodayCard />
+        <LibraryHomeCard />
       </div>
-
-      <LibraryHomeCard />
 
       <Card className="rounded-[24px] border-none">
         <Steps
-          current={script ? (coverUrl ? 2 : 1) : 0}
+          current={wizardStep}
+          onChange={(next) => { if (next === 0 || script) setWizardStep(next); }}
           items={[
             { title: '主题与平台', description: <span className="text-zinc-700">定义核心方向</span> },
             { title: '内容生成', description: <span className="text-zinc-700">AI 文案与封面</span> },
@@ -425,7 +432,7 @@ function StudioContent() {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 items-start gap-6">
-        <Card className="lg:col-span-1 rounded-[24px] border-none">
+        <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 0 && 'hidden')} data-testid="wizard-step-1">
           <h3 className="text-lg font-serif mb-4 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
             主题输入
@@ -488,8 +495,6 @@ function StudioContent() {
             <div className="text-[11px] text-zinc-700">{allowance.rule}</div>
           </div>
 
-          <PlatformVariantsCard topic={topic} platforms={selectedPlatforms} disabled={allowance.exhausted || dailyLimit} />
-
           <Divider className="my-6" />
 
           {/* 视频生成：国内版还没有接入境内视频模型，只说明暂未开放且不可点 */}
@@ -497,10 +502,10 @@ function StudioContent() {
             <span className="flex items-center gap-2"><PlayCircle className="w-4 h-4" />视频生成</span>
             <Tag className="m-0">暂未开放</Tag>
           </div>
-          <p className="text-[11px] text-zinc-700 mt-1">国内版还没有接入视频模型，开放后会在这里提示。</p>
+          <p className="text-[11px] text-zinc-700 mt-1">视频生成服务尚未开通（服务商待定），开通后这里会变为可用；现在可以先用文案包和封面完成发布。</p>
         </Card>
 
-        <Card className="lg:col-span-2 rounded-[24px] border-none">
+        <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-serif flex items-center gap-2">
               <Layers className="w-4 h-4 text-emerald-600" />
@@ -557,6 +562,12 @@ function StudioContent() {
                   />
                 </VoiceField>
                 <div className="mt-2 flex justify-end md:hidden"><SpeakButton text={script} /></div>
+                {hasFormula(script) && (
+                  <section aria-label="公式预览" className="mt-3 rounded-xl border border-zinc-200 bg-white p-3">
+                    <div className="mb-1 text-xs text-zinc-500">公式预览</div>
+                    <FormulaText text={script} className="text-sm text-zinc-800" />
+                  </section>
+                )}
               </div>
               {visualPrompts.length > 0 && (
                 <section aria-label="封面提示词" className="space-y-2">
@@ -613,7 +624,13 @@ function StudioContent() {
         </Card>
       </div>
 
-      <Card className="rounded-[24px] border-none">
+      <div className="flex items-center justify-between gap-3" data-testid="wizard-nav">
+        <Button disabled={wizardStep === 0} onClick={() => setWizardStep((cur) => Math.max(0, cur - 1))}>上一步</Button>
+        <span className="text-xs text-zinc-600">{wizardStep === 0 ? '第 1 步：选主题和平台，点「生成内容包」' : wizardStep === 1 ? '第 2 步：预览标题、正文和封面' : '第 3 步：多平台适配和发布排期'}</span>
+        <Button type="primary" disabled={wizardStep === 2 || !script} onClick={() => setWizardStep((cur) => Math.min(2, cur + 1))}>下一步</Button>
+      </div>
+
+      <Card className={clsx('rounded-[24px] border-none', wizardStep !== 2 && 'hidden')} data-testid="wizard-step-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-serif flex items-center gap-2">
@@ -635,6 +652,7 @@ function StudioContent() {
             )}
           </div>
         </div>
+        <div className="mb-4"><PlatformVariantsCard topic={topic} platforms={selectedPlatforms} disabled={allowance.exhausted || dailyLimit} /></div>
         <Divider />
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2 text-sm text-zinc-600">
