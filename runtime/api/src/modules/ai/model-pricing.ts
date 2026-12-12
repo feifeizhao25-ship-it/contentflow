@@ -90,6 +90,8 @@ export const UNKNOWN_TEXT_MODEL_PRICE: TextModelPrice = {
 
 /** 文生图单价：人民币元 / 每张。2026-10-13 打开的阿里云百炼价目页与图像模型页都没有列出 wanx2.1 文生图单价，保持原值并标「待核实」。 */
 export const DOMESTIC_IMAGE_MODEL_PRICES: Record<string, { cnyPerImage: number; verified: boolean; note: string }> = {
+  // MiniMax 官方按量计费页 https://platform.minimaxi.com/docs/guides/pricing-paygo ，2026-12-12 打开核对：image-01 / image-01-live 0.025 元/张。
+  'image-01': { cnyPerImage: 0.025, verified: true, note: 'MiniMax image-01，官方 0.025 元/张（2026-12-12 核对）' },
   'wanx2.1-t2i-turbo': { cnyPerImage: 0.3, verified: false, note: '待核实：未能打开阿里云百炼官方价目页核对，保持原保守估值' },
   'wanx2.1-t2i-plus': { cnyPerImage: 0.4, verified: false, note: '待核实：未能打开阿里云百炼官方价目页核对，保持原保守估值' },
   'doubao-seedream-5-0-flash-260915': { cnyPerImage: 0.12, verified: false, note: '待核实：文档 12 基准价，方舟价目未纳入已核对来源' },
@@ -138,4 +140,20 @@ export function estimateImageCost(model: string, images = 1) {
   const entry = DOMESTIC_IMAGE_MODEL_PRICES[String(model || '').trim().toLowerCase()];
   const cny = (entry ? entry.cnyPerImage : UNKNOWN_IMAGE_MODEL_CNY) * Math.max(0, images);
   return { cny: round6(cny), known: Boolean(entry) };
+}
+
+/**
+ * MiniMax 同步语音合成单价（元 / 万字符）。出处：https://platform.minimaxi.com/docs/guides/pricing-paygo ，2026-12-12 打开核对：
+ * speech-2.8-hd 3.5 元/万字符，speech-2.8-turbo 2 元/万字符；按 usage_characters 计费。
+ */
+export const DOMESTIC_TTS_MODEL_PRICES: Record<string, { cnyPerTenThousandChars: number; verified: boolean; note: string }> = {
+  'speech-2.8-hd': { cnyPerTenThousandChars: 3.5, verified: true, note: 'MiniMax 官方 3.5 元/万字符（2026-12-12 核对）' },
+  'speech-2.8-turbo': { cnyPerTenThousandChars: 2, verified: true, note: 'MiniMax 官方 2 元/万字符（2026-12-12 核对）' },
+};
+
+/** 朗读金额（人民币元）。不在表里的模型按表中最贵一档计（保守）。 */
+export function estimateTtsCost(model: string, characters: number) {
+  const entry = DOMESTIC_TTS_MODEL_PRICES[String(model || '').trim().toLowerCase()];
+  const rate = entry ? entry.cnyPerTenThousandChars : Math.max(...Object.values(DOMESTIC_TTS_MODEL_PRICES).map((p) => p.cnyPerTenThousandChars));
+  return { cny: round6((Math.max(0, Number(characters) || 0) * rate) / 10_000), known: Boolean(entry) };
 }

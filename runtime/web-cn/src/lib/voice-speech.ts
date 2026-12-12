@@ -15,8 +15,8 @@ export const FOREIGN_TTS_BLOCKED = [
   '/api/ai/tts/elevenlabs',
 ] as const;
 
-/** 境内语音未开通。空列表表示不发起任何朗读请求。 */
-export const CN_TTS_ROUTES = [] as const;
+/** 境内朗读走 API 的 MiniMax 语音合成（主人 2026-12-12 决定）。未配置密钥时接口返回 503「朗读服务未开通」，界面落到浏览器语音或提示。 */
+export const CN_TTS_ROUTES = ['/api/v1/ai/tts'] as const;
 
 export const voiceLabelsZh = {
   mic: '语音输入',
