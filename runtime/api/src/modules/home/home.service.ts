@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { chinaDayStart } from '../../common/china-period';
 import { EMPTY_PROFILE, ProfileAnswers } from '../library/feed';
-import { Lang, TodaySignals, nextStep } from './today';
+import { Lang, TodaySignals, bindingHint, nextStep, platformBindingAvailable } from './today';
 import { internationalTodayNotes, pendingItems, suggestionsForProfile } from './suggestions';
 
 @Injectable()
@@ -65,26 +65,42 @@ export class HomeService {
     return Array.isArray(rows) ? rows : [];
   }
 
+  private async lastContent(tenantId: string, now: Date): Promise<{ title: string; daysAgo: number } | null> {
+    const findFirst = (this.prisma as any).content?.findFirst;
+    if (typeof findFirst !== 'function') return null;
+    const row = await findFirst.call((this.prisma as any).content, {
+      where: { tenant_id: tenantId, status: { not: 'deleted' } },
+      select: { title: true, created_at: true },
+      orderBy: { created_at: 'desc' },
+    });
+    if (!row || typeof row.title !== 'string' || !row.title.trim()) return null;
+    const created = row.created_at instanceof Date ? row.created_at.getTime() : Date.parse(String(row.created_at));
+    const daysAgo = Number.isFinite(created) ? Math.max(0, Math.round((chinaDayStart(now).getTime() - chinaDayStart(new Date(created)).getTime()) / 86_400_000)) : 0;
+    return { title: row.title.trim(), daysAgo };
+  }
+
   async today(user: { id: string; tenantId: string }, now = new Date()) {
     const lang: Lang = process.env.MARKET_REGION === 'global' ? 'en' : 'zh';
-    const [signals, profile, pending] = await Promise.all([
+    const bindingAvailable = platformBindingAvailable();
+    const [signals, profile, pending, last] = await Promise.all([
       this.signals(user.tenantId, user.id, now),
       this.profile(user.id),
       this.pendingRows(user.tenantId),
+      this.lastContent(user.tenantId, now),
     ]);
     const timezone = lang === 'zh' ? 'Asia/Shanghai' : 'UTC';
     const day = lang === 'zh'
       ? new Date(chinaDayStart(now).getTime() + 8 * 3600_000).toISOString().slice(0, 10)
       : now.toISOString().slice(0, 10);
     const extra = lang === 'zh'
-      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, published7d: signals.published_7d }), pending_items: pendingItems(pending) }
+      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, published7d: signals.published_7d, day, lastContent: last, bindingAvailable }), pending_items: pendingItems(pending), binding_hint: bindingHint(signals, lang, bindingAvailable) }
       : { notes: internationalTodayNotes({ jobRole: profile.jobRole, platforms: signals.platforms, published7d: signals.published_7d, timezone }) };
     return {
       generated_for: day,
       timezone,
       language: lang,
       signals,
-      next_step: nextStep(signals, lang, lang === 'zh'),
+      next_step: nextStep(signals, lang, lang === 'zh', { bindingAvailable }),
       ...extra,
       data_source: 'your_workspace_activity',
     };

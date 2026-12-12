@@ -60,11 +60,12 @@ const T = {
 } as const;
 
 /** 优先级固定：先解决阻塞（没账号 > 发布失败 > 待审核 > 已通过未发布），再创作，最后目标。 */
-export function nextStep(s: TodaySignals, lang: Lang, goalsEnabled: boolean): NextStep {
+export function nextStep(s: TodaySignals, lang: Lang, goalsEnabled: boolean, opts?: { bindingAvailable?: boolean }): NextStep {
   const t = T[lang];
   const mk = (id: NextStep['id'], v: readonly string[], href: string): NextStep => ({ id, title: v[0], description: v[1], reason: v[2], href });
   const h = HREF[lang];
-  if (s.accounts === 0) return mk('connect_account', t.connect_account, h.accounts);
+  // 第3轮实测：平台授权未开通时网页无法完成绑定，这条阻塞项 7 天都排第一。授权不可用时不再占主卡片，改由 bindingHint 给一行小提示。
+  if (s.accounts === 0 && opts?.bindingAvailable !== false) return mk('connect_account', t.connect_account, h.accounts);
   if (s.failed_7d > 0) return mk('fix_failed', t.fix_failed(s.failed_7d), h.publish);
   if (s.pending_review > 0) return mk('review_content', t.review_content(s.pending_review), h.contents);
   if (s.approved_unpublished > 0) return mk('publish_approved', t.publish_approved(s.approved_unpublished), h.publish);
@@ -73,4 +74,17 @@ export function nextStep(s: TodaySignals, lang: Lang, goalsEnabled: boolean): Ne
   if (goalsEnabled && s.active_goals === 0) return mk('set_goal', t.set_goal, h.growth);
   if (s.published_7d <= 0) return mk('no_publishes', t.no_publishes, h.publish);
   return mk('keep_going', t.keep_going(s.published_7d), h.create);
+}
+
+/** 平台授权未开通、账号下也没有已绑定平台时的常驻小提示（降级显示，不占「今天先做什么」主卡片）。 */
+export function bindingHint(s: TodaySignals, lang: Lang, bindingAvailable: boolean): { title: string; href: string } | null {
+  if (s.accounts > 0 || bindingAvailable) return null;
+  return lang === 'zh'
+    ? { title: '平台授权暂未开通：写好的内容可在「发布」里用手动发布，复制文案到平台发出。', href: '/publish' }
+    : { title: 'Platform connections are not available yet. Use manual publishing from the publish page.', href: '/publishing' };
+}
+
+/** 账号绑定是否可用：CN_PLATFORM_BINDING_ENABLED=1 才算开通（真实平台授权需主人决定开通，默认关闭）。 */
+export function platformBindingAvailable(env: Record<string, string | undefined> = process.env): boolean {
+  return String(env.CN_PLATFORM_BINDING_ENABLED ?? '').trim() === '1';
 }

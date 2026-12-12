@@ -37,7 +37,25 @@ const CN_PLATFORM: Record<string, string> = {
   bilibili: 'B站', weibo: '微博', zhihu: '知乎', kuaishou: '快手',
 };
 
-export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; published7d?: number }): ContentSuggestion[] {
+/**
+ * 每日写作角度（第3轮实测：选题建议整周不变）。只是写法角度，不是热点、不是数据；按日期轮换，同一天同一用户结果相同。
+ */
+export const DAILY_ANGLES: ReadonlyArray<{ id: string; name: string; hint: string }> = [
+  { id: 'faq', name: '回答一个顾客最常问的问题', hint: '把最近被问得最多的一个问题写清楚' },
+  { id: 'mistakes', name: '讲三个常见误区', hint: '写清楚误区是什么、为什么错、应该怎么做' },
+  { id: 'checklist', name: '做一份实用清单', hint: '用 5 条以内的清单，方便收藏' },
+  { id: 'behind', name: '分享一段幕后过程', hint: '拍或写一个真实的工作步骤' },
+  { id: 'compare', name: '做一次客观对比', hint: '两种做法各写优缺点，不贬低同行' },
+  { id: 'case', name: '复盘一个真实案例', hint: '只写你自己经历过、能核实的细节' },
+  { id: 'season', name: '结合这个季节写一条', hint: '写本月和你行业相关的实际变化' },
+];
+
+function dayIndex(day?: string): number {
+  const t = day ? Date.parse(day + 'T00:00:00Z') : NaN;
+  return Number.isFinite(t) ? Math.floor(t / 86_400_000) : 0;
+}
+
+export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; published7d?: number; day?: string; lastContent?: { title: string; daysAgo: number } | null; bindingAvailable?: boolean }): ContentSuggestion[] {
   const answers = filled(profile);
   const out: ContentSuggestion[] = [];
   if (answers.length) {
@@ -47,6 +65,30 @@ export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms
       title: `按你填的资料写：${own}`,
       href: `/studio?topic=${encodeURIComponent(answers.map(([, value]) => value).join(' ').slice(0, 80))}`,
       reason: `只用你注册时填写的${answers.map(([label, value]) => `${label}「${value}」`).join('、')}`,
+      library: 'signup-profile',
+    });
+  }
+  const subject = answers.length ? answers[0][1] : '';
+  if (ctx?.day) {
+    const idx = dayIndex(ctx.day);
+    // 同一天不同用户也错开：用资料文字长度做偏移，保证可复现、不随机。
+    const offset = answers.map(([, v]) => v).join('').length;
+    const angle = DAILY_ANGLES[(idx + offset) % DAILY_ANGLES.length];
+    out.push({
+      id: 'daily:' + angle.id,
+      title: subject ? '今日角度：' + subject + ' · ' + angle.name : '今日角度：' + angle.name,
+      href: '/studio?topic=' + encodeURIComponent(((subject ? subject + ' ' : '') + angle.name).slice(0, 80)),
+      reason: angle.hint + '（按日期轮换的写作角度，' + ctx.day + '）',
+      library: 'signup-profile',
+    });
+  }
+  if (ctx?.lastContent && ctx.lastContent.title) {
+    const d = ctx.lastContent.daysAgo;
+    out.push({
+      id: 'continue',
+      title: '接着写：「' + ctx.lastContent.title.slice(0, 30) + '」的续篇',
+      href: '/studio?topic=' + encodeURIComponent(ctx.lastContent.title.slice(0, 80)),
+      reason: d <= 0 ? '你今天写过这条内容' : '你 ' + d + ' 天前写过这条内容' + (d >= 3 ? '，离开几天了，可以接着上次的话题' : ''),
       library: 'signup-profile',
     });
   }
@@ -68,9 +110,9 @@ export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms
     const names = ctx.platforms.map((platform) => CN_PLATFORM[platform] ?? platform);
     extras.push({
       id: 'platforms',
-      title: names.length ? `按已绑定的平台准备：${names.join('、')}` : '还没有绑定平台',
-      href: names.length ? '/publish' : '/accounts',
-      reason: names.length ? `待办用的是当前绑定的 ${names.length} 个平台，不是一份写死的清单` : '账号下没有已绑定的平台',
+      title: names.length ? `按已绑定的平台准备：${names.join('、')}` : (ctx.bindingAvailable === false ? '用手动发布把内容发出去' : '还没有绑定平台'),
+      href: names.length ? '/publish' : (ctx.bindingAvailable === false ? '/publish' : '/accounts'),
+      reason: names.length ? `待办用的是当前绑定的 ${names.length} 个平台，不是一份写死的清单` : (ctx.bindingAvailable === false ? '平台授权暂未开通，可复制文案到平台手动发布' : '账号下没有已绑定的平台'),
       library: 'signup-profile',
     });
   }

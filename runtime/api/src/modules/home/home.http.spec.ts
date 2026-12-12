@@ -70,7 +70,9 @@ describe('GET /api/v1/home/today', () => {
     state.profile = { industry: '教育培训', job_role: '老师', growth_stage: null, province: '浙江' };
     state.pendingTitles = [{ id: 'c-1', title: '寒假班课表' }];
     const r = await request(app.getHttpServer()).get('/api/v1/home/today').expect(200);
-    expect(r.body.data.next_step.id).toBe('connect_account');
+    // 第3轮修复：平台授权未开通（默认）时绑定提示降级为 binding_hint，主卡片给下一件能做的事。
+    expect(r.body.data.next_step.id).toBe('review_content');
+    expect(r.body.data.binding_hint.title).toContain('手动发布');
     expect(r.body.data.suggestions[0].title).toContain('教育培训');
     expect(r.body.data.suggestions[0].title).toContain('浙江');
     expect(r.body.data.suggestions[0].reason).toContain('老师');
