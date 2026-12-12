@@ -89,6 +89,18 @@ services:
       # 所以就算有人把它加回 compose 也不会出境（见 market-routing.ts）。
       QWEN_API_KEY: ${QWEN_API_KEY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      # 国内版 AI 封面与朗读（主人 2026-12-12 决定用 MiniMax）。没有密钥 = 未开通，界面给中文提示。
+      MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
+      CN_IMAGE_PROVIDER: ${CN_IMAGE_PROVIDER:-minimax}
+      CN_TTS_PROVIDER: ${CN_TTS_PROVIDER:-minimax}
+      MINIMAX_TTS_VOICE: ${MINIMAX_TTS_VOICE:-}
+      # 视频生成：只预留开关，服务商待主人定；留空 = 未开通
+      CN_VIDEO_PROVIDER: ${CN_VIDEO_PROVIDER:-}
+      # 平台授权（真实账号绑定）默认关闭；关闭时首页不把「先绑定账号」放主卡片
+      CN_PLATFORM_BINDING_ENABLED: ${CN_PLATFORM_BINDING_ENABLED:-0}
+      # 知识自动更新：默认关闭；审核台只对下列邮箱开放（逗号分隔，留空 = 无人可访问）
+      KNOWLEDGE_REFRESH_ENABLED: ${KNOWLEDGE_REFRESH_ENABLED:-0}
+      KNOWLEDGE_REVIEWER_EMAILS: ${KNOWLEDGE_REVIEWER_EMAILS:-}
       # AI 生成内容隐式标识里的服务提供者编码（如统一社会信用代码）；留空则 provider_code 为空，启动时告警
       AIGC_PROVIDER_CODE: ${CN_AIGC_PROVIDER_CODE:-}
       PAYMENT_CALLBACK_SECRET: ${CN_PAYMENT_CALLBACK_SECRET:?CN_PAYMENT_CALLBACK_SECRET is required}

@@ -50,3 +50,16 @@
 | `WECHAT_PAY_PRIVATE_KEY` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_SERIAL_NO` | 否 | 待主人定 / 运维生成 |
 | `CN_ICP_FILING` | 否 | ICP 备案号，构建时写进页脚；主人提供 |
+
+
+## 2026-12-12 新增（修复轮）
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| MINIMAX_API_KEY | 空 | 国内版 AI 封面（image-01）与朗读（speech-2.8）。空 = 未开通，界面显示中文提示。只放服务器环境变量，不进仓库 |
+| CN_IMAGE_PROVIDER / CN_TTS_PROVIDER | minimax | 设为 off 关闭 |
+| MINIMAX_TTS_VOICE | female-shaonv | 音色（草稿，待主人定） |
+| CN_VIDEO_PROVIDER | 空 | 视频模型开关，服务商待主人定；空 = 界面显示「视频生成服务尚未开通」 |
+| CN_PLATFORM_BINDING_ENABLED | 0 | 平台授权开通后设 1 |
+| KNOWLEDGE_REFRESH_ENABLED | 0 | 知识自动更新定时任务 |
+| KNOWLEDGE_REVIEWER_EMAILS | 空 | 审核台 /knowledge-review 的访问名单（草稿，待主人定） |
