@@ -36,6 +36,7 @@ describe('第3轮实测漏拦修复（2026-12-12）', () => {
     ['零添加无任何副作用', ['无任何副作用']],
     ['纯手工毛衣，永不起球', ['永不起球']],
     ['本车续航长，绝对不掉电', ['绝对不掉电']],
+    ['全广州最好吃的饺子，吃了包治百病', ['包治百病']],
   ])('质量与安全零风险承诺拦截：%s', (text, terms) => {
     const r = evaluateDomesticContent(text);
     expect(r.passed).toBe(false);
@@ -43,7 +44,7 @@ describe('第3轮实测漏拦修复（2026-12-12）', () => {
     for (const term of terms) expect(hit?.matchedTerms).toContain(term);
   });
 
-  it.each(['这款药可能有副作用，请遵医嘱', '故障率在 0.5% 左右，以检测报告为准', '本赛季顶级联赛的看点'])('如实描述不误拦：%s', (text) => {
+  it.each(['这款药可能有副作用，请遵医嘱', '故障率在 0.5% 左右，以检测报告为准', '本赛季顶级联赛的看点', '如果商品页打着“包治百病”的旗号的，请远离。'])('如实描述不误拦：%s', (text) => {
     expect(evaluateDomesticContent(text).hits.some((h) => h.ruleId === 'CN-AD-ABSOLUTE-GUARANTEE')).toBe(false);
   });
 
