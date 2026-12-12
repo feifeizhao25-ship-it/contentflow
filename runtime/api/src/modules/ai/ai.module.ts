@@ -1,3 +1,4 @@
+import { KnowledgeRefreshController, KnowledgeRefreshService } from './knowledge-refresh/knowledge-refresh.service';
 import { Module } from '@nestjs/common';
 import { ProvenanceModule } from '../../common/provenance/provenance.module';
 import { AIService } from './ai.service';
@@ -14,8 +15,8 @@ import { ComplianceCheckController } from './compliance-check.controller';
 
 @Module({
   imports: [QueueModule, SystemModule, ProvenanceModule],
-  providers: [AIService, AiAllowanceService, ContentPackService, ComplianceService, RagPolicyService],
-  controllers: [AIController, ContentPackController, ComplianceSourcesController, ComplianceCheckController],
+  providers: [AIService, AiAllowanceService, ContentPackService, ComplianceService, RagPolicyService, KnowledgeRefreshService],
+  controllers: [AIController, ContentPackController, ComplianceSourcesController, ComplianceCheckController, KnowledgeRefreshController],
   exports: [AIService, AiAllowanceService, ContentPackService, RagPolicyService],
 })
 export class AIModule {}
