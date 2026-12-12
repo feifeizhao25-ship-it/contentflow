@@ -1,3 +1,4 @@
+import { neutralizeNegatedChecklist } from './checklist-negation';
 import { Injectable, Logger, InternalServerErrorException, HttpException, HttpStatus } from '@nestjs/common';
 import { AIService } from './ai.service';
 import { PROMO_NOTICE_EN, PROMO_NOTICE_ZH, findUnsuppliedPromoClaims, promoPromptLine } from './promo-claims';
@@ -126,6 +127,7 @@ export class ContentPackService {
                 throw new Error('AI provider did not return usable body content');
             }
             { const r = fixWeekdayDates(script); weekdayFixes.push(...r.fixed); script = r.text; }
+            if (!isGlobalMarket()) script = neutralizeNegatedChecklist(script).text;
             const scriptTokens = scriptData?.usage?.total_tokens;
             if (!Number.isSafeInteger(scriptTokens) || scriptTokens <= 0) {
                 throw new Error('AI provider did not return valid body token usage');
