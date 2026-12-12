@@ -330,7 +330,9 @@ describe('contentflow hooks / service', () => {
     const noneStaleAt = new Date(Math.min(...times));
     const stale = staleCacheSources(dir, allStaleAt);
     expect(stale.map((x) => x.id).length).toBe(readdirSync(dir).filter((f) => f.endsWith('.json')).length);
-    expect(staleCacheSources(dir, noneStaleAt)).toEqual([]);
+    // 2026-12-12 起 rag_cache 里有不同抓取日期的资料：在最早一次抓取时没有过期项；在最新抓取时，只有抓取早于 30 天前的才算过期。
+    const notYetRetrieved = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))).filter((rec) => new Date(rec.retrieved_at).getTime() > noneStaleAt.getTime()).map((rec) => rec.id);
+    expect(staleCacheSources(dir, noneStaleAt).map((x) => x.id).filter((id) => !notYetRetrieved.includes(id))).toEqual([]);
   });
   it('没有 SIL_ENABLED 时服务不做任何事；打开后为过期来源提「待审批」候选，晋升前不动 rag_cache', async () => {
     const svc = new SelfImproveService();
