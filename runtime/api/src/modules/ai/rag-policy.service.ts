@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { humanReviewerName } from './compliance/compliance-rule.record';
+import { rankPolicySources } from './compliance-retrieval';
 
 export interface RagPolicySource {
   id: string;
@@ -259,11 +260,11 @@ export class RagPolicyService implements OnApplicationBootstrap, OnModuleDestroy
         else if (this.isWellFormed(record)) this.logger.warn(`Ignored stale or invalid RAG source: ${name}`);
         continue;
       }
-      const platformMatch = record.platforms.includes('all') || record.platforms.some(value => normalizedPlatforms.has(value.toLowerCase()));
-      const topicMatch = record.topics.includes('all') || record.topics.some(value => topic.includes(value));
-      if (platformMatch && topicMatch) selected.push(record);
+      selected.push(record);
     }
-    return selected.slice(0, 5);
+    // 只在通过审核、时效与来源校验的资料里排序挑选（见 compliance-retrieval.ts）。
+    void normalizedPlatforms;
+    return rankPolicySources(selected, platforms, topic, { limit: 7 });
   }
 
   /** 每条资料的时效状态：给界面提示「合规规则资料需要人工复核」，也给运营提醒用。 */
