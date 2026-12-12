@@ -288,7 +288,46 @@ const ART24_PROMISES: readonly RegExp[] = [
   /保证录取|包录取|保录取/g,
   /保证升学|保证拿证/g,
   /保证提高\s*(?:\d{1,4}|[一二三四五六七八九十百零〇两]{1,6})\s*分/g,
+  // 2026-12-12 第3轮实测漏拦：「看完保证考试满分」判 clear。考试结果类保证一并拦截。
+  /保证(?:考试|期末|中考|高考|考研)?(?:满分|高分|及格|考上|上岸|拿满分|考满分)/g,
+  /(?:看完|学完|听完|读完|用完)(?:就|即可|一定)?(?:能)?保证/g,
 ];
+
+/**
+ * 2026-12-12 第3轮实测漏拦修复：
+ * - 价格绝对化「全网最低价」「最低价」「价格最低」「绝对低价」原来只提示风险；按主人「按照建议全面修复」改为拦截。
+ *   依据《广告法》第九条第（三）项「最高级」「最佳」等用语，是否属于该项待法律顾问确认；未确认前拦截，允许人工改写后放行。
+ * - 「100%不凋谢」「百分百不掉色」这类百分之百效果承诺改为拦截（原规则只收「100%有效 / 100%无糖」等固定词）。
+ * - 否定说法（「不保证」「无法保证」「不是全网最低价」）不拦。
+ */
+const PRICE_ABSOLUTE = /(?:全网|全国|全市|全城|史上)?最低价|价格最低|绝对低价|全网最低/g;
+const PERCENT_GUARANTEE = /(?:100\s*%|百分之百|百分百)\s*(?:不|没有|无|会|能|保证|包|有效|成功|治愈|根治|通过)[\u4e00-\u9fa5]{0,4}/g;
+const NEGATION_BEFORE = /(?:不|没|非|无法|不能|不会|并不|不是|不敢|别)$/;
+
+export function checkAbsoluteGuarantee(content: string): DomesticComplianceHit | null {
+  const text = stripAvoidanceMentions(String(content || '')).normalize('NFKC');
+  const matchedTerms: string[] = [];
+  for (const pattern of [PRICE_ABSOLUTE, PERCENT_GUARANTEE]) {
+    for (const match of text.matchAll(new RegExp(pattern.source, 'g'))) {
+      const before = text.slice(Math.max(0, (match.index ?? 0) - 3), match.index ?? 0);
+      if (NEGATION_BEFORE.test(before)) continue;
+      const term = match[0].replace(/\s+/g, '').trim();
+      if (term && !matchedTerms.includes(term)) matchedTerms.push(term);
+    }
+  }
+  if (!matchedTerms.length) return null;
+  return {
+    gate: 'advertising_law',
+    ruleId: 'CN-AD-ABSOLUTE-GUARANTEE',
+    source: '《中华人民共和国广告法》第九条第（三）项（不得使用「国家级」「最高级」「最佳」等用语）及第四条（广告不得含有虚假或者引人误解的内容）。价格类「最低价」与百分之百效果承诺是否属于上述条款，待法律顾问确认；未确认前拦截，不降为提示。',
+    sourceUrl: 'https://sjfg.samr.gov.cn/law/file/pdf/3235243/1663323599406.pdf',
+    sourceRetrievedAt: '2026-10-31',
+    reason: '疑似使用价格绝对化用语或「百分之百」效果承诺，请改成可核验的具体说法（例如写明活动价和有效期、写明保鲜天数和养护方法）',
+    matchedTerms,
+    severity: 'block',
+    humanOverrideAllowed: true,
+  };
+}
 
 function checkEducationResultPromise(content: string): DomesticComplianceHit | null {
   const text = String(content || '').normalize('NFKC');
@@ -297,6 +336,9 @@ function checkEducationResultPromise(content: string): DomesticComplianceHit | n
     const re = new RegExp(pattern.source, 'g');
     for (const match of text.matchAll(re)) {
       const term = match[0].replace(/\s+/g, ' ').trim();
+      // 2026-12-12 新增的考试结果类保证：「不保证满分」「无法保证考上」是否定说法，不拦；原有条目行为不变。
+      if (/满分|高分|及格|考上|上岸|^(?:看|学|听|读|用)完/.test(term)
+        && NEGATION_BEFORE.test(text.slice(Math.max(0, (match.index ?? 0) - 3), match.index ?? 0))) continue;
       if (term && !matchedTerms.includes(term)) matchedTerms.push(term);
     }
   }
@@ -383,7 +425,7 @@ function checkReviewOnly(content: string): DomesticComplianceHit[] {
       reason: '疑似引导到站外联系或交易，发布前请对照目标平台现行规范',
       humanOverrideAllowed: true,
     }),
-    reviewHit(content, ['最好吃', '最好用', '全国最好', '全网第一', '全国第一', '世界第一', '行业第一', '销量第一', '史上最', '绝对低价', '全网最低', '最低价', '价格最低'], {
+    reviewHit(content, ['最好吃', '最好用', '全国最好', '全网第一', '全国第一', '世界第一', '行业第一', '销量第一', '史上最'], {
       gate: 'advertising_law',
       ruleId: 'CN-AD-SUPERLATIVE',
       source: '《中华人民共和国广告法》第九条第（三）项“等用语”（条文只列举「国家级」「最高级」「最佳」；此处的「最好」「第一」类比较性用语是否属于，待广告合规律师审核，所以只提示风险、不直接拦截）',
@@ -607,7 +649,7 @@ export function evaluateDomesticContent(content: string, options?: { conservativ
       humanOverrideAllowed: rule.humanOverrideAllowed,
     }] : [];
   });
-  const extras = [checkAdDisclosure(content), checkEducationResultPromise(scan), checkHealthClaim(scan), checkHealthPageCommerce(scan), checkInvestmentGuarantee(scan), checkAbsoluteSafety(scan), checkSyntheticLabel(content), ...checkReviewOnly(content), ...(preview ? matchCandidateRuleHits(scan) : [])];
+  const extras = [checkAdDisclosure(content), checkEducationResultPromise(scan), checkAbsoluteGuarantee(scan), checkHealthClaim(scan), checkHealthPageCommerce(scan), checkInvestmentGuarantee(scan), checkAbsoluteSafety(scan), checkSyntheticLabel(content), ...checkReviewOnly(content), ...(preview ? matchCandidateRuleHits(scan) : [])];
   const order = (gate: DomesticGateId) => DOMESTIC_GATE_ORDER_INTERNAL.indexOf(gate);
   for (const extra of extras) {
     if (!extra) continue;
