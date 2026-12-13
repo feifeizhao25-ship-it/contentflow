@@ -1,9 +1,8 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger, Body, Controller, Get, HttpCode, Param, Post, Request, UseGuards, BadRequestException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { approveCandidate, FetchText, refreshCron, refreshEnabled, RefreshError, RefreshStore, rejectCandidate, REFRESH_TIMEZONE, runRefresh, Watchlist } from './knowledge-refresh';
+import { FetchText, refreshCron, refreshEnabled, RefreshStore, REFRESH_TIMEZONE, runRefresh, Watchlist } from './knowledge-refresh';
 
 const MAX_BYTES = 2_000_000;
 export const realFetchText: FetchText = async (url) => {
@@ -52,37 +51,5 @@ export class KnowledgeReviewerGuard implements CanActivate {
     const email = String(ctx.switchToHttp().getRequest()?.user?.email ?? '').trim().toLowerCase();
     if (!email || !allowed.includes(email)) throw new ForbiddenException('没有知识库审核权限');
     return true;
-  }
-}
-
-@Controller('ai/knowledge-refresh')
-@UseGuards(JwtAuthGuard, KnowledgeReviewerGuard)
-export class KnowledgeRefreshController {
-  constructor(private readonly service: KnowledgeRefreshService) {}
-  /** 审核台用：能走到这里说明已通过审核人守卫。只回报开关状态，不回报名单。 */
-  @Get('access')
-  access() { return { reviewer: true, refresh_enabled: refreshEnabled() }; }
-  @Get('candidates')
-  list() { return this.service.store().queue().candidates.filter((c) => c.review_status === '待审核'); }
-  @Get('history')
-  history() { return this.service.store().queue().candidates.filter((c) => c.review_status !== '待审核'); }
-  @Post('run')
-  @HttpCode(200)
-  run() { return this.service.run(); }
-  @Post('candidates/:id/approve')
-  @HttpCode(200)
-  approve(@Param('id') id: string, @Body() body: { reviewer?: string; content?: string; note?: string }) {
-    const store = this.service.store();
-    const queue = store.queue();
-    try { const c = approveCandidate(queue, id, String(body?.reviewer ?? ''), paths().ragDir, { content: body?.content, note: body?.note }); store.saveQueue(queue); return c; }
-    catch (e) { if (e instanceof RefreshError) throw new BadRequestException(e.message); throw e; }
-  }
-  @Post('candidates/:id/reject')
-  @HttpCode(200)
-  reject(@Param('id') id: string, @Body() body: { reviewer?: string; note?: string }) {
-    const store = this.service.store();
-    const queue = store.queue();
-    try { const c = rejectCandidate(queue, id, String(body?.reviewer ?? ''), body?.note ?? ''); store.saveQueue(queue); return c; }
-    catch (e) { if (e instanceof RefreshError) throw new BadRequestException(e.message); throw e; }
   }
 }

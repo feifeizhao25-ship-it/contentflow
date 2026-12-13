@@ -1,4 +1,5 @@
-import { KnowledgeRefreshController, KnowledgeRefreshService } from './knowledge-refresh/knowledge-refresh.service';
+import { KnowledgeRefreshController } from './knowledge-refresh/knowledge-refresh.controller';
+import { KnowledgeRefreshService } from './knowledge-refresh/knowledge-refresh.service';
 import { Module } from '@nestjs/common';
 import { ProvenanceModule } from '../../common/provenance/provenance.module';
 import { AIService } from './ai.service';

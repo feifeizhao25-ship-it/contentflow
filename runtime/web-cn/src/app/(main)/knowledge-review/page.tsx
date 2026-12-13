@@ -55,7 +55,7 @@ export default function KnowledgeReviewPage() {
     if (reviewer.trim().length < 2) { message.warning('请先填写你的姓名（审核记录会保存姓名和时间）'); return; }
     setBusy(id + kind);
     try {
-      await apiClient.post('/ai/knowledge-refresh/candidates/' + encodeURIComponent(id) + '/' + kind, { reviewer: reviewer.trim(), note: notes[id] || '' });
+      await apiClient.post(`/ai/knowledge-refresh/candidates/${encodeURIComponent(id)}/${kind}`, { reviewer: reviewer.trim(), note: notes[id] || '' });
       message.success(kind === 'approve' ? '已通过，资料将按审核结果更新' : '已驳回');
       await load();
     } catch (e) {
