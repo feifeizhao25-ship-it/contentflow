@@ -34,9 +34,13 @@ describe('国内规则 RAG 第一波（待审核，不代填复核人）', () =>
       expect(String(record.reviewer ?? '')).not.toMatch(/openclaw|自动复核/i);
       // Wave-1 contract: each source is either awaiting review (no reviewer fields)
       // or verified/approved by a named human reviewer (both fields stamped together).
-      if (record.review_status === '待审核' || record.published === false) {
-        expect(record.review_status).toBe('待审核');
+      if (record.review_status === '待审核' || record.review_status === '已过期·待复核人决定' || record.published === false) {
+        expect(['待审核', '已过期·待复核人决定']).toContain(record.review_status);
         expect(record.published).toBe(false);
+        if (String(record.review_status).startsWith('已过期')) {
+          expect(record.auto_extend).toBe(false);
+          expect(Date.parse(record.expires_at)).toBeLessThanOrEqual(Date.parse('2026-12-01T00:00:00+08:00'));
+        }
         expect(record.reviewer ?? '').toBe('');
         expect(record.reviewed_by ?? null).toBeNull();
         expect(record.reviewed_at ?? null).toBeNull();

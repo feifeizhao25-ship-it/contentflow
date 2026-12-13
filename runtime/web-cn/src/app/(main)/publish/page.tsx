@@ -6,7 +6,7 @@ import { message, modal } from '@/lib/antd-app';
 import { TaskFilterBar } from '@/components/publish/TaskFilterBar';
 import { PublishTaskList, type PublishTaskRow } from '@/components/publish/PublishTaskList';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
-import { PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
+import { PUBLISH_CHANNEL_NOTICE, WECHAT_MP_AUTH_HINT } from '@/lib/manual-publish';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { EMPTY_PUBLISH_FILTER, downloadPublishLog, summarizeRetry, type PublishFilter } from '@/lib/publish-filter';
@@ -78,11 +78,11 @@ export default function PublishPage() {
             {/* Page Header */}
             <div>
                 <h1 className="text-3xl font-black text-zinc-900 mb-2">发布中心</h1>
-                <p className="text-zinc-500 font-medium">管理发布任务（平台授权开通前需手动发布），处理失败原因</p>
+                <p className="text-zinc-500 font-medium">管理发布任务。公众号需企业主体并完成公众号认证；其他平台复制素材后自己发布。</p>
             </div>
 
-            {/* 常驻说明：哪些平台能自动发、哪些需要你手动发（如实说明，不再写「一键多平台发布」） */}
             <Alert type="info" showIcon message="各平台的发布方式" description={PUBLISH_CHANNEL_NOTICE} />
+            <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
             <ComplianceReviewNotice />
 
             <TaskFilterBar

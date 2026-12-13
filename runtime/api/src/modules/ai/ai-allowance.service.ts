@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AIService } from './ai.service';
 import { IMAGE_TOKEN_EQUIVALENT } from './model-pricing';
+import { IMAGE_QUOTA_MESSAGE, VIDEO_NOT_LAUNCHED_MESSAGE } from '../billing/cn-media-quota';
 import { quotaExceededException } from '../../common/quota-error';
 import {
   AI_MONTHLY_QUOTA_MESSAGE,
@@ -73,6 +74,24 @@ export class AiAllowanceService {
       return;
     }
     await this.usageService.trackUsage(tenantId, ResourceType.TOKENS, tokens, { type });
+  }
+
+  /** 国内档每月图片张数。额度写在套餐里，这里在生成前拦住。 */
+  async assertImageSlot(tenantId: string): Promise<void> {
+    const ok = await this.usageService.checkQuota(tenantId, ResourceType.IMAGES, 1);
+    if (!ok) throw new HttpException({ message: IMAGE_QUOTA_MESSAGE, error: 'AI_IMAGE_MONTHLY_QUOTA' }, HttpStatus.FORBIDDEN);
+  }
+
+  async assertTtsChars(tenantId: string, chars: number): Promise<void> {
+    await this.usageService.consumeTtsChars(tenantId, chars, false);
+  }
+
+  async noteTtsChars(tenantId: string, chars: number): Promise<void> {
+    await this.usageService.consumeTtsChars(tenantId, chars, true);
+  }
+
+  videoUnavailable(): never {
+    throw new HttpException({ message: VIDEO_NOT_LAUNCHED_MESSAGE, error: 'AI_VIDEO_COMING_SOON' }, HttpStatus.FORBIDDEN);
   }
 
   /** 图片生成：计一张图，并按固定折算计入 AI 令牌额度。预占流程不要再调用这里。 */

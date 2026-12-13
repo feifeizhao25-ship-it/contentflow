@@ -37,7 +37,7 @@ describe('国内模型按价目表折算成本', () => {
   it('价目表里每个模型都有正的单价，未登记的模型按最高单价计（保守）', () => {
     for (const [model, price] of Object.entries(DOMESTIC_TEXT_MODEL_PRICES)) {
       expect(price.inputCnyPerMillion).toBeGreaterThan(0);
-      expect(price.outputCnyPerMillion).toBeGreaterThan(0);
+      if (model !== 'text-embedding-v4' && model !== 'qwen3-rerank') expect(price.outputCnyPerMillion).toBeGreaterThan(0);
       expect(price.outputCnyPerMillion).toBeLessThanOrEqual(UNKNOWN_TEXT_MODEL_PRICE.outputCnyPerMillion);
       expect(estimateTextCost(model, 1000, 1000).cny).toBeGreaterThan(0);
     }
@@ -107,6 +107,7 @@ describe('AI 生成接口统一执行套餐 AI 额度', () => {
   };
   const usage = {
     withAiHold: jest.fn(),
+    checkQuota: jest.fn().mockResolvedValue(true),
     last: undefined as { tokens?: number; images?: number; generation?: { costAmount?: number; generationType?: string } } | undefined,
     quotaOpen: true,
   };
@@ -118,6 +119,7 @@ describe('AI 生成接口统一执行套餐 AI 额度', () => {
     process.env.MARKET_REGION = 'cn';
     ai.assertTenantDailyBudget.mockResolvedValue(undefined);
     usage.quotaOpen = true;
+    usage.checkQuota.mockResolvedValue(true);
     usage.last = undefined;
     usage.withAiHold.mockImplementation(async (input: { kind?: string; holdTokens?: number }, run: () => Promise<{ tokens: number; images?: number; generation?: { costAmount?: number }; response: unknown; attachContentId?: 'text' | 'image' | null }>) => {
       if (!usage.quotaOpen) throw new AiQuotaExceededError(input.kind === 'image' ? input.holdTokens : undefined);

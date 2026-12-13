@@ -1,0 +1,14 @@
+{
+  "enabled_env": "KNOWLEDGE_REFRESH_ENABLED",
+  "default_enabled": false,
+  "timezone": "Asia/Shanghai",
+  "note": "默认关闭。复核人到位之后，由运维把 KNOWLEDGE_REFRESH_ENABLED 设为 1。程序不会自动打开，也不会自动延期。",
+  "first_four_weeks": {
+    "cron": "0 4 * * 1",
+    "meaning": "开启后的前 4 周，每周一 04:00（北京时间）运行。这是 KNOWLEDGE_REFRESH_CRON 的默认值。"
+  },
+  "after_stable": {
+    "cron": "0 4 1,15 * *",
+    "meaning": "运行稳定后，运维可以把 KNOWLEDGE_REFRESH_CRON 改成每两周一次。需要人工修改，程序不会自己改周期。"
+  }
+}

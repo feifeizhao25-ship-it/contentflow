@@ -32,26 +32,18 @@ describe('BillingController', () => {
     expect(enterprise.custom).toBe(true);
   });
 
-  it('returns the canonical four-tier RMB plans for the China market', () => {
+  it('returns the 2026-12-13 RMB plans for the China market', () => {
     const controller = new BillingController({} as any, {} as any);
     const result = controller.getPlans('cn');
     expect(result.market).toBe('cn');
-    expect(result.plans.map((plan) => plan.id)).toEqual(['free', 'pro', 'team', 'enterprise']);
-    expect(CN_PLANS.map((plan) => plan.priceMonthlyCny)).toEqual([0, 99, 499, 1999]);
+    expect(result.plans.map((plan) => plan.id)).toEqual(['free', 'creator', 'pro', 'team']);
+    expect(CN_PLANS.map((plan) => plan.priceMonthlyCny)).toEqual([0, 59, 99, 299]);
+    expect(CN_PLANS.map((plan) => plan.priceYearlyCny)).toEqual([0, 590, 990, 2990]);
     expect(CN_PLANS[0].monthlyPostQuota).toBe(5);
-    expect(CN_PLANS[3].custom).toBe(false);
-    // 内部安全上限：商务版的 AI 令牌按价格比例为团队版的 4 倍，平台账号上限 100，不能与团队版同额，也不能误继承「不限」。
-    // 对外接口把这两项标成待确认，不把未确认数字当成承诺。
-    expect(CN_PLANS[3].quotaStatus).toBe('unconfirmed');
-    expect(CN_PLANS[3].aiTokenQuota).toBeGreaterThan(CN_PLANS[2].aiTokenQuota);
-    expect(CN_PLANS[3].aiTokenQuota).toBe(40000000);
-    expect(CN_PLANS[3].platformLimit).toBe(100);
-    expect(result.plans[3].aiTokenQuota).toBeNull();
-    expect(result.plans[3].platformLimit).toBeNull();
-    expect(result.plans[3].monthlyPostQuota).toBeNull();
-    expect(result.plans[3].quotaNote).toContain('待确认');
-    expect(JSON.stringify(result.plans[3])).not.toContain(String(CN_PLANS[3].aiTokenQuota));
-    expect(JSON.stringify(result.plans[3].features)).not.toContain('5000');
+    expect(CN_PLANS.find((plan) => plan.id === 'pro')?.monthlyImageQuota).toBe(100);
+    expect(CN_PLANS.find((plan) => plan.id === 'pro')?.videoLaunch).toBe('coming_soon');
+    expect(CN_PLANS.find((plan) => plan.id === 'creator')?.monthlyVideoQuota).toBe(0);
+    expect(result.plans.map((plan) => plan.priceMonthlyCny)).not.toEqual(expect.arrayContaining([499, 1999]));
   });
 
   it('applies free limits when a paid subscription has expired', async () => {

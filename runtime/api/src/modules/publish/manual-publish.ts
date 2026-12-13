@@ -1,57 +1,61 @@
 /**
- * 人工确认发布（审计 P0-1，2026 平台规则）。
+ * 人工确认发布。
  *
- * 小红书、公众号、视频号、知乎只做人确认：不代发、不模拟登录、不用 Cookie 或爬虫。
- * 抖音、B站适配器保持关闭，直到企业资质由人工打开；打开开关也不等于适配器已接线。
- * 闭环：创建任务（manual_pending）→ 用户复制文案、下载带 AI 标识的封面 → 自己到平台发出 →
- * 点「我已手动发布」（manual_done），可回填作品链接。只保存链接，不抓取平台数据。
+ * 首发只有微信公众号可以走官方 freepublish，而且要已认证的企业主体。
+ * 抖音、小红书、B站、视频号、微博、知乎都不接自动发布：复制素材后打开官方发布页，用户自己点发布。
+ * 微博不接接口。不要宣传一次代发到全部平台。
  */
-export const MANUAL_PLATFORMS: Record<string, { name: string; hosts: readonly string[]; guide: string }> = {
+export const MANUAL_PLATFORMS: Record<string, { name: string; hosts: readonly string[]; publishUrl: string; guide: string }> = {
   douyin: {
     name: '抖音',
     hosts: ['douyin.com'],
-    guide: '抖音开放平台自动发布尚未完成企业认证与授权（适配器未上线），请打开抖音创作服务平台，粘贴文案、上传视频/封面后手动发布，再回填作品链接；不要把这里当作自动发布。',
-  },
-  bilibili: {
-    name: '哔哩哔哩',
-    hosts: ['bilibili.com'],
-    guide: 'B站自动投稿尚未完成开放平台资质（适配器未上线），请打开B站创作中心，粘贴文案、上传视频/封面后手动投稿，再回填作品链接；不要把这里当作自动发布。',
+    publishUrl: 'https://creator.douyin.com/',
+    guide: '复制素材包后打开抖音创作服务平台，自己点发布，再回到这里记录状态。',
   },
   xhs: {
     name: '小红书',
     hosts: ['xiaohongshu.com', 'xhslink.com'],
-    guide: '打开小红书 App 或创作服务平台，粘贴文案、上传封面后发布；发布时请勾选平台提供的「AI 生成内容」声明（如有）。',
+    publishUrl: 'https://creator.xiaohongshu.com/',
+    guide: '复制素材包后打开小红书创作服务平台，自己点发布，再回到这里记录状态。',
+  },
+  bilibili: {
+    name: '哔哩哔哩',
+    hosts: ['bilibili.com'],
+    publishUrl: 'https://member.bilibili.com/platform/upload/text/edit',
+    guide: '复制素材包后打开哔哩哔哩创作中心，自己点投稿，再回到这里记录状态。',
   },
   weixin: {
     name: '视频号',
     hosts: ['weixin.qq.com'],
-    guide: '打开视频号助手或微信视频号，粘贴文案、上传封面与视频后发布；请保留内容中的「AI 生成」标识。',
+    publishUrl: 'https://channels.weixin.qq.com/',
+    guide: '复制素材包后打开视频号助手，自己点发布，再回到这里记录状态。请保留「AI 生成」标识。',
   },
-  wechat_mp: {
-    name: '公众号',
-    hosts: ['mp.weixin.qq.com'],
-    guide: '登录微信公众平台，新建图文，粘贴正文、上传封面后群发或发表；请保留正文开头的「AI 生成」标识。',
+  weibo: {
+    name: '微博',
+    hosts: ['weibo.com'],
+    publishUrl: 'https://weibo.com/',
+    guide: '复制素材包后打开微博，自己点发布，再回到这里记录状态。微博不接接口。',
   },
   zhihu: {
     name: '知乎',
     hosts: ['zhihu.com', 'zhuanlan.zhihu.com'],
-    guide: '打开知乎，新建回答或文章，粘贴正文后发布；请保留「AI 生成」标识。知乎不提供本产品可用的自动发布接口，请人工确认后发布。',
+    publishUrl: 'https://zhuanlan.zhihu.com/write',
+    guide: '复制素材包后打开知乎创作中心，自己点发布，再回到这里记录状态。',
   },
 };
 
-/** 2026 年平台规则要求人工确认，企业授权也不能改成代发。 */
-const HUMAN_CONFIRM_ONLY = new Set(['xhs', 'weixin', 'wechat_mp', 'zhihu']);
+/** 公众号作品链接仍可回填，但不走人工确认代发。 */
+const LINK_HOSTS: Record<string, { name: string; hosts: readonly string[] }> = {
+  wechat_mp: { name: '公众号', hosts: ['mp.weixin.qq.com'] },
+};
 
 /**
- * 是否允许官方自动发布。
- * 小红书、公众号、视频号、知乎永远为 false。
- * 抖音、B站仅当对应企业授权环境变量为 1 时为 true，且发布服务仍不调用适配器。
+ * 只有已配置的微信公众号可以走官方发布。其余平台一律 false。
+ * 企业授权环境变量不再把抖音或 B站 变成自动发布。
  */
-export function officialAutoPublishAllowed(platform: string): boolean {
-  if (HUMAN_CONFIRM_ONLY.has(platform) || !isManualPlatform(platform)) return false;
-  if (platform === 'douyin') return process.env.DOUYIN_ENTERPRISE_AUTHORIZED === '1';
-  if (platform === 'bilibili') return process.env.BILIBILI_ENTERPRISE_AUTHORIZED === '1';
-  return false;
+export function officialAutoPublishAllowed(platform: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (platform !== 'wechat_mp') return false;
+  return Boolean(String(env.WECHAT_MP_APP_ID ?? '').trim() && String(env.WECHAT_MP_APP_SECRET ?? '').trim());
 }
 
 export const MANUAL_PENDING = 'manual_pending';
@@ -78,9 +82,10 @@ export function normalizeManualPostUrl(platform: string, raw: unknown): string |
   if (url.protocol !== 'https:') throw new Error('作品链接必须以 https:// 开头');
   if (url.username || url.password) throw new Error('作品链接格式不正确');
   const host = url.hostname.toLowerCase();
-  const allowed = MANUAL_PLATFORMS[platform]?.hosts ?? [];
+  const entry = MANUAL_PLATFORMS[platform] ?? LINK_HOSTS[platform];
+  const allowed = entry?.hosts ?? [];
   if (!allowed.some((h) => host === h || host.endsWith(`.${h}`))) {
-    throw new Error(`请粘贴${MANUAL_PLATFORMS[platform]?.name ?? '该平台'}的作品链接`);
+    throw new Error(`请粘贴${entry?.name ?? '该平台'}的作品链接`);
   }
   url.hash = '';
   return url.toString();

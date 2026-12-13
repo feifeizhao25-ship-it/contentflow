@@ -170,7 +170,7 @@ export function flattenViralAnalysis(analysis: unknown): Array<{ heading: string
   return complianceLines.length ? [{ heading: '合规筛查', lines: complianceLines }, ...sections] : sections;
 }
 
-const PLAN_NAMES: Record<string, string> = { free: '免费版', starter: '入门版', pro: '个人版', team: '团队版', enterprise: '商务版' };
+const PLAN_NAMES: Record<string, string> = { free: '免费版', starter: '入门版', creator: '创作者', pro: '专业版', team: '团队版', enterprise: '商务版' };
 
 export interface PlanView {
   name: string;

@@ -30,7 +30,7 @@ describe('AI 接口的 AIGC 标识', () => {
     generateTitlesWithUsage: jest.fn(),
     recordGeneration: jest.fn(),
   };
-  const usage = { withAiHold: jest.fn(), saved: [] as Array<{ generation?: { outputContent?: string; modelProvider?: string } }> };
+  const usage = { withAiHold: jest.fn(), checkQuota: jest.fn().mockResolvedValue(true), saved: [] as Array<{ generation?: { outputContent?: string; modelProvider?: string } }> };
   const previousRegion = process.env.MARKET_REGION;
 
   beforeEach(async () => {
@@ -38,6 +38,7 @@ describe('AI 接口的 AIGC 标识', () => {
     process.env.MARKET_REGION = 'cn';
     ai.assertTenantDailyBudget.mockResolvedValue(undefined);
     usage.saved = [];
+    usage.checkQuota.mockResolvedValue(true);
     usage.withAiHold.mockImplementation(async (_input: unknown, run: () => Promise<{ generation?: { outputContent?: string; modelProvider?: string }; response: unknown; attachContentId?: 'image' | 'text' | null }>) => {
       const produced = await run();
       usage.saved.push(produced);

@@ -11,7 +11,7 @@
  * 测试与 Next.js 构建走同一份校验逻辑。
  */
 
-export const TIER_IDS = ['free', 'pro', 'team', 'enterprise'] as const;
+export const TIER_IDS = ['free', 'creator', 'pro', 'team'] as const;
 export type TierId = (typeof TIER_IDS)[number];
 
 const DIMENSIONS = [
@@ -84,6 +84,9 @@ function describeValue(key: string, label: string, value: unknown): string | nul
     if (value === -1) return `${label}：不限`;
     if (Array.isArray(value)) return value.length ? `${label}：${value.join('、')}` : null;
     if (key === 'quotas.videoMinutesMonthly') return `${label}：每月 ${value} 分钟`;
+    if (key === 'quotas.monthlyImages') return `${label}：每月 ${value} 张`;
+    if (key === 'quotas.monthlyTtsChars') return `${label}：每月 ${value} 字`;
+    if (key === 'quotas.monthlyVideos') return `${label}：每月 ${value} 条（即将上线）`;
     if (key === 'quotas.storageGb') return `${label}：${value} GB`;
     if (key === 'quotas.platformAccounts') return `${label}：${value} 个`;
     if (key === 'collaboration.seats') return `${label}：${value} 人`;

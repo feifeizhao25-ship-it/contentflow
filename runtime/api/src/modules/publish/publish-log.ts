@@ -39,7 +39,7 @@ export function publishPlatformName(code: unknown): string {
   return PUBLISH_PLATFORM_NAMES[String(code ?? '')] ?? '该平台';
 }
 
-const MANUAL_CAPABLE = new Set(['xhs', 'weixin', 'wechat_mp']);
+const MANUAL_CAPABLE = new Set(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu']);
 
 /**
  * 自动发布通道不可用时给用户的原因 + 能怎么做（原来是「平台 douyin 尚未完成真实开放平台接入」，
@@ -52,8 +52,11 @@ export function channelUnavailableReason(
 ): string {
   const name = publishPlatformName(code);
   const verb = action === 'retry' ? '重试' : '创建自动发布任务';
+  if (String(code) === 'wechat_mp') {
+    return '公众号发布需企业主体并完成公众号认证。没配好之前不能代发。可以取消这条任务，完成企业认证后再试。';
+  }
   if (kind === 'no_account') {
-    return `这条任务没有绑定平台账号，不能${verb}。可以取消这条任务，到内容库点「发布」重新创建（小红书、视频号、公众号走人工确认发布）。`;
+    return `这条任务没有绑定平台账号，不能${verb}。可以取消这条任务，到内容库点「发布」重新创建（抖音、小红书、B站、视频号、微博、知乎走人工确认发布）。`;
   }
   if (MANUAL_CAPABLE.has(String(code))) {
     return `${name}不支持自动发布，不能${verb}。可以取消这条任务，到内容库点「发布」改用人工确认发布（复制文案、下载带 AI 标识的封面后自己发）。`;

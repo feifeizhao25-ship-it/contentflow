@@ -125,7 +125,7 @@ describe('稿件导出', () => {
     expect(entitlements.tiers.pro.export.batchExport).toBe(true);
     expect(entitlements.tiers.team.export.formats).toEqual(['视频', '图文', '数据报表']);
     expect(entitlements.tiers.team.export.batchExport).toBe(true);
-    expect(entitlements.tiers.enterprise.export.formats).toEqual(['视频', '图文', '数据报表', 'API']);
-    expect(entitlements.tiers.enterprise.export.batchExport).toBe(true);
+    expect(entitlements.tiers.creator.export.formats).toEqual(['视频', '图文']);
+    expect(entitlements.tiers.creator.export.batchExport).toBe(true);
   });
 });

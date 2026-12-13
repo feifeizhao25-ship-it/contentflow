@@ -140,8 +140,8 @@ describe('发布中心：筛选、批量重试、导出日志', () => {
     expect(data.retried).toBe(1);
     const byId = Object.fromEntries(data.results.map((r: any) => [r.id, r]));
     expect(byId.ok.ok).toBe(true);
-    expect(byId.dy.reason).toMatch(/^抖音自动发布还没有开通/);
-    expect(byId.dy.reason).toMatch(/取消这条任务，先在抖音 App 或创作者中心自己发布/);
+    expect(byId.dy.reason).toMatch(/^抖音不支持自动发布/);
+    expect(byId.dy.reason).toMatch(/改用人工确认发布/);
     expect(byId.done.reason).toBe('只有失败的任务可以重试');
     expect(byId['other-tenant'].reason).toBe('任务不存在');
     expect(queue.retryPublishTask).toHaveBeenCalledTimes(1);
@@ -164,7 +164,8 @@ describe('publish-log 纯函数', () => {
       expect(r).toMatch(/可以取消这条任务/);
     }
     expect(channelUnavailableReason('xhs', 'no_adapter', 'retry')).toMatch(/^小红书不支持自动发布.*改用人工确认发布/);
-    expect(channelUnavailableReason('bilibili', 'not_live', 'create')).toMatch(/^B站自动发布还没有开通.*不能创建自动发布任务/);
+    expect(channelUnavailableReason('bilibili', 'not_live', 'create')).toMatch(/^B站不支持自动发布.*改用人工确认发布/);
+    expect(channelUnavailableReason('wechat_mp', 'not_live', 'create')).toMatch(/需企业主体并完成公众号认证/);
     expect(channelUnavailableReason(null, 'no_account', 'retry')).toMatch(/没有绑定平台账号/);
   });
 

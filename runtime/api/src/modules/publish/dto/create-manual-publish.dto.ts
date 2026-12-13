@@ -10,7 +10,7 @@ export class CreateManualPublishDto {
   @IsArray({ message: '请至少选择一个平台' })
   @ArrayNotEmpty({ message: '请至少选择一个平台' })
   @ArrayMaxSize(6, { message: '一次最多选择 6 个平台' })
-  @IsIn(['douyin', 'bilibili', 'xhs', 'weixin', 'wechat_mp', 'zhihu'], { each: true, message: '人工确认发布只支持抖音、B站、小红书、视频号、公众号、知乎' })
+  @IsIn(['douyin', 'bilibili', 'xhs', 'weixin', 'wechat_mp', 'weibo', 'zhihu'], { each: true, message: '人工确认发布只支持抖音、小红书、B站、视频号、微博、知乎；公众号走企业认证后的 freepublish' })
   platforms!: string[];
 
   @IsOptional()

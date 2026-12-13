@@ -40,7 +40,7 @@ describe('generate/image with C2PA Content Credentials', () => {
   let dir: string;
   const engine = new FakeEngine();
   const ai = { assertTenantDailyBudget: jest.fn(), generateImage: jest.fn(), recordGeneration: jest.fn() };
-  const usage = { withAiHold: jest.fn(), saved: [] as Array<{ generation?: { outputContent?: string } }> };
+  const usage = { withAiHold: jest.fn(), checkQuota: jest.fn().mockResolvedValue(true), saved: [] as Array<{ generation?: { outputContent?: string } }> };
   const saved = { ...process.env };
   const realFetch = global.fetch;
 
@@ -52,6 +52,7 @@ describe('generate/image with C2PA Content Credentials', () => {
     process.env = { ...saved, MARKET_REGION: 'global', NODE_ENV: 'test', MEDIA_STORE_DIR: dir };
     delete process.env.C2PA_ENABLED;
     usage.saved = [];
+    usage.checkQuota.mockResolvedValue(true);
     usage.withAiHold.mockImplementation(async (_i: unknown, run: () => Promise<any>) => {
       const produced = await run();
       usage.saved.push(produced);

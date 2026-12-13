@@ -47,8 +47,9 @@ export async function embedWithFallback(
   env: EmbedEnv = process.env,
   fetchImpl?: typeof fetch,
 ): Promise<EmbedResult> {
-  if (env.GROWTH_EMBEDDING_PROVIDER === 'text-embedding-v4') {
-    const key = [env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY].map((item) => String(item ?? '').trim()).find(Boolean);
+  const key = [env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY].map((item) => String(item ?? '').trim()).find(Boolean);
+  // 有 DASHSCOPE_API_KEY 就用百炼 text-embedding-v4。不部署 bge-m3。只有显式指定 bge-m3 才走旧地址。
+  if (env.GROWTH_EMBEDDING_PROVIDER !== 'bge-m3' && (env.GROWTH_EMBEDDING_PROVIDER === 'text-embedding-v4' || key)) {
     if (!key || !fetchImpl) {
       return { vector: localHashEmbed(text), embedder: 'local-hash', fallback: true };
     }

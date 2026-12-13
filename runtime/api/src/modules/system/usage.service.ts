@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { effectiveEntitlements } from '../billing/effective-limits';
+import { TTS_QUOTA_MESSAGE } from '../billing/cn-media-quota';
 import { buildAiMediaMetadata } from '../../common/ai-content-label';
 import { PrismaService } from '../../database/prisma.service';
 import { chinaMonthPeriod } from '../../common/china-period';
@@ -241,6 +242,25 @@ export class UsageService {
     const adjustedCurrent = resource === ResourceType.STORAGE ? current / 1024 : current;
 
     return limit === -1 || adjustedCurrent < limit;
+  }
+
+  /** 朗读汉字按月计入 tenant.usage_stats，不改表结构。 */
+  async consumeTtsChars(tenantId: string, chars: number, write = true): Promise<void> {
+    if (!Number.isSafeInteger(chars) || chars <= 0) throw new BadRequestException('没有可朗读的文字');
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) throw new BadRequestException(TTS_QUOTA_MESSAGE);
+    const cap = effectiveEntitlements(tenant).limits.max_tts_chars_monthly ?? 0;
+    const period = chinaMonthPeriod();
+    const stats = (tenant.usage_stats && typeof tenant.usage_stats === 'object' && !Array.isArray(tenant.usage_stats))
+      ? { ...(tenant.usage_stats as Record<string, unknown>) }
+      : {};
+    const used = stats.tts_period === period ? Number(stats.tts_chars) || 0 : 0;
+    if (cap <= 0 || used + chars > cap) throw new BadRequestException(TTS_QUOTA_MESSAGE);
+    if (!write) return;
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { usage_stats: { ...stats, tts_period: period, tts_chars: used + chars } as Prisma.InputJsonValue },
+    });
   }
 
   /**

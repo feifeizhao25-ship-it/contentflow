@@ -341,7 +341,8 @@ export default function SettingsPage() {
                             <Form.Item label="当前版本" name="plan">
                                 <Select disabled>
                                     <Option value="free">免费版</Option>
-                                    <Option value="pro">个人版</Option>
+                                    <Option value="creator">创作者</Option>
+                                    <Option value="pro">专业版</Option>
                                     <Option value="team">团队版</Option>
                                     <Option value="enterprise">商务版</Option>
                                 </Select>
@@ -361,7 +362,7 @@ export default function SettingsPage() {
                         <Card title="当前版本" extra={<Link href="/pricing"><Button type="primary">{planView?.renewAction ?? '升级版本'}</Button></Link>}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <div>
-                                    <h2 style={{ margin: 0 }}>{planView?.name ?? (tenant?.plan === 'pro' ? '个人版' : '免费版')}</h2>
+                                    <h2 style={{ margin: 0 }}>{planView?.name ?? (tenant?.plan === 'pro' ? '专业版' : tenant?.plan === 'creator' ? '创作者' : '免费版')}</h2>
                                     <p style={{ color: '#6b7280' }}>{planView ? planView.renewText : '正在读取套餐信息…'}</p>
                                 </div>
                                 <Tag color={planView?.statusText === '已到期' ? 'orange' : 'blue'} style={{ padding: '4px 12px', fontSize: 14 }}>{planView?.statusText ?? '使用中'}</Tag>

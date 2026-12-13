@@ -22,8 +22,20 @@ export class PublishController {
     return this.publishService.createTask(req.user.tenantId, req.user.sub, body as Parameters<PublishService['createTask']>[2]);
   }
 
+  @Get('channels')
+  @ApiOperation({ summary: '发布通道：公众号是否已配置，以及人工确认平台' })
+  channelStatus() {
+    return this.publishService.channelStatus();
+  }
+
+  @Post('wechat-mp')
+  @ApiOperation({ summary: '微信公众号 freepublish（需企业主体认证）' })
+  publishWechatMp(@Request() req: any, @Body() body: { contentId: string; mediaId?: string; riskAcknowledged?: boolean }) {
+    return this.publishService.publishWechatMp(req.user.tenantId, req.user.sub, body);
+  }
+
   @Post('manual-tasks')
-  @ApiOperation({ summary: '创建人工确认发布任务（抖音、B站、小红书、视频号、公众号，均非自动发布）' })
+  @ApiOperation({ summary: '创建人工确认发布任务（抖音、小红书、B站、视频号、微博、知乎）' })
   async createManualTasks(@Request() req: any, @Body() body: CreateManualPublishDto) {
     return this.publishService.createManualTasks(req.user.tenantId, req.user.sub, body);
   }

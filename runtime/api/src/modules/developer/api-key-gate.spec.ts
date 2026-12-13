@@ -14,6 +14,7 @@ import { API_KEYS_CLOSED_MESSAGE, ApiKeyService } from './api-key.service';
 
 describe('开发者 API 密钥创建开关', () => {
   const previous = process.env.DEVELOPER_API_KEYS_ENABLED;
+  const previousSurface = process.env.DEVELOPER_SURFACE_ENABLED;
   const prisma: any = {
     apiKey: {
       create: jest.fn(async ({ data }: any) => ({ id: 'k-new', created_at: new Date().toISOString(), ...data })),
@@ -24,6 +25,8 @@ describe('开发者 API 密钥创建开关', () => {
   afterEach(() => {
     if (previous === undefined) delete process.env.DEVELOPER_API_KEYS_ENABLED;
     else process.env.DEVELOPER_API_KEYS_ENABLED = previous;
+    if (previousSurface === undefined) delete process.env.DEVELOPER_SURFACE_ENABLED;
+    else process.env.DEVELOPER_SURFACE_ENABLED = previousSurface;
     prisma.apiKey.create.mockClear();
   });
 
@@ -73,16 +76,26 @@ describe('开发者 API 密钥创建开关', () => {
       await app.close();
     });
 
-    it('默认关闭：POST /developer/keys 返回 403 和中文说明，不写库', async () => {
+    it('默认关闭：POST /developer/keys 返回 404 和「暂未开放」，不写库', async () => {
       delete process.env.DEVELOPER_API_KEYS_ENABLED;
+      delete process.env.DEVELOPER_SURFACE_ENABLED;
       const res = await request(app.getHttpServer()).post('/api/v1/developer/keys').send({ name: '绕过页面' });
-      expect(res.status).toBe(403);
-      expect(res.body.error.message).toBe(API_KEYS_CLOSED_MESSAGE);
+      expect(res.status).toBe(404);
+      expect(res.body.error.message).toBe('暂未开放');
       expect(prisma.apiKey.create).not.toHaveBeenCalled();
     });
 
-    it('打开开关后可以创建', async () => {
+    it('只打开密钥开关、不打开开发者入口时仍然 404', async () => {
       process.env.DEVELOPER_API_KEYS_ENABLED = 'true';
+      delete process.env.DEVELOPER_SURFACE_ENABLED;
+      const res = await request(app.getHttpServer()).post('/api/v1/developer/keys').send({ name: '绕过页面' });
+      expect(res.status).toBe(404);
+      expect(prisma.apiKey.create).not.toHaveBeenCalled();
+    });
+
+    it('两个开关都打开后可以创建', async () => {
+      process.env.DEVELOPER_API_KEYS_ENABLED = 'true';
+      process.env.DEVELOPER_SURFACE_ENABLED = 'true';
       const res = await request(app.getHttpServer()).post('/api/v1/developer/keys').send({ name: '内部联调' });
       expect(res.status).toBe(201);
       expect(res.body.data.secret).toMatch(/^sk_ff_[0-9a-f]{32}$/);

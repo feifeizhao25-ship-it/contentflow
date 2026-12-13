@@ -16,13 +16,21 @@ export interface ChinaPlanDefinition {
   quotaStatus?: 'confirmed' | 'unconfirmed';
   memberLimit?: number;
   storageGb?: number;
-  id: 'free' | 'pro' | 'team' | 'enterprise';
+  id: 'free' | 'creator' | 'pro' | 'team' | 'enterprise';
   name: string;
   priceMonthlyCny: number | null;
   priceYearlyCny: number | null;
   platformLimit: number;
   monthlyPostQuota: number;
   aiTokenQuota: number;
+  /** 每月 AI 图片张数。0 表示该档不提供。 */
+  monthlyImageQuota?: number;
+  /** 每月朗读汉字数。0 表示该档不提供。 */
+  monthlyTtsChars?: number;
+  /** 每月 AI 视频条数。大于 0 只表示配额字段；视频服务未开通时仍不可生成。 */
+  monthlyVideoQuota?: number;
+  videoLaunch?: 'none' | 'coming_soon';
+  approvalWorkflow?: boolean;
   custom: boolean;
   features: string[];
 }
@@ -51,42 +59,58 @@ export const LEGACY_CN_PLANS: ChinaPlanDefinition[] = [
   },
 ];
 
-// 2026-09-01 已批准定价。每一档的 platformLimit / aiTokenQuota 都写在本数组里，
-// 不从 LEGACY_CN_PLANS 展开，避免旧档的 -1（不限）漏进现行套餐。
-// 商务版的 AI 令牌与平台账号是内部上限，对外展示走 presentChinaPlan，不输出这些数字。
-// 旧订单使用下单快照或 LEGACY_CN_PLANS，禁止重定价。
-export const CN_PLAN_VERSION = '2026-09-01';
+// 2026-12-13 主人批准的在售档。年付 = 月价 × 10（送 2 个月）。
+// 账号数、月发布、AI 令牌沿用已有档位数字做映射，不新造这三项。
+// 创作者 ¥59 与专业版 ¥99：专业版与旧「个人版」同价，沿用其 10 账号 / 200 发布 / 250 万令牌；
+// 创作者离旧个人版更近（差 40）而不是免费（差 59），但这三项已给专业版，创作者同样沿用旧个人版这三项，图片和朗读按新决定区分。
+// 团队 ¥299 与旧个人版、旧团队版等距（都差 200）。因本档要求多席位和审批，映射到旧团队版：30 账号 / 1000 发布 / 1000 万令牌 / 5 席。
+// 旧 ¥1999 商务版退出在售目录，已付款订单仍走 LEGACY_CN_PLANS 或下单快照。
+export const CN_PLAN_VERSION = '2026-12-13';
 export const CN_PLANS: ChinaPlanDefinition[] = [
   {
     id: 'free', name: '免费版', priceMonthlyCny: 0, priceYearlyCny: 0,
     memberLimit: 1, storageGb: 1,
     platformLimit: 1, monthlyPostQuota: 5, aiTokenQuota: 50000,
+    monthlyImageQuota: 0, monthlyTtsChars: 0, monthlyVideoQuota: 0, videoLaunch: 'none',
+    approvalWorkflow: false,
     custom: false,
-    features: ['最多1个平台账号', '每月5条发布', '每月5万AI令牌', '存储1GB', '成员1人', '人工智能生成内容标识', '平台官方授权后的自动发布'],
+    features: ['最多1个平台账号', '每月5条发布', '每月5万AI令牌', '不含 AI 图片与朗读', '成员1人'],
   },
   {
-    id: 'pro', name: '个人版', priceMonthlyCny: 99, priceYearlyCny: 990,
+    id: 'creator', name: '创作者', priceMonthlyCny: 59, priceYearlyCny: 590,
     memberLimit: 1, storageGb: 5,
     platformLimit: 10, monthlyPostQuota: 200, aiTokenQuota: 2500000,
+    monthlyImageQuota: 60, monthlyTtsChars: 30000, monthlyVideoQuota: 0, videoLaunch: 'none',
+    approvalWorkflow: false,
     custom: false,
-    features: ['最多10个平台账号', '每月200条发布', '每月250万AI令牌', '存储5GB', '成员1人', '内容日历与排期', '平台官方授权后的自动发布'],
+    features: ['最多10个平台账号', '每月200条发布', '每月250万AI令牌', 'AI 图片 60 张/月', '朗读 3 万汉字/月', '没有 AI 视频', '成员1人'],
   },
   {
-    id: 'team', name: '团队版', priceMonthlyCny: 499, priceYearlyCny: 4990,
+    id: 'pro', name: '专业版', priceMonthlyCny: 99, priceYearlyCny: 990,
+    memberLimit: 1, storageGb: 5,
+    platformLimit: 10, monthlyPostQuota: 200, aiTokenQuota: 2500000,
+    monthlyImageQuota: 100, monthlyTtsChars: 50000, monthlyVideoQuota: 10, videoLaunch: 'coming_soon',
+    approvalWorkflow: false,
+    custom: false,
+    features: ['最多10个平台账号', '每月200条发布', '每月250万AI令牌', 'AI 图片 100 张/月', '朗读 5 万汉字/月', 'AI 视频 10 条/月（即将上线）', '成员1人'],
+  },
+  {
+    id: 'team', name: '团队版', priceMonthlyCny: 299, priceYearlyCny: 2990,
     memberLimit: 5, storageGb: 50,
     platformLimit: 30, monthlyPostQuota: 1000, aiTokenQuota: 10000000,
+    monthlyImageQuota: 500, monthlyTtsChars: 200000, monthlyVideoQuota: 0, videoLaunch: 'none',
+    approvalWorkflow: true,
     custom: false,
-    features: ['最多30个平台账号', '每月1000条发布', '每月1000万AI令牌', '存储50GB', '成员5人', '团队协作与审批', '平台官方授权后的自动发布'],
-  },
-  {
-    id: 'enterprise', name: '商务版', quotaStatus: 'unconfirmed',
-    priceMonthlyCny: 1999, priceYearlyCny: 19990,
-    memberLimit: 20, storageGb: -1,
-    platformLimit: 100, monthlyPostQuota: 5000, aiTokenQuota: 40000000,
-    custom: false,
-    features: ['发布额度待确认', '操作审计', '团队协作与审批', '平台官方授权后的自动发布'],
+    features: ['最多30个平台账号', '每月1000条发布', '每月1000万AI令牌', 'AI 图片 500 张/月', '朗读 20 万汉字/月', '成员5人', '团队协作与审批'],
   },
 ];
+
+/** 年付月数：月价 × 10，相当于送 2 个月。 */
+export const CN_YEARLY_MONTHS = 10;
+
+export function yearlyPriceCny(monthly: number): number {
+  return monthly * CN_YEARLY_MONTHS;
+}
 
 /** 定价页、落地页、套餐卡共用这一句。额度未确认时不能改字，也不能当成承诺。 */
 export const UNCONFIRMED_QUOTA_NOTE = 'AI 令牌额度、发布条数与平台账号上限待确认，确认前不构成承诺';

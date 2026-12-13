@@ -103,7 +103,7 @@ await check('套餐与用量：用真实的工作区限额与用量，日期来�
     limits: { max_accounts: 5, max_publishes_monthly: 300, max_storage_gb: 10 },
     usage_stats: { accounts_count: 2, publishes_this_month: 41, storage_used_mb: 512, ai_calls_this_month: 17 },
   }, { monthlyQuota: 2500000, usedQuota: 1234 });
-  assert.equal(plan.name, '个人版');
+  assert.equal(plan.name, '专业版');
   assert.equal(plan.statusText, '使用中');
   assert.equal(plan.accountNotice, '');
   assert.match(plan.renewText, /2026年12月31日/);
@@ -140,7 +140,7 @@ await check('套餐到期：账号用量显示已到期和生效上限，不再�
     limits: { max_accounts: 10, max_publishes_monthly: 200, max_storage_gb: 5 },
     usage_stats: { accounts_count: 3, publishes_this_month: 4, storage_used_mb: 100 },
   }, { expired: true, limits: { max_accounts: 1 }, monthlyQuota: 50000, usedQuota: 10 });
-  assert.equal(plan.name, '个人版');
+  assert.equal(plan.name, '专业版');
   assert.equal(plan.statusText, '已到期');
   assert.match(plan.renewText, /已于 2026年11月1日 到期/);
   assert.doesNotMatch(plan.renewText, /当前套餐有效期至/);
@@ -165,7 +165,7 @@ await check('套餐到期：账号用量显示已到期和生效上限，不再�
     monthlyQuota: 50000,
     usedQuota: 0,
   });
-  assert.equal(aligned.name, '个人版');
+  assert.equal(aligned.name, '专业版');
   assert.deepEqual(aligned.usage.map((item) => [item.title, item.limit]), [
     ['账号绑定', 1], ['本月发布', 5], ['存储空间', 1], ['本月 AI 令牌', 50000],
   ]);
@@ -336,7 +336,7 @@ await check('内容库：不再有点了必失败的「资产 / 生成复盘 / �
 });
 
 await check('侧栏套餐卡读真实套餐（原来写死「免费版」）；顶栏不再显示积分', () => {
-  assert.deepEqual(planBadge({ plan: 'pro', renewalDate: '2026-12-31T00:00:00.000Z' }), { name: '个人版', detail: '有效期至 2026年12月31日' });
+  assert.deepEqual(planBadge({ plan: 'pro', renewalDate: '2026-12-31T00:00:00.000Z' }), { name: '专业版', detail: '有效期至 2026年12月31日' });
   assert.equal(planBadge({ plan: 'free' }).name, '免费版');
   assert.equal(planBadge({ success: true, data: { plan: 'team' } }).name, '团队版');
   // 读不到时不猜档位

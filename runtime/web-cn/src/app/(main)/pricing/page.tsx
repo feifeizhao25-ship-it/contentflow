@@ -199,7 +199,7 @@ function PricingContent() {
         const plan = displayedPlans.find((item) => item.id === id);
         if (!plan || plan.disabled) return;
         if (plan.custom) {
-            message.info('商务版按团队规模报价，请联系商务顾问');
+            message.info('这个套餐不能在线开通');
             return;
         }
         setLoadingPlan(id);
@@ -334,11 +334,7 @@ function PricingContent() {
                         <Radio.Button value="yearly">按年付费</Radio.Button>
                     </Radio.Group>
                 </div>
-
-                {/* 内部安全上限是 4000 万令牌/月、100 个平台账号，仍待负责人确认。页面不展示这些数字。 */}
-                <div className="max-w-4xl mx-auto mb-8 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="note">
-                    关于商务版：AI 令牌额度与平台账号上限尚未确认，页面不展示未确认的数字，也不构成承诺。确认前请以商务书面约定为准。其余套餐额度以付款时展示为准。
-                </div>
+                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。专业版的 AI 视频配额已写入套餐，服务即将上线。</p>
 
                 {/* Plans Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch mb-4">
@@ -423,7 +419,7 @@ function PricingContent() {
 
                 </div>
                 <p className="mb-4 text-xs text-zinc-700">套餐到期的当时起，账号数、每月发布条数、AI 令牌和存储按免费版额度。设置页和订阅接口使用同一组数字，不会一边显示付费额度、一边按免费额度拦截。</p>
-                <p className="mb-20 text-xs text-zinc-700">每张卡底部一行「路线图（即将上线）」列出尚未开通的卖点（如平台授权、团队审批、操作审计），开通前不影响当前价格。</p>
+                <p className="mb-20 text-xs text-zinc-700">每张卡底部列出尚未开通的卖点，并标成「即将上线」。专业版的 AI 视频就是其中一项。开通前不影响当前价格。</p>
 
                 <Modal
                     open={checkoutPlan !== null}
@@ -435,7 +431,7 @@ function PricingContent() {
                     {checkout.step === 'choose' || checkout.step === 'creating' ? (
                         <div className="space-y-5">
                             {checkoutPlan?.price != null && (
-                                <p className="text-zinc-600">应付金额以订单为准：<span className="text-2xl font-black">¥{checkoutPlan.price}</span> / {isYearly ? '年（一次支付 12 个月）' : '月'}</p>
+                                <p className="text-zinc-600">应付金额以订单为准：<span className="text-2xl font-black">¥{checkoutPlan.price}</span> / {isYearly ? '年（月价 × 10，送 2 个月）' : '月'}</p>
                             )}
                             <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)} disabled={checkout.step === 'creating'}>
                                 <Radio.Button value="wechat">微信支付</Radio.Button>

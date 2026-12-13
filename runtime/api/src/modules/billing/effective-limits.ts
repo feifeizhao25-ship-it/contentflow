@@ -1,4 +1,5 @@
 import { CN_PLANS, PLANS, type ChinaPlanDefinition, type PlanDefinition } from './plans.constant';
+import { proTrialActive } from './cn-pro-trial';
 
 type TenantEntitlements = {
   plan?: string;
@@ -24,7 +25,19 @@ function planDefaults(definition: PlanDefinition | ChinaPlanDefinition) {
     max_publishes_monthly: definition.monthlyPostQuota,
     max_ai_tokens_monthly: definition.aiTokenQuota,
     max_storage_gb: typeof cn.storageGb === 'number' ? cn.storageGb : 1,
+    max_images_monthly: typeof cn.monthlyImageQuota === 'number' ? cn.monthlyImageQuota : 0,
+    max_tts_chars_monthly: typeof cn.monthlyTtsChars === 'number' ? cn.monthlyTtsChars : 0,
+    max_videos_monthly: typeof cn.monthlyVideoQuota === 'number' ? cn.monthlyVideoQuota : 0,
   };
+}
+
+function halveLimits(limits: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = { ...limits };
+  for (const key of ['max_ai_tokens_monthly', 'max_images_monthly', 'max_tts_chars_monthly', 'max_videos_monthly']) {
+    const value = out[key];
+    if (typeof value === 'number' && value > 0) out[key] = Math.floor(value / 2);
+  }
+  return out;
 }
 
 /**
@@ -59,10 +72,15 @@ export function effectiveEntitlements(tenant: TenantEntitlements, now = Date.now
   const stored = (tenant.limits && typeof tenant.limits === 'object' && !Array.isArray(tenant.limits)
     ? tenant.limits
     : {}) as Record<string, number>;
-  const limits: Record<string, number> = expired
+  let limits: Record<string, number> = expired
     ? { ...defaults }
     : definition.id === plans[0].id
       ? { ...defaults, ...stored }
       : paidLimits(defaults, stored, planDefaults(plans[0]));
-  return { plan, purchasedPlan, expired, limits };
+  const trial = proTrialActive(tenant.limits, now);
+  if ((plan === 'free' || expired) && trial.active && process.env.MARKET_REGION !== 'global') {
+    const pro = CN_PLANS.find((item) => item.id === 'pro') ?? plans[0];
+    limits = halveLimits(planDefaults(pro));
+  }
+  return { plan, purchasedPlan, expired, limits, trial: trial.active, trialExpiresAt: trial.expiresAt };
 }

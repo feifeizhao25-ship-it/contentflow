@@ -2,10 +2,11 @@ import { Controller, Post, Get, Delete, Param, Body, UseGuards, Request } from '
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { WebhookService } from './webhook.service';
+import { DeveloperSurfaceGuard } from './developer-surface';
 
 @ApiTags('developer')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, DeveloperSurfaceGuard)
 @Controller('developer/webhooks')
 export class WebhookController {
   constructor(private readonly svc: WebhookService) {}

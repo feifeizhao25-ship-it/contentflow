@@ -148,10 +148,8 @@ export function usePermissions() {
                 return { allowed: true };
             
             case 'api_access':
-                if (plan !== 'enterprise') {
-                    return { allowed: false, reason: 'api_access' };
-                }
-                return { allowed: true };
+                // 开发者 API 首发不上线，任何档位都不在网页上放开。
+                return { allowed: false, reason: 'api_access' };
             
             case 'multi_platform':
                 if (limits.max_platforms !== -1 && limits.max_platforms <= 3) {
