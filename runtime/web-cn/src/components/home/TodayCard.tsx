@@ -24,6 +24,8 @@ export interface TodayData {
     next_step: { id: string; title: string; description: string; href: string; reason: string };
     suggestions?: TodaySuggestion[];
     pending_items?: TodayPending[];
+    /** 平台授权未开通时的常驻小提示（降级显示，不占主卡片） */
+    binding_hint?: { title: string; href: string } | null;
 }
 
 /** 工作台首页「今天先做什么」：下一步来自你自己的活动；没绑账号时仍展示注册资料能对上的选题，并列出待审核正文。 */
@@ -48,9 +50,14 @@ export function TodayCard() {
                 <p className="mt-1 text-sm text-zinc-600 leading-6">{n.description}</p>
                 <p className="mt-2 text-xs text-emerald-700">依据：{n.reason}（近 7 天：新建 {s.content_7d} · 已发布 {s.published_7d} · 失败 {s.failed_7d}）</p>
             </Link>
+            {data.binding_hint?.title && (
+                <Link href={data.binding_hint.href} data-testid="today-binding-hint" className="block rounded-xl bg-white/70 px-3 py-2 text-xs text-zinc-600">
+                    提示：{data.binding_hint.title}
+                </Link>
+            )}
             {suggestions.length > 0 && (
                 <div data-testid="today-suggestions" className="border-t border-emerald-100 pt-3 space-y-2">
-                    <p className="text-xs font-bold text-emerald-700">按你的注册资料</p>
+                    <p className="text-xs font-bold text-emerald-700">今天可以写（按你的资料、日期和最近内容）</p>
                     {suggestions.map((item) => (
                         <Link key={item.id || item.title} href={item.href} className="block">
                             <p className="text-sm font-medium text-zinc-900">{item.title}</p>

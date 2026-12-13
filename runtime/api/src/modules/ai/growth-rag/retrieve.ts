@@ -98,11 +98,21 @@ export async function retrieve(query: string, sources: GrowthSource[], options: 
     };
   }
   const embedded = await embedWithFallback(query, options.env, options.fetchImpl);
-  const queryVector = embedded.embedder === 'bge-m3' ? embedded.vector : localHashEmbed(query);
-  const dense = pool.map((source) => ({
-    source,
-    score: embedded.embedder === 'bge-m3' ? 0 : cosine(queryVector, localHashEmbed(`${source.title}\n${source.text}`)),
-  }));
+  // 修正：原来远程向量（bge-m3）时稠密分恒为 0，text-embedding-v4 时又丢掉远程向量改用本地哈希，
+  // 远程 embedding 实际没有参与排序。现在来源用同一个嵌入器编码；任何一条来源编码失败就整体退回本地哈希，避免维度混用。
+  let queryVector = embedded.fallback || embedded.embedder === 'local-hash' ? localHashEmbed(query) : embedded.vector;
+  let sourceVectors: number[][] = pool.map((source) => localHashEmbed(`${source.title}\n${source.text}`));
+  let denseEmbedder: string = 'local-hash';
+  if (embedded.embedder !== 'local-hash' && !embedded.fallback) {
+    const remote = await Promise.all(pool.map((source) => embedWithFallback(`${source.title}\n${source.text}`, options.env, options.fetchImpl)));
+    if (remote.every((item) => item.embedder === embedded.embedder && !item.fallback && item.vector.length === embedded.vector.length)) {
+      sourceVectors = remote.map((item) => item.vector);
+      denseEmbedder = embedded.embedder;
+    } else {
+      queryVector = localHashEmbed(query);
+    }
+  }
+  const dense = pool.map((source, index) => ({ source, score: cosine(queryVector, sourceVectors[index]) }));
   const reranked = await rerankWithFallback(query, pool.map((source) => source.text), options.env, options.fetchImpl);
   const floor = options.minCoverage ?? minCoverage();
   const ranked = dense
@@ -125,9 +135,9 @@ export async function retrieve(query: string, sources: GrowthSource[], options: 
   const omittedNote = marketNote(CITATION_OMISSION_MARK, 'The cited text does not contain this content');
   return {
     citations: combined,
-    embedder: embedded.embedder,
+    embedder: denseEmbedder,
     reranker: reranked.reranker,
-    fallback: embedded.fallback || reranked.fallback,
+    fallback: embedded.fallback || reranked.fallback || denseEmbedder !== embedded.embedder,
     refused: combined.length === 0,
     note: combined.length ? (presented.supported ? citedNote : omittedNote) : refusal,
     answer: combined.length ? presented.text : refusal,

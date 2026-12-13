@@ -1,3 +1,4 @@
+import { neutralizeNegatedChecklist } from './checklist-negation';
 import { Injectable, Logger, InternalServerErrorException, HttpException, HttpStatus } from '@nestjs/common';
 import { AIService } from './ai.service';
 import { PROMO_NOTICE_EN, PROMO_NOTICE_ZH, findUnsuppliedPromoClaims, promoPromptLine } from './promo-claims';
@@ -119,13 +120,14 @@ export class ContentPackService {
             const freshness = policySources.length ? null : await this.ragPolicyService.freshnessReport?.().catch(() => null);
             const scriptPrompt = isGlobalMarket()
                 ? `Write an in-depth script on the topic "${dto.topic}" with the headline "${titles[0]}". Be logical and use plain language. If the sources below contain compliance requirements, add a pre-publication checklist at the end. Write in English only.${promoPromptLine(true)}${currentDatePromptLine(true)}${targetMarket ? ` ${targetMarketPromptLine(targetMarket, relationship)}` : ''}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`
-                : `请根据主题 "${dto.topic}" 和标题 "${titles[0]}" 创作一篇深度脚本。要求：逻辑清晰、使用普通人能理解的表达；如资料包含合规要求，在结尾增加发布前核对清单；清单只写要核对的事项（如「价格与配送费写清楚」「图片有授权」），不要列举任何违禁或敏感用语的原词。${promoPromptLine(false)}${currentDatePromptLine(false)}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`;
+                : `请根据主题 "${dto.topic}" 和标题 "${titles[0]}" 创作一篇深度脚本。要求：逻辑清晰、使用普通人能理解的表达；如资料包含合规要求，在结尾增加发布前核对清单；清单只写要核对的事项（如「价格与配送费写清楚」「图片有授权」），不要列举任何违禁或敏感用语的原词。内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号。${promoPromptLine(false)}${currentDatePromptLine(false)}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`;
             const scriptData = await this.aiService.generateTextForMarket({ prompt: scriptPrompt, route: 'bulk', userText: `${dto.topic} ${titles[0]}` });
             let script = scriptData?.content;
             if (typeof script !== 'string' || !script.trim()) {
                 throw new Error('AI provider did not return usable body content');
             }
             { const r = fixWeekdayDates(script); weekdayFixes.push(...r.fixed); script = r.text; }
+            if (!isGlobalMarket()) script = neutralizeNegatedChecklist(script).text;
             const scriptTokens = scriptData?.usage?.total_tokens;
             if (!Number.isSafeInteger(scriptTokens) || scriptTokens <= 0) {
                 throw new Error('AI provider did not return valid body token usage');

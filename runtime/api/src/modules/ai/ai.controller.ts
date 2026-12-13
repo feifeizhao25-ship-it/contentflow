@@ -1,5 +1,5 @@
 import { MATERIAL_MAX_CHARS } from './grounding';
-import { BadRequestException, Controller, Optional, Post, Get, Body, UseGuards, UseInterceptors, Request, Headers } from '@nestjs/common';
+import { BadRequestException, Controller, Optional, Post, Get, Body, UseGuards, UseInterceptors, Request, Headers, Res, HttpCode } from '@nestjs/common';
 import { AiConcurrencyInterceptor } from './ai-concurrency.interceptor';
 import { aiTextLabel, labelAiGeneratedText } from '../../common/ai-content-label';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -198,6 +198,27 @@ export class AIController {
         };
       },
     });
+  }
+
+  @Get('tts/status')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '朗读服务是否已开通' })
+  ttsStatus() {
+    return this.aiService.ttsStatus();
+  }
+
+  @Post('tts')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '朗读（国内版 MiniMax 语音合成，返回 mp3）' })
+  @HttpCode(200)
+  async tts(@Request() req: any, @Body() body: any, @Res() res: any) {
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
+    if (!text) throw new BadRequestException({ message: '没有可朗读的文字', error: 'AI_TTS_EMPTY' });
+    if (text.length > 3000) throw new BadRequestException({ message: '一次最多朗读 3000 字，请分段朗读', error: 'AI_TTS_TOO_LONG' });
+    const out = await this.aiService.synthesizeSpeech(req.user.tenantId, text);
+    // 直接写二进制，绕过全局 JSON 包装（第一次实测返回了 201 + JSON）。
+    res.status(200).set({ 'Content-Type': 'audio/mpeg', 'Content-Length': String(out.buffer.length), 'Cache-Control': 'no-store' }).send(out.buffer);
   }
 
   @Post('generate/image')

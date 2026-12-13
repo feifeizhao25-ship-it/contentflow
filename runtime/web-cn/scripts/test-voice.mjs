@@ -52,7 +52,7 @@ const unavailable = {
 console.log('Voice speech tests');
 
 await check('国内朗读不请求境外 TTS 路由', async () => {
-  assert.deepEqual([...CN_TTS_ROUTES], []);
+  assert.deepEqual([...CN_TTS_ROUTES], ['/api/v1/ai/tts']);
   const voice = read('src/components/voice/VoiceControls.tsx');
   const speech = read('src/lib/voice-speech.ts');
   assert.match(speech, /朗读服务未开通/);

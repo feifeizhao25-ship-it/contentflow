@@ -1119,6 +1119,9 @@ model CostLedger {
   source       String
   tokens_used  Int      @default(0)
   cost_est_usd Float    @default(0)
+  /// 国内版按人民币记账（元），按模型价目表 model-pricing.ts 与实际 token 数折算。cost_est_usd 保留给国际版。
+  cost_est_cny Float    @default(0)
+  model_name   String?
   ref_id       String?
   created_at   DateTime @default(now())
 

@@ -12,7 +12,8 @@ import { checkGeneratedTitles, type TitleComplianceItem } from './title-complian
 import { applyViralCompliance, parseViralAnalysis, VIRAL_MAX_TOKENS, viralLengthHint, viralReviewHint } from './viral-analysis';
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
 import { evaluateInternationalContent } from '../../common/international-content-compliance';
-import { estimateImageCost, estimateTextCost } from './model-pricing';
+import { estimateImageCost, estimateTextCost, estimateTtsCost } from './model-pricing';
+import { resolveMinimaxConfig, minimaxImage, minimaxTts, MinimaxError, type MinimaxConfig } from './minimax-provider';
 import { resolveCnImageTestProvider, parseOpenRouterImage, openRouterCostUsd, OPENROUTER_IMAGE_URL, type CnImageTestConfig } from './cn-image-test-provider';
 import { MediaStore } from '../../common/provenance/media-store';
 import { loadProvenanceConfig } from '../../common/provenance/provenance.config';
@@ -248,6 +249,7 @@ export class AIService {
   private readonly klingSecretKey: string;
   private readonly falApiKey: string;
   private readonly cnImageTest: CnImageTestConfig;
+  private readonly minimax: MinimaxConfig;
   private readonly openRouterApiKey: string;
   private readonly openRouterUrl: string;
   private readonly marketRegion: string;
@@ -264,6 +266,14 @@ export class AIService {
   ) {
     this.marketRegion = this.configService.get('MARKET_REGION', '');
     const read = (name: string) => String(this.configService.get(name, '') ?? '');
+    // 国内版封面与朗读默认 MiniMax（主人 2026-12-12 决定）；没有 MINIMAX_API_KEY 视为未开通。
+    this.minimax = isDomesticMarket(this.marketRegion)
+      ? resolveMinimaxConfig({
+        MINIMAX_API_KEY: read('MINIMAX_API_KEY'), MINIMAX_API_BASE: read('MINIMAX_API_BASE'),
+        CN_IMAGE_PROVIDER: read('CN_IMAGE_PROVIDER'), CN_TTS_PROVIDER: read('CN_TTS_PROVIDER'),
+        MINIMAX_IMAGE_MODEL: read('MINIMAX_IMAGE_MODEL'), MINIMAX_TTS_MODEL: read('MINIMAX_TTS_MODEL'), MINIMAX_TTS_VOICE: read('MINIMAX_TTS_VOICE'),
+      })
+      : resolveMinimaxConfig({});
     const keys = resolveFenfaxiaKeys({
       FENFAXIA_DEEPSEEK_API_KEY: read('FENFAXIA_DEEPSEEK_API_KEY'),
       DEEPSEEK_API_KEY: read('DEEPSEEK_API_KEY'),
@@ -728,6 +738,7 @@ Write in English only. At the very end, output 3 English prompts for AI image ge
 2. 内容要有价值
 3. 结尾要有引导
 4. 不要写出题目和关键词里没有出现过的具体数字、百分比、价格、成分、品牌或产品名，也不要写功效承诺；没有依据时用概括性的说法
+5. 内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号
 
 请在回答最后输出3个用于AI生图的中文提示词（生图提示词），每个占一行，先单独一行写“生图提示词”，用---分隔；提示词全部用中文描述画面（场景、主体、构图、光线），不要出现英文${materialPromptBlock(params.material, false)}`,
       maxTokens: 3000,
@@ -952,6 +963,7 @@ ${content}
     // 国内版一律走通义万相（境内），不论环境里有没有 FAL_API_KEY——
     // 原来国内版也只会调 fal.ai（境外），给了 key 就出境，不给就永远「未配置」。
     if (isDomesticMarket(this.marketRegion)) {
+      if (this.minimax.imageEnabled) return this.generateImageMinimax(params);
       if (!this.arkApiKey && !this.qwenApiKey && this.cnImageTest.enabled) {
         return this.generateImageCnTest(params);
       }
@@ -1082,6 +1094,49 @@ ${content}
   }
 
   /** 通义万相文生图：提交异步任务，轮询到 SUCCEEDED 取结果地址（结果地址约 24 小时有效）。 */
+  /** MiniMax image-01 出图 → 写入本地媒体目录 → 返回 /api/v1/ai/media/ 地址（不把供应商临时链接给前端）。 */
+  private async generateImageMinimax(params: { prompt: string; size?: string }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount: number }> {
+    let image: { mimeType: string; buffer: Buffer };
+    try {
+      image = await minimaxImage(this.minimax, params.prompt, params.size);
+    } catch (error) {
+      const e = error instanceof MinimaxError ? error : null;
+      this.logger.error(`MiniMax 出图失败：${error instanceof Error ? error.message : 'error'}`);
+      if (e?.insufficientBalance) throw aiUnavailable('图片服务余额不足，已停止生成封面', 'AI_IMAGE_UNAVAILABLE');
+      if (e?.code === 1026 || e?.code === 1027) throw new BadRequestException({ message: '封面描述没有通过内容安全检查，请修改主题或描述后重试', error: 'AI_IMAGE_INSPECTION_FAILED' });
+      throw aiUnavailable(AI_IMAGE_UNAVAILABLE_MESSAGE, 'AI_IMAGE_UNAVAILABLE');
+    }
+    const cfg = loadProvenanceConfig(process.env);
+    const stored = await new MediaStore(cfg.mediaDir, cfg.mediaTtlDays).put(image.buffer, image.mimeType);
+    return { url: `${cfg.mediaPublicBase}/api/v1/ai/media/${stored.file}`, revisedPrompt: params.prompt, provider: 'minimax', model: this.minimax.imageModel, cost_amount: estimateImageCost(this.minimax.imageModel, 1).cny };
+  }
+
+  /** 朗读是否已开通（界面据此显示中文提示）。 */
+  ttsStatus() {
+    return { enabled: this.minimax.ttsEnabled, provider: this.minimax.ttsEnabled ? 'minimax' : null, model: this.minimax.ttsEnabled ? this.minimax.ttsModel : null };
+  }
+
+  /** MiniMax 同步语音合成，返回 mp3；按 usage_characters 与官方单价记成本台账（人民币）。 */
+  async synthesizeSpeech(tenantId: string, text: string): Promise<{ buffer: Buffer; costCny: number; characters: number }> {
+    if (!this.minimax.ttsEnabled) throw aiUnavailable('朗读服务未开通：管理员还没有配置语音服务密钥。', 'AI_TTS_NOT_CONFIGURED');
+    let out: { buffer: Buffer; characters: number };
+    try {
+      out = await minimaxTts(this.minimax, text);
+    } catch (error) {
+      const e = error instanceof MinimaxError ? error : null;
+      this.logger.error(`MiniMax 朗读失败：${error instanceof Error ? error.message : 'error'}`);
+      throw aiUnavailable(e?.insufficientBalance ? '朗读服务余额不足，已停止朗读' : '朗读服务暂时不可用，请稍后再试', 'AI_TTS_UNAVAILABLE');
+    }
+    const characters = out.characters || text.length;
+    const costCny = estimateTtsCost(this.minimax.ttsModel, characters).cny;
+    try {
+      await (this.prisma as any).costLedger?.create?.({ data: { tenant_id: tenantId, source: 'tts', tokens_used: 0, cost_est_usd: 0, cost_est_cny: costCny, model_name: this.minimax.ttsModel } });
+    } catch (error) {
+      this.logger.warn(`朗读成本记账失败：${error instanceof Error ? error.message : 'error'}`);
+    }
+    return { buffer: out.buffer, costCny, characters };
+  }
+
   /** 测试通道：OpenRouter 出图 → 写入本地媒体目录 → 返回 /api/v1/ai/media/ 地址（不把境外临时链接给前端）。 */
   private async generateImageCnTest(params: { prompt: string; size?: string }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount: number | null }> {
     const res = await fetch(OPENROUTER_IMAGE_URL, {
