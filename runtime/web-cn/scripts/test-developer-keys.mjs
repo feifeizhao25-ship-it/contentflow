@@ -9,8 +9,12 @@ assert.equal('key_hash' in keys[0], false, '不把散列带到页面');
 assert.equal(scopeNameZh('content:read'), '读取内容');
 assert.equal(scopeNameZh('admin:*'), '其他权限', '未知权限不露英文代号');
 for (const p of ['../src/app/(main)/developer/page.tsx', '../src/app/(main)/settings/developer/page.tsx']) {
-  assert.match(readFileSync(new URL(p, import.meta.url), 'utf8'), /<ApiKeySettings \/>/);
+  const page = readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.match(page, /<ApiKeySettings \/>/);
+  assert.match(page, /developerSurfaceEnabled\(\)/);
+  assert.match(page, /notFound\(\)/);
 }
+assert.match(readFileSync(new URL('../src/lib/developer-surface.ts', import.meta.url), 'utf8'), /DEVELOPER_SURFACE_ENABLED === 'true'/);
 const card = readFileSync(new URL('../src/components/developer/ApiKeySettings.tsx', import.meta.url), 'utf8');
 assert.match(card, /'\/developer\/keys'/);
 assert.match(card, /只显示这一次/);

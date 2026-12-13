@@ -31,8 +31,9 @@ export async function rerankWithFallback(
   fetchImpl?: typeof fetch,
 ): Promise<RerankResult> {
   const local = documents.map((doc) => localOverlapScore(query, doc));
-  if (env.GROWTH_RERANKER_PROVIDER === 'qwen3-rerank') {
-    const key = [env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY].map((item) => String(item ?? '').trim()).find(Boolean);
+  const key = [env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY].map((item) => String(item ?? '').trim()).find(Boolean);
+  // 有 DASHSCOPE_API_KEY 就用百炼 qwen3-rerank。没有 key 时用下面的字面重叠。不部署 bge。
+  if (env.GROWTH_RERANKER_PROVIDER !== 'bge-reranker-v2-m3' && (env.GROWTH_RERANKER_PROVIDER === 'qwen3-rerank' || key)) {
     if (!key || !fetchImpl) return { scores: local, reranker: 'local-overlap', fallback: true };
     try {
       const response = await fetchImpl(FENFAXIA_DASHSCOPE_RERANK, {

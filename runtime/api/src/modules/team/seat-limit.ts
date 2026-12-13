@@ -9,6 +9,8 @@ export function seatLimit(tenant: { plan?: string; plan_expires_at?: Date | stri
   const { plan } = effectiveEntitlements(tenant, now);
   const catalog = process.env.MARKET_REGION === 'global' ? PLANS : CN_PLANS;
   const definition = catalog.find((item) => item.id === plan);
+  // 商务版已退出在售。已经开通的工作区仍按原来的 20 席，不降到 1。
+  if (!definition && plan === 'enterprise' && process.env.MARKET_REGION !== 'global') return 20;
   if (definition && 'memberLimit' in definition) {
     const cap = (definition as ChinaPlanDefinition).memberLimit;
     if (typeof cap === 'number' && Number.isFinite(cap) && cap > 0) return cap;

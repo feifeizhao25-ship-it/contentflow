@@ -49,7 +49,9 @@ export class BillingService {
 
     const plan = CN_PLANS.find((item) => item.id === input.planId);
     if (!plan || plan.id === 'free' || plan.custom) {
-      throw new BadRequestException('该套餐不能通过自助订单购买');
+      throw new BadRequestException(input.planId === 'enterprise'
+        ? '商务版已退出在售，不能在线开通'
+        : '该套餐不能通过自助订单购买');
     }
     if (plan.quotaStatus === 'unconfirmed') {
       throw new BadRequestException('商务版额度尚未确认，不能在线开通。请使用「联系我们」。确认前不构成承诺。');
@@ -270,8 +272,8 @@ export class BillingService {
       );
       const limits = {
         max_accounts: plan.platformLimit,
-        max_members: plan.memberLimit ?? ({ free: 1, pro: 1, team: 10, enterprise: -1 }[plan.id]),
-        max_storage_gb: plan.storageGb ?? ({ free: 1, pro: 20, team: 100, enterprise: -1 }[plan.id]),
+        max_members: plan.memberLimit ?? ({ free: 1, creator: 1, pro: 1, team: 5, enterprise: 20 }[plan.id]),
+        max_storage_gb: plan.storageGb ?? ({ free: 1, creator: 5, pro: 5, team: 50, enterprise: -1 }[plan.id]),
         max_publishes_monthly: plan.monthlyPostQuota,
         max_ai_tokens_monthly: plan.aiTokenQuota,
       };

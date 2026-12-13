@@ -10,12 +10,15 @@ import { isRealNameRequiredForPublish } from '../auth/real-name/real-name.verifi
 import { labelAiGeneratedText, aiTextLabel, aigcProviderCode } from '../../common/ai-content-label';
 import { domesticExplicitLabelBlock } from '../ai/compliance/rules/domestic-explicit-label';
 import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normalizeManualPostUrl } from './manual-publish';
+import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
 import { adaptBodyForPlatform } from '../ai/platform-adaptation';
 import { bulkPublishBlockReason } from './bulk-identical';
 import { WebhookService } from '../developer/webhook.service';
 import { RagPolicyService } from '../ai/rag-policy.service';
 import { PUBLISH_MONTHLY_QUOTA_MESSAGE, quotaExceededException } from '../../common/quota-error';
+import { CN_PLANS } from '../billing/plans.constant';
+import { effectiveEntitlements } from '../billing/effective-limits';
 
 @Injectable()
 export class PublishService {
@@ -77,6 +80,10 @@ export class PublishService {
     }
 
     if (content.status !== 'approved' && content.status !== 'published') {
+      const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+      const planId = effectiveEntitlements(tenant ?? { plan: 'free' }).plan;
+      const plan = CN_PLANS.find((item) => item.id === planId);
+      if (plan?.approvalWorkflow) throw new BadRequestException('团队版发布前需要另一位成员审批通过');
       throw new BadRequestException('内容未通过审核');
     }
 
@@ -257,16 +264,36 @@ export class PublishService {
     }
   }
 
+  channelStatus() {
+    return {
+      wechatMp: wechatMpReady(),
+      manualPlatforms: Object.keys(MANUAL_PLATFORMS),
+    };
+  }
+
+  /** 公众号 freepublish。没配企业认证时直接拒绝，不创建代发任务。 */
+  async publishWechatMp(tenantId: string, userId: string, data: { contentId: string; mediaId?: string; riskAcknowledged?: boolean }) {
+    const ready = wechatMpReady();
+    if (!ready.ready) throw new BadRequestException(ready.hint);
+    if (!data.contentId) throw new BadRequestException('请选择要发布的内容');
+    await this.assertRealNameIfRequired(userId);
+    await this.loadPublishableContent(tenantId, data.contentId, data.riskAcknowledged === true);
+    const result = await submitWechatFreePublish({ mediaId: data.mediaId });
+    if (!result.ok) throw new BadRequestException(result.message);
+    return { platform: 'wechat_mp', publishId: result.publishId };
+  }
+
   /**
-   * 人工确认发布：小红书 / 视频号 / 公众号。不进发布队列、不调用任何平台接口，
+   * 人工确认发布：抖音、小红书、B站、视频号、微博、知乎。不进发布队列、不调用平台接口，
    * 只记录任务（manual_pending），由用户复制文案、下载封面后自己到平台发出。
    * 计入每月发布条数（与自动发布同一口径）。
    */
   async createManualTasks(tenantId: string, userId: string, data: { contentId: string; platforms: string[]; scheduledAt?: Date; riskAcknowledged?: boolean }) {
     const platforms = [...new Set(data.platforms || [])];
     if (!platforms.length) throw new BadRequestException('请至少选择一个平台');
+    if (platforms.includes('wechat_mp')) throw new BadRequestException(wechatMpReady().ready ? '公众号请使用 freepublish 发布' : WECHAT_MP_AUTH_HINT);
     const unsupported = platforms.filter((p) => !isManualPlatform(p));
-    if (unsupported.length) throw new BadRequestException('人工确认发布支持小红书、视频号、公众号、抖音、B站、知乎（均为手动发布，非自动发布）');
+    if (unsupported.length) throw new BadRequestException('人工确认发布支持抖音、小红书、B站、视频号、微博、知乎。公众号需企业主体并完成公众号认证后走 freepublish');
     const scheduledAt = data.scheduledAt ? new Date(data.scheduledAt) : new Date();
     if (Number.isNaN(scheduledAt.getTime())) throw new BadRequestException('计划发布时间格式不正确');
     await this.assertRealNameIfRequired(userId);

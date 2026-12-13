@@ -19,12 +19,22 @@ export interface RagPolicySource {
   review_status: string;
   /** false：未发布。缺省时沿用 review_status 判断。 */
   published?: boolean;
+  /** 专项到期日。过了这一天就不再当作有效资料，也不会自动延期。 */
+  expires_at?: string | null;
+  auto_extend?: boolean;
   platforms: string[];
   topics: string[];
   content: string;
 }
 
 export const COMPLIANCE_REVIEW_NOTICE = '合规规则资料需要人工复核';
+
+/** 已过期的专项不展示、不自动延期。复核状态以「已过期」开头，或到期日已过，都算过期。 */
+export function policyRecordExpired(record: { review_status?: string; expires_at?: string | null }, now = Date.now()): boolean {
+  if (String(record.review_status ?? '').startsWith('已过期')) return true;
+  const expires = record.expires_at ? Date.parse(record.expires_at) : NaN;
+  return Number.isFinite(expires) && expires <= now;
+}
 /** 到期前多少天开始提醒运营。 */
 export const REVIEW_REMINDER_DAYS = 5;
 
@@ -222,6 +232,7 @@ export class RagPolicyService implements OnApplicationBootstrap, OnModuleDestroy
       const retrieved = Date.parse(record.retrieved_at);
       const stamped = typeof record.reviewed_by === 'string' ? record.reviewed_by.trim() : '';
       if (record.published === false) return false;
+      if (policyRecordExpired(record)) return false;
       if (stamped && !humanReviewerName(stamped)) return false;
       return record.review_status === 'verified' && record.jurisdiction === 'CN'
         && ['S', 'A'].includes(record.source_tier)

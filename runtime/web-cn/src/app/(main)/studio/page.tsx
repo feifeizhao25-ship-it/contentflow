@@ -34,6 +34,7 @@ const PLATFORMS = [
   { id: 'weixin', name: '视频号', color: '#07c160', icon: '💬' },
   { id: 'bilibili', name: 'B站', color: '#00a1d6', icon: '📺' },
   { id: 'wechat_mp', name: '公众号', color: '#16a34a', icon: '📰' },
+  { id: 'weibo', name: '微博', color: '#ff8200', icon: '📣' },
   { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '🎓' },
 ];
 
@@ -328,7 +329,7 @@ function StudioContent() {
       if (contentStatus !== 'approved' && contentStatus !== 'published') {
         try {
           await apiClient.post(`/contents/${contentId}/submit`, {});
-          message.info({ content: '内容已保存并提交审核。审核通过后，在内容库点「发布」创建发布任务（全部平台走人工确认发布，抖音/B站也是手动发布、不是自动发布）。', key: 'publish', duration: 6 });
+          message.info({ content: '内容已保存并提交审核。审核通过后，在内容库点「发布」。公众号需企业主体并完成公众号认证；其他平台复制素材后自己发布。', key: 'publish', duration: 6 });
           router.push('/contents?status=pending_review');
         } catch (e: any) {
           message.info({ content: `内容已保存为草稿，但提交审核没有成功（${safeErrorText(e, '请稍后重试')}），可在内容库点「提交审核」。`, key: 'publish', duration: 6 });
@@ -341,14 +342,22 @@ function StudioContent() {
         ? dayjs(`${scheduledDate.format('YYYY-MM-DD')} ${scheduledTime.format('HH:mm')}`).toISOString()
         : undefined;
 
-      // 小红书 / 视频号 / 公众号：人工确认发布（复制文案、下载带 AI 标识的封面、手动发出后确认）
-      const manualPlatforms = selectedPlatforms.filter(isManualPlatform);
+      const wantsWechat = selectedPlatforms.includes('wechat_mp');
+      if (wantsWechat) {
+        const channels: any = await apiClient.get('/publish/channels');
+        const ready = Boolean(channels?.wechatMp?.ready ?? channels?.data?.wechatMp?.ready);
+        const hint = channels?.wechatMp?.hint ?? channels?.data?.wechatMp?.hint ?? '需企业主体并完成公众号认证';
+        if (!ready) message.warning({ content: hint, key: 'publish', duration: 6 });
+        else await apiClient.post('/publish/wechat-mp', { contentId, scheduledAt: scheduleAt });
+      }
+
+      const manualPlatforms = selectedPlatforms.filter((platform) => isManualPlatform(platform));
       if (manualPlatforms.length) {
         await apiClient.post('/publish/manual-tasks', { contentId, platforms: manualPlatforms, scheduledAt: scheduleAt });
       }
 
       // 抖音/B站已纳入人工确认发布（见 isManualPlatform）。此分支只剩未支持平台；官方自动发布未开通前不创建自动任务
-      const autoPlatforms = selectedPlatforms.filter((p) => !isManualPlatform(p));
+      const autoPlatforms = selectedPlatforms.filter((p) => !isManualPlatform(p) && p !== 'wechat_mp');
       let nextAccounts = accounts;
       if (autoPlatforms.length && !nextAccounts.length) {
         try {

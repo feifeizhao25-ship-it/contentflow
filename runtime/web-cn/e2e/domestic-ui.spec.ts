@@ -139,21 +139,19 @@ test('国内版主要流程', async ({ page }, info) => {
 
   await run('home-pricing', async () => {
     await openPage(page, '/');
-    await expect(page.getByRole('heading', { name: '个人版' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '创作者' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '专业版' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '团队版' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '商务版' })).toBeVisible();
-    await expect(page.getByText('待确认').first()).toBeVisible();
-    const businessCard = page.locator('#plans article').filter({ hasText: '商务版' });
-    const businessText = await businessCard.innerText();
-    expect(businessText.indexOf('待确认')).toBeGreaterThan(-1);
-    expect(businessText.indexOf('待确认')).toBeLessThan(businessText.indexOf('路线图（即将上线）'));
+    await expect(page.getByRole('button', { name: '月付' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '年付' })).toBeVisible();
+    await expect(page.getByText('即将上线').first()).toBeVisible();
     await shot(page, info, 'home-plans');
     await openPage(page, '/pricing');
-    await expect(page.getByRole('heading', { name: '个人版' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '创作者' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '专业版' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '团队版' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '商务版' })).toBeVisible();
-    await expect(page.getByText('待确认').first()).toBeVisible();
-    await expect(page.getByText('路线图（即将上线）').first()).toBeVisible();
+    await expect(page.getByText('送 2 个月').first()).toBeVisible();
+    await expect(page.getByText('即将上线').first()).toBeVisible();
     await shot(page, info, 'pricing');
   });
 
@@ -270,10 +268,9 @@ test('国内版主要流程', async ({ page }, info) => {
   });
 
   await run('webhook-and-renewal', async () => {
-    await gotoApp(page, '/settings/developer', '对外通知');
-    await expect(page.getByTestId('webhook-gate')).toBeVisible();
-    await expect(page.getByText('商务版').first()).toBeVisible();
-    await shot(page, info, 'webhook-not-business');
+    await gotoApp(page, '/settings/developer', '页面不存在');
+    await expect(page.getByText('暂未开放').or(page.getByRole('heading', { name: '页面不存在' }))).toBeVisible();
+    await shot(page, info, 'developer-closed');
 
     const id = await tenantId(page);
     psql(`UPDATE "Tenant" SET plan = 'enterprise', plan_expires_at = NOW() + INTERVAL '3 days' WHERE id = '${id}'`);
@@ -282,17 +279,9 @@ test('国内版主要流程', async ({ page }, info) => {
     await expect(page.getByText('不会自动扣款')).toBeVisible();
     await shot(page, info, 'renewal-notice');
 
-    await gotoApp(page, '/settings/developer', '对外通知');
-    await expect(page.getByTestId('webhook-form')).toBeVisible();
-    await page.locator('#webhook-url').fill('http://example.com/hooks');
-    await page.getByRole('button', { name: '保存通知地址' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: '必须以 https:// 开头' })).toBeVisible();
-    await shot(page, info, 'webhook-bad-url');
-    await page.locator('#webhook-url').fill('https://example.com/hooks');
-    await page.getByRole('button', { name: '保存通知地址' }).click();
-    await expect(page.getByText('签名密钥只显示这一次')).toBeVisible();
-    await expect(page.getByTestId('webhook-secret')).toContainText('whsec_');
-    await shot(page, info, 'webhook-created');
+    await gotoApp(page, '/settings/developer', '页面不存在');
+    await expect(page.getByRole('heading', { name: '页面不存在' })).toBeVisible();
+    await expect(page.getByTestId('webhook-form')).toHaveCount(0);
   });
 
   await run('quota-exhausted', async () => {
@@ -305,7 +294,7 @@ test('国内版主要流程', async ({ page }, info) => {
 
   await run('payment-not-configured', async () => {
     await openPage(page, '/pricing');
-    await page.locator('h3', { hasText: '商务版' }).locator('xpath=ancestor::div[contains(@class,"flex-col")][1]').getByRole('button', { name: '立即开通' }).click();
+    await page.locator('h3', { hasText: '专业版' }).locator('xpath=ancestor::div[contains(@class,"flex-col")][1]').getByRole('button', { name: '立即开通' }).click();
     await page.getByRole('button', { name: '确认并支付' }).click();
     await expect(page.getByRole('alert').filter({ hasText: '尚未配置' })).toBeVisible();
     await shot(page, info, 'payment-unavailable');

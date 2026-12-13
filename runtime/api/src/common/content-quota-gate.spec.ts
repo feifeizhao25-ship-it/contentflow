@@ -21,6 +21,7 @@ import { AiConcurrencyInterceptor } from '../modules/ai/ai-concurrency.intercept
 import { ContentPackController } from '../modules/ai/content-pack.controller';
 import { ContentPackService } from '../modules/ai/content-pack.service';
 import { ExternalContentController } from '../modules/developer/external-content.controller';
+import { DeveloperSurfaceGuard } from '../modules/developer/developer-surface';
 import { ExternalApiGuard } from '../modules/developer/external-api.guard';
 import { GrowthController } from '../modules/growth/growth.controller';
 import { GrowthService } from '../modules/growth/growth.service';
@@ -182,6 +183,12 @@ describe('内容生成与导出的套餐额度闸', () => {
       state.plan = 'free';
       state.aiUsed = 0;
       const res = await request(app.getHttpServer()).post(url).send(body);
+      if (url.endsWith('/generate/image')) {
+        expect(res.status).toBe(403);
+        expect(res.body.error.message).toContain('图片');
+        expect(ai[method]).not.toHaveBeenCalled();
+        return;
+      }
       expect(res.status).toBe(201);
       expect(ai[method]).toHaveBeenCalledTimes(1);
       expect(state.writes).toBe(1);
@@ -191,12 +198,32 @@ describe('内容生成与导出的套餐额度闸', () => {
       state.plan = 'free';
       state.aiUsed = freePlan.aiTokenQuota;
       const res = await request(app.getHttpServer()).post(url).send(body);
+      if (url.endsWith('/generate/image')) {
+        expect(res.status).toBe(403);
+        expect(ai[method]).not.toHaveBeenCalled();
+        expect(state.writes).toBe(0);
+        return;
+      }
       quotaBody(res, method === 'generateImage'
         ? `本月 AI 剩余额度不足，本次生成需要 2500 令牌，可升级套餐，或在下月 1 日额度恢复后再试`
         : AI_MONTHLY_QUOTA_MESSAGE);
       expect(ai[method]).not.toHaveBeenCalled();
       expect(state.writes).toBe(0);
       expect(state.aiUsed).toBe(freePlan.aiTokenQuota);
+    });
+
+    it('免费档没有 AI 图片额度，专业版有额度时可以生成', async () => {
+      state.plan = 'pro';
+      state.aiUsed = 0;
+      const res = await request(app.getHttpServer()).post('/api/v1/ai/generate/image').send({ prompt: '一只猫' });
+      expect(res.status).toBe(201);
+      expect(ai.generateImage).toHaveBeenCalledTimes(1);
+    });
+
+    it('AI 视频接口不接服务商，只返回即将上线', async () => {
+      const res = await request(app.getHttpServer()).post('/api/v1/ai/generate/video').send({ prompt: '一段视频' });
+      expect(res.status).toBe(403);
+      expect(res.body.error.message).toContain('即将上线');
     });
 
     it.each(cases)('%s 付费档在免费额度之上仍可生成', async (url, body, method) => {
@@ -245,6 +272,7 @@ describe('内容生成与导出的套餐额度闸', () => {
         ],
       })
         .overrideGuard(JwtAuthGuard).useValue({ canActivate: signedIn })
+        .overrideGuard(DeveloperSurfaceGuard).useValue({ canActivate: () => true })
         .overrideGuard(ExternalApiGuard).useValue({
           canActivate: (ctx: ExecutionContext) => {
             ctx.switchToHttp().getRequest().tenantId = 't';

@@ -2,10 +2,11 @@ import { Controller, Post, Body, UseGuards, Request, Get, Delete, Param } from '
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ApiKeyService } from './api-key.service';
+import { DeveloperSurfaceGuard } from './developer-surface';
 
 @ApiTags('developer')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, DeveloperSurfaceGuard)
 @Controller('developer/keys')
 export class ApiKeyController {
     constructor(private readonly apiKeyService: ApiKeyService) { }

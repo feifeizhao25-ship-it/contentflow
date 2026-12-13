@@ -26,7 +26,9 @@ check('导航不再写「一键多平台发布」，发布页顶部常驻如实�
   const layout = read('components/layout/MainLayout.tsx');
   assert.doesNotMatch(layout, /一键多平台发布/);
   assert.doesNotMatch(layout, />分发中心</);
-  assert.equal(PUBLISH_CHANNEL_NOTICE, '目前所有平台均为人工确认发布（非自动发布）：小红书、视频号、公众号、抖音、B站、知乎都需你按平台分别改写文案，复制后到平台手动发出，再回填作品链接确认。不能批量发布同一稿。各平台官方自动发布授权完成并通过审核后，才会另行开通并明确标注');
+  assert.match(PUBLISH_CHANNEL_NOTICE, /需企业主体并完成公众号认证/);
+  assert.match(PUBLISH_CHANNEL_NOTICE, /人工确认发布/);
+  assert.match(PUBLISH_CHANNEL_NOTICE, /微博不接接口/);
   assert.ok(coverLabelFontSize(1080, 1920) >= 1080 * 0.05);
   assert.ok(coverLabelFontSize(100, 80) >= 4);
   assert.doesNotMatch(PUBLISH_CHANNEL_NOTICE, /自动发布后|一键发布|全自动发布/);
@@ -36,7 +38,9 @@ check('导航不再写「一键多平台发布」，发布页顶部常驻如实�
 });
 
 check('官方自动发布未接通前，抖音、B站和知乎也走人工确认，不假装能自动发', () => {
-  assert.deepEqual(MANUAL_PLATFORMS.map((p) => p.id), ['xhs', 'weixin', 'wechat_mp', 'douyin', 'bilibili', 'zhihu']);
+  assert.deepEqual(MANUAL_PLATFORMS.map((p) => p.id), ['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu']);
+  assert.match(PUBLISH_CHANNEL_NOTICE, /需企业主体并完成公众号认证/);
+  assert.doesNotMatch(PUBLISH_CHANNEL_NOTICE, /一键全平台发布/);
   assert.ok(isManualPlatform('douyin') && isManualPlatform('bilibili') && isManualPlatform('xhs') && isManualPlatform('zhihu'));
   assert.deepEqual(AUTO_PLATFORMS, []);
   assert.equal(officialAutoPublishAllowed('xhs'), false);
@@ -64,7 +68,7 @@ check('下载封面：画上显式「AI 生成」并写入隐式标识，经本�
 
 check('发布中心：待人工发布任务有「复制文案」「下载封面」「我已手动发布」，可回填链接；不再显示「未命名账号」', () => {
   const list = read('components/publish/PublishTaskList.tsx');
-  for (const text of ['复制文案', '下载封面', '我已手动发布', '待人工发布', '已人工发布', '/manual-kit', '/manual-done', '只保存链接']) {
+  for (const text of ['复制素材包', '打开官方发布页', '下载封面', '我已手动发布', '待人工发布', '已人工发布', '/manual-kit', '/manual-done', '只保存链接']) {
     assert.ok(list.includes(text), `缺少「${text}」`);
   }
   assert.doesNotMatch(list, /'未命名账号'/);

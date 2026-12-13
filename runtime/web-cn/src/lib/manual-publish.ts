@@ -7,25 +7,30 @@
 import { AI_TEXT_LABEL, labelAiGeneratedText } from './ai-content-label';
 import { buildAiImageLabel, labelImageDataUrl } from './ai-image-label-browser';
 
+export const WECHAT_MP_AUTH_HINT = '需企业主体并完成公众号认证';
+
 export const MANUAL_PLATFORMS = [
-    { id: 'xhs', name: '小红书', icon: '📕' },
-    { id: 'weixin', name: '视频号', icon: '💬' },
-    { id: 'wechat_mp', name: '公众号', icon: '📰' },
-    { id: 'douyin', name: '抖音（手动发布）', icon: '🎵' },
-    { id: 'bilibili', name: 'B站（手动发布）', icon: '📺' },
-    { id: 'zhihu', name: '知乎', icon: '🎓' },
+    { id: 'douyin', name: '抖音', icon: '🎵', publishUrl: 'https://creator.douyin.com/' },
+    { id: 'xhs', name: '小红书', icon: '📕', publishUrl: 'https://creator.xiaohongshu.com/' },
+    { id: 'bilibili', name: 'B站', icon: '📺', publishUrl: 'https://member.bilibili.com/platform/upload/text/edit' },
+    { id: 'weixin', name: '视频号', icon: '💬', publishUrl: 'https://channels.weixin.qq.com/' },
+    { id: 'weibo', name: '微博', icon: '📣', publishUrl: 'https://weibo.com/' },
+    { id: 'zhihu', name: '知乎', icon: '🎓', publishUrl: 'https://zhuanlan.zhihu.com/write' },
 ] as const;
 
-// 目前没有任何平台完成官方自动发布授权。小红书、公众号、视频号、知乎按 2026 年规则只做人确认。
-// 抖音、B站适配器未接线。前端不提供自动发布开关。
+// 首发不提供自动发布开关。公众号是否可走 freepublish 由服务端 /publish/channels 决定。
 export const AUTO_PLATFORMS = [] as const;
 
 export function officialAutoPublishAllowed(_id: string): boolean {
     return false;
 }
 
+export function manualPublishUrl(id: string): string | null {
+    return MANUAL_PLATFORMS.find((item) => item.id === id)?.publishUrl ?? null;
+}
+
 export const PUBLISH_CHANNEL_NOTICE =
-    '目前所有平台均为人工确认发布（非自动发布）：小红书、视频号、公众号、抖音、B站、知乎都需你按平台分别改写文案，复制后到平台手动发出，再回填作品链接确认。不能批量发布同一稿。各平台官方自动发布授权完成并通过审核后，才会另行开通并明确标注';
+    `微信公众号是唯一的官方发布通道，${WECHAT_MP_AUTH_HINT}。没配好时不能代发。抖音、小红书、B站、视频号、微博、知乎都是人工确认发布：复制素材包后打开该平台的官方发布页，你自己点发布，系统只记录状态。微博不接接口。`;
 
 export function isManualPlatform(id: string): boolean {
     return MANUAL_PLATFORMS.some((p) => p.id === id);

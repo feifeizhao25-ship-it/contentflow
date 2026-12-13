@@ -37,7 +37,7 @@ describe('人工确认发布闭环', () => {
 
   it('小红书、公众号各建一条 manual_pending 任务：不进发布队列、计入每月发布条数', async () => {
     const { service, tenant, queue } = build();
-    const tasks = await service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['xhs', 'wechat_mp'] });
+    const tasks = await service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['xhs', 'weibo'] });
     expect(tasks.map((t: any) => t.status)).toEqual(['manual_pending', 'manual_pending']);
     expect(tasks.every((t: any) => t.platform_account_id === undefined && t.publish_type === 'manual')).toBe(true);
     expect(queue.addPublishTask).not.toHaveBeenCalled();
@@ -75,7 +75,9 @@ describe('人工确认发布闭环', () => {
 
   it('小红书/视频号/公众号/知乎/抖音/B站都是人工确认；未支持的平台、未通过审核、额度用完都拒绝', async () => {
     const a = build();
-    await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['weibo'] })).rejects.toThrow('人工确认发布支持');
+    await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['kuaishou'] })).rejects.toThrow('人工确认发布支持');
+    await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['wechat_mp'] })).rejects.toThrow('需企业主体并完成公众号认证');
+    await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['weibo'] })).resolves.toHaveLength(1);
     await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['zhihu'] })).resolves.toHaveLength(1);
     await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['douyin'] })).resolves.toHaveLength(1);
     const b = build({ status: 'draft' });
@@ -121,7 +123,8 @@ describe('人工确认发布闭环', () => {
     expect(() => normalizeManualPostUrl('wechat_mp', 'https://mp.weixin.qq.com.evil.cn/s/abc')).toThrow();
     expect(() => normalizeManualPostUrl('xhs', 'https://user:pw@www.xiaohongshu.com/a')).toThrow();
     expect(normalizeManualPostUrl('xhs', '   ')).toBeNull();
-    expect(Object.keys(MANUAL_PLATFORMS)).toEqual(['douyin', 'bilibili', 'xhs', 'weixin', 'wechat_mp', 'zhihu']);
+    expect(Object.keys(MANUAL_PLATFORMS)).toEqual(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu']);
+    expect(normalizeManualPostUrl('weibo', 'https://weibo.com/1/abc')).toContain('weibo.com');
     expect(normalizeManualPostUrl('douyin', 'https://www.douyin.com/video/1')).toContain('douyin.com');
     expect(() => normalizeManualPostUrl('douyin', 'https://www.bilibili.com/video/1')).toThrow();
     expect(normalizeManualPostUrl('zhihu', 'https://www.zhihu.com/question/1/answer/2')).toContain('zhihu.com');
@@ -139,9 +142,15 @@ describe('人工确认发布闭环', () => {
     expect(officialAutoPublishAllowed('bilibili')).toBe(false);
     process.env.DOUYIN_ENTERPRISE_AUTHORIZED = '1';
     process.env.BILIBILI_ENTERPRISE_AUTHORIZED = '1';
-    expect(officialAutoPublishAllowed('douyin')).toBe(true);
-    expect(officialAutoPublishAllowed('bilibili')).toBe(true);
+    expect(officialAutoPublishAllowed('douyin')).toBe(false);
+    expect(officialAutoPublishAllowed('bilibili')).toBe(false);
+    expect(officialAutoPublishAllowed('weibo')).toBe(false);
     expect(officialAutoPublishAllowed('zhihu')).toBe(false);
+    process.env.WECHAT_MP_APP_ID = 'wx-test';
+    process.env.WECHAT_MP_APP_SECRET = 'secret-test';
+    expect(officialAutoPublishAllowed('wechat_mp')).toBe(true);
+    delete process.env.WECHAT_MP_APP_ID;
+    delete process.env.WECHAT_MP_APP_SECRET;
     const { service, queue } = build();
     await service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['douyin', 'bilibili'] });
     expect(queue.addPublishTask).not.toHaveBeenCalled();

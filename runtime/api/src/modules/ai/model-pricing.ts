@@ -76,6 +76,8 @@ export const DOMESTIC_TEXT_MODEL_PRICES: Record<string, TextModelPrice> = {
   // 官方价目页已不再列出 qwen-turbo（第三方转售方公告 2026-10-11 随官方下线）。保留原保守估值只为给历史调用记录计价。
   'qwen-turbo': { inputCnyPerMillion: 0.6, outputCnyPerMillion: 1.2, verified: false, note: '待核实：2026-10-13 官方价目页已不再列出，默认模型已改为 qwen-flash；保留原保守估值' },
   'qwen3.5-plus': { inputCnyPerMillion: 0.8, outputCnyPerMillion: 4.8, verified: true, source: QWEN_PRICING_ZH, checkedAt: '2026-10-26', note: '官方非思考模式：输入 0.8 元、输出 4.8 元（≤128K）。文档 12 评审模型' },
+  'text-embedding-v4': { inputCnyPerMillion: 0.5, outputCnyPerMillion: 0, verified: true, source: QWEN_PRICING_ZH, checkedAt: '2026-12-13', note: '官方 model-studio 价目：text-embedding-v4 每百万 token 0.5 元' },
+  'qwen3-rerank': { inputCnyPerMillion: 0.5, outputCnyPerMillion: 0, verified: true, source: QWEN_PRICING_ZH, checkedAt: '2026-12-13', note: '官方 model-studio 价目：qwen3-rerank 每百万 token 0.5 元' },
   'doubao-seed-2-0-mini-260428': { inputCnyPerMillion: 0.2, outputCnyPerMillion: 2, verified: false, note: '待核实：火山方舟价目不在已核对来源规则内，按文档 12 基准价暂计' },
   'doubao-seed-2-0-lite-260428': { inputCnyPerMillion: 0.6, outputCnyPerMillion: 3.6, verified: false, note: '待核实：火山方舟价目不在已核对来源规则内，按文档 12 基准价暂计' },
 };

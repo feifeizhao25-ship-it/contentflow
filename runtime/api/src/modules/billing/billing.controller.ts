@@ -5,7 +5,9 @@ import { effectiveEntitlements } from './effective-limits';
 import { aiTokenAllowance } from '../system/usage.service';
 import { IMAGE_TOKEN_EQUIVALENT } from '../ai/model-pricing';
 import { CN_PLANS, PLANS, presentChinaPlan } from './plans.constant';
+import { claimProTrial } from './cn-pro-trial';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { BillingCycle, BillingService, PaymentMethod } from './billing.service';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
@@ -189,14 +191,15 @@ export class BillingController {
 
     // 套餐已过期则按 free 处理，避免过期租户继续享有付费权限
     const expiresAt = (tenant as any)?.plan_expires_at ?? null;
-    const { plan, purchasedPlan, expired, limits } = effectiveEntitlements(tenant);
+    const { plan, purchasedPlan, expired, limits, trial, trialExpiresAt } = effectiveEntitlements(tenant);
     // 与 AI 接口的额度闸同一算法（UsageService.checkQuota → aiTokenAllowance）
     const aiTokens = aiTokenAllowance(limits, meter as any);
     // 国内商务版的令牌/平台账号额度尚未经负责人确认。内部仍保留有限上限，避免变成不限；
     // 对外只标待确认，不把推算数字当成已承诺额度。国际版不使用这套口径。
+    const listed = CN_PLANS.find((item) => item.id === plan);
     const quotaStatus = process.env.MARKET_REGION === 'global'
       ? 'confirmed'
-      : (CN_PLANS.find((item) => item.id === plan)?.quotaStatus ?? 'confirmed');
+      : (listed?.quotaStatus ?? (plan === 'enterprise' ? 'unconfirmed' : 'confirmed'));
 
     return {
       plan,
@@ -211,7 +214,34 @@ export class BillingController {
       renewalNotice: domesticRenewalNotice(plan, expiresAt),
       expired,
       limits,
+      trial,
+      trialExpiresAt,
       period,
+    };
+  }
+
+  @Post('trial/pro')
+  @HttpCode(200)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '领取 7 天专业版体验（每人一次，额度按一半）' })
+  async claimProfessionalTrial(@Request() req: any) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: req.user.tenantId } });
+    if (!tenant) throw new NotFoundException('工作区不存在');
+    if (effectiveEntitlements(tenant).plan !== 'free') throw new BadRequestException('当前套餐不用领取体验');
+    const result = claimProTrial(tenant.limits, String(req.user.sub ?? ''));
+    if (!result.ok) throw new BadRequestException(result.reason);
+    const current = tenant.limits && typeof tenant.limits === 'object' && !Array.isArray(tenant.limits)
+      ? { ...(tenant.limits as Record<string, unknown>) }
+      : {};
+    await this.prisma.tenant.update({
+      where: { id: tenant.id },
+      data: { limits: { ...current, cnProTrial: { ...result.record } } as Prisma.InputJsonValue },
+    });
+    return {
+      claimed: true,
+      expiresAt: result.record.expiresAt,
+      message: '已领取 7 天专业版体验。体验期内 AI 额度按专业版的一半计算，到期后自动回到免费版。',
     };
   }
 

@@ -88,10 +88,13 @@ check('门禁：标 enforced 的权益在 runtime/api 源码（非测试文件�
     }
 });
 
-check('门禁：审计点名的 6 项没有执行点的权益都标为 coming_soon', () => {
-    for (const key of ['quotas.videoMinutesMonthly', 'collaboration.approvalWorkflow', 'export.watermark', 'export.batchExport', 'personalization.personaCount']) {
+check('门禁：仍没有执行点的权益标为 coming_soon，审批流已经有执行点', () => {
+    for (const key of ['quotas.videoMinutesMonthly', 'quotas.monthlyVideos', 'export.watermark', 'export.batchExport', 'personalization.personaCount']) {
         assert.equal(registry.entitlementStatus[key]?.status, 'coming_soon', key);
     }
+    assert.equal(registry.entitlementStatus['collaboration.approvalWorkflow'].status, 'enforced');
+    assert.equal(registry.entitlementStatus['quotas.monthlyImages'].status, 'enforced');
+    assert.equal(registry.entitlementStatus['quotas.monthlyTtsChars'].status, 'enforced');
 });
 
 check('门禁负例：删掉一条权益的状态、或把执行点指向不存在的代码，都会被拦', () => {
@@ -103,28 +106,29 @@ check('门禁负例：删掉一条权益的状态、或把执行点指向不存�
     assert.ok(validateEntitlements(noRef).some((e) => e.includes('没有写执行点')));
 });
 
-check('即将上线的权益会出现在套餐卡上（专业版：视频时长、去水印、批量导出、人设数）', () => {
+check('即将上线的权益会出现在套餐卡上（专业版：AI 视频、去水印、批量导出、人设数）', () => {
     const pro = comingSoonEntitlements(registry, 'pro').join('|');
-    assert.match(pro, /视频生成时长：每月 120 分钟/);
+    assert.match(pro, /每月 AI 视频：每月 10 条（即将上线）/);
     assert.match(pro, /去水印/);
     assert.match(pro, /批量导出/);
     assert.match(pro, /人设数量：5 个/);
     const free = comingSoonEntitlements(registry, 'free').join('|');
     assert.doesNotMatch(free, /去水印|批量导出/, '免费版没有的权益不该列出');
     const team = buildFallbackPlans(registry).find((p) => p.id === 'team');
-    assert.ok(team.comingSoonFeatures.includes('平台官方授权后的自动发布'));
+    const proPlan = buildFallbackPlans(registry).find((p) => p.id === 'pro');
+    assert.ok(proPlan.comingSoonFeatures.includes('AI 视频 10 条/月（即将上线）'));
     assert.ok(!team.comingSoonFeatures.some((feature) => feature.includes('平台账号') || feature === '团队协作与审批'));
     assert.ok(team.features.includes('团队协作与审批'));
     assert.ok(team.features.includes('每月1000万AI令牌'));
 });
 
-check('定价页与首页把未执行的权益标「即将上线」，已执行的账号上限不在路线图里', () => {
-    const note = 'AI 令牌额度、发布条数与平台账号上限待确认，确认前不构成承诺';
+check('定价页与首页把未执行的权益标「即将上线」，年付按月价的 10 倍', () => {
+    const note = '年付为月价 × 10，相当于送 2 个月';
     for (const rel of ['src/app/(main)/pricing/page.tsx', 'src/app/page.tsx']) {
         const src = readSrc(rel);
         assert.ok(src.includes('即将上线'), `${rel} 缺「即将上线」标注`);
         assert.ok(/comingSoon/.test(src), `${rel} 未读取注册表里的即将上线权益`);
-        assert.ok(src.includes(note), `${rel} 的商务版说明与套餐接口不一致`);
+        assert.ok(src.includes(note), `${rel} 缺年付说明`);
     }
     const pricing = readSrc('src/app/(main)/pricing/page.tsx');
     assert.match(pricing, /联系我们/);

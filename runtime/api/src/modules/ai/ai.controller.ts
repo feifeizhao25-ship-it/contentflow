@@ -216,9 +216,19 @@ export class AIController {
     const text = typeof body?.text === 'string' ? body.text.trim() : '';
     if (!text) throw new BadRequestException({ message: '没有可朗读的文字', error: 'AI_TTS_EMPTY' });
     if (text.length > 3000) throw new BadRequestException({ message: '一次最多朗读 3000 字，请分段朗读', error: 'AI_TTS_TOO_LONG' });
+    await this.allowance.assertTtsChars(req.user.tenantId, text.length);
     const out = await this.aiService.synthesizeSpeech(req.user.tenantId, text);
+    await this.allowance.noteTtsChars(req.user.tenantId, text.length);
     // 直接写二进制，绕过全局 JSON 包装（第一次实测返回了 201 + JSON）。
     res.status(200).set({ 'Content-Type': 'audio/mpeg', 'Content-Length': String(out.buffer.length), 'Cache-Control': 'no-store' }).send(out.buffer);
+  }
+
+  @Post('generate/video')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'AI 视频（配额已写入套餐，服务未开通）' })
+  async generateVideo() {
+    this.allowance.videoUnavailable();
   }
 
   @Post('generate/image')
@@ -228,6 +238,7 @@ export class AIController {
   async generateImage(@Request() req: any, @Body() body: any, @Headers('idempotency-key') idempotencyKey?: string) {
     const { prompt, size, style, seed } = body;
     this.compliance.guardRequest(typeof prompt === 'string' ? prompt : undefined, typeof style === 'string' ? style : undefined);
+    await this.allowance.assertImageSlot(req.user.tenantId);
     return this.allowance.withReservation({
       tenantId: req.user.tenantId,
       kind: 'image',

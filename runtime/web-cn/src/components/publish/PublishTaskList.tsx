@@ -17,7 +17,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
-import { buildCopyText, downloadLabelledCover, isManualPlatform, manualPlatformName, type ManualKit } from '@/lib/manual-publish';
+import { buildCopyText, downloadLabelledCover, isManualPlatform, manualPlatformName, manualPublishUrl, type ManualKit } from '@/lib/manual-publish';
 import { displayFailureReason, isFilterActive, publishFilterQuery, type PublishFilter } from '@/lib/publish-filter';
 import { formatCnDate, platformDisplay } from '@/lib/cn-display';
 
@@ -249,7 +249,8 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                             <div className="flex flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                                 {task.status === 'manual_pending' && (
                                     <>
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制文案</Button>
+                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制素材包</Button>
+                                        {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
                                         <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); setConfirmTask(task); setPostUrl(''); }}>我已手动发布</Button>
                                     </>
