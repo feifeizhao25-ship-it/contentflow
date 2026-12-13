@@ -51,7 +51,7 @@ check('合规结果标成违规 / 需复核 / 未发现；没有结果时不假�
 
 check('创作页对每个标题调用合规检查，并在标题旁标出中文状态', () => {
   const page = read('app/(main)/studio/page.tsx');
-  assert.match(page, /requestedTitleCount\(topic,\s*6\)/);
+  assert.match(page, /requestedTitleCount\(topic,\s*10\)/);
   assert.match(page, /cleanDisplayedTitles\(/);
   assert.match(page, /apiClient\.post\('\/ai\/compliance\/check',\s*\{\s*text:\s*title\s*\}\)/);
   assert.match(page, /titleStatusLabel\(/);
