@@ -8,6 +8,7 @@ if (!['localhost', '127.0.0.1'].includes(url.hostname) || url.pathname !== '/con
 const { PrismaClient } = require('@prisma/client');
 const { BillingService } = require('../dist/modules/billing/billing.service');
 const { CN_PLANS } = require('../dist/modules/billing/plans.constant');
+const proPlan = CN_PLANS.find((plan) => plan.id === 'pro');
 const prisma = new PrismaClient();
 const service = new BillingService(prisma);
 // These races exercise the database; no real merchant API is called.
@@ -23,7 +24,7 @@ async function scenario(kind) {
   tenants.push(tenant.id);
   const order = await prisma.paymentOrder.create({ data: {
     tenant_id: tenant.id, order_no: `race-${suffix}`, idempotency_key: suffix,
-    plan_id: 'pro', plan_snapshot: CN_PLANS[1], billing_cycle: 'monthly',
+    plan_id: 'pro', plan_snapshot: proPlan, billing_cycle: 'monthly',
     order_type: 'subscription', amount: 99, currency: 'CNY', payment_method: 'alipay',
   } });
   orders.push(order.order_no);
@@ -61,7 +62,7 @@ async function crossOrderScenario(kind) {
   async function order(label) {
     const created = await prisma.paymentOrder.create({ data: {
       tenant_id: tenant.id, order_no: `${label}-${suffix}`, idempotency_key: `${label}-${suffix}`,
-      plan_id: 'pro', plan_snapshot: CN_PLANS[1], billing_cycle: 'monthly',
+      plan_id: 'pro', plan_snapshot: proPlan, billing_cycle: 'monthly',
       order_type: 'subscription', amount: 99, currency: 'CNY', payment_method: 'alipay',
     } });
     orders.push(created.order_no);

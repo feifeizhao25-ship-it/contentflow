@@ -23,7 +23,7 @@ describe('billing conditional state transitions', () => {
       $queryRaw: jest.fn().mockResolvedValue([]),
       paymentWebhookEvent: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn() },
       paymentOrder: {
-        findUnique: jest.fn().mockResolvedValue({ order_no: 'CF1', tenant_id: 'tenant', status: 'pending', payment_method: 'alipay', amount: 99, currency: 'CNY', plan_id: 'pro', plan_snapshot: CN_PLANS[1] }),
+        findUnique: jest.fn().mockResolvedValue({ order_no: 'CF1', tenant_id: 'tenant', status: 'pending', payment_method: 'alipay', amount: 99, currency: 'CNY', plan_id: 'pro', plan_snapshot: CN_PLANS.find((plan) => plan.id === 'pro') }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }), update: jest.fn(),
       },
       subscription: { findUnique: jest.fn(), upsert: jest.fn() }, tenant: { update: jest.fn() },

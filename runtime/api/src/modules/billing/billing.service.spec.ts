@@ -101,7 +101,7 @@ describe('BillingService', () => {
         findUnique: jest.fn().mockResolvedValue({
           order_no: 'CF1', tenant_id: 'tenant-1', plan_id: 'pro', billing_cycle: 'monthly',
           payment_method: 'bank_transfer', amount: 128, currency: 'CNY', status: 'pending',
-          plan_snapshot: hasSnapshot ? CN_PLANS[1] : null,
+          plan_snapshot: hasSnapshot ? CN_PLANS.find((plan) => plan.id === 'pro') : null,
         }),
         update: jest.fn().mockResolvedValue({}),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),

@@ -49,7 +49,9 @@ export class BillingService {
 
     const plan = CN_PLANS.find((item) => item.id === input.planId);
     if (!plan || plan.id === 'free' || plan.custom) {
-      throw new BadRequestException('该套餐不能通过自助订单购买');
+      throw new BadRequestException(input.planId === 'enterprise'
+        ? '商务版已退出在售，不能在线开通'
+        : '该套餐不能通过自助订单购买');
     }
     if (plan.quotaStatus === 'unconfirmed') {
       throw new BadRequestException('商务版额度尚未确认，不能在线开通。请使用「联系我们」。确认前不构成承诺。');
