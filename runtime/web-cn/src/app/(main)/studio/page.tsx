@@ -21,6 +21,7 @@ import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReview
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
 import { PlatformPreviewBoard } from '@/components/preview/PlatformPreview';
 import { VariantBoard } from '@/components/ai-create/VariantBoard';
+import { OnboardingFlow, WeekChecklist, onboardingShouldOpen } from '@/components/onboarding/OnboardingFlow';
 import { highlightTerms } from '@/lib/variant-board';
 import { parseCompliance, type ComplianceView } from '@/lib/compliance-view';
 import { cleanDisplayedTitles, requestedTitleCount, titleStatusLabel, type TitleStatusText } from '@/lib/title-compliance';
@@ -56,6 +57,7 @@ function StudioContent() {
   const [personaId, setPersonaId] = useState<string>('');
   const [personas, setPersonas] = useState<Array<{ id: string; name: string; banned_terms?: string }>>([]);
   const [brandCitations, setBrandCitations] = useState<Array<{ chunkId: string; heading: string; excerpt: string }>>([]);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [titles, setTitles] = useState<string[]>([]);
   const [titleStatuses, setTitleStatuses] = useState<TitleStatusText[]>([]);
   const [selectedTitle, setSelectedTitle] = useState('');
@@ -81,6 +83,7 @@ function StudioContent() {
   const [scheduledTime, setScheduledTime] = useState<dayjs.Dayjs | null>(null);
 
   useEffect(() => {
+    setShowOnboarding(onboardingShouldOpen() || searchParams.get('onboarding') === '1');
     apiClient.get<Array<{ id: string; name: string; banned_terms?: string }>>('/persona').then((rows) => {
       if (Array.isArray(rows)) setPersonas(rows);
     }).catch(() => setPersonas([]));
@@ -436,6 +439,8 @@ function StudioContent() {
         </div>
       </div>
 
+      {showOnboarding && <OnboardingFlow onClose={() => setShowOnboarding(false)} />}
+      <WeekChecklist />
       <ComplianceReviewNotice highRisk={complianceView?.level === 'violation'} />
 
       <div className={clsx('flex flex-col gap-6', wizardStep !== 0 && 'hidden')}>

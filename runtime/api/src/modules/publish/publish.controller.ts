@@ -46,6 +46,18 @@ export class PublishController {
     return this.publishService.getManualKit(id, req.user.tenantId);
   }
 
+  @Post('tasks/:id/reschedule')
+  @ApiOperation({ summary: '改期。已发布的不能改；同一账号同一分钟冲突时拒绝' })
+  reschedule(@Param('id') id: string, @Request() req: any, @Body() body: { scheduledAt?: string }) {
+    return this.publishService.rescheduleTask(id, req.user.tenantId, req.user.sub, String(body?.scheduledAt ?? ''));
+  }
+
+  @Post('placeholders')
+  @ApiOperation({ summary: '在日历上创建只有标题和平台的计划占位' })
+  placeholder(@Request() req: any, @Body() body: { title?: string; platform?: string; scheduledAt?: string }) {
+    return this.publishService.createPlaceholder(req.user.tenantId, req.user.sub, body ?? {});
+  }
+
   @Post('tasks/:id/manual-done')
   @ApiOperation({ summary: '确认已在平台手动发布，可回填作品链接（只保存链接）' })
   async confirmManual(@Param('id') id: string, @Request() req: any, @Body() body: ConfirmManualPublishDto) {

@@ -38,6 +38,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useThemeStore } from '@/store/themeStore';
 import { apiClient } from '@/lib/api-client';
+import { safeErrorText } from '@/lib/api-error';
 import { mapPublishTasks, type CalendarTask } from '@/lib/page-data';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -157,6 +158,18 @@ export default function SchedulePage() {
                     <div
                         key={i}
                         onClick={() => handleDateClick(day.date)}
+                        onDragOver={(event) => { if (window.innerWidth >= 640) event.preventDefault(); }}
+                        onDrop={(event) => {
+                            event.preventDefault();
+                            const taskId = event.dataTransfer.getData('text/task-id');
+                            const title = event.dataTransfer.getData('text/topic-title');
+                            const when = `${day.date}T09:00:00+08:00`;
+                            if (taskId) {
+                                void apiClient.post(`/publish/tasks/${taskId}/reschedule`, { scheduledAt: when }).then(() => message.success('已改期')).catch((error) => message.error(safeErrorText(error, '改期失败')));
+                            } else if (title) {
+                                void apiClient.post('/publish/placeholders', { title: title.slice(0, 80), platform: 'xhs', scheduledAt: when }).then(() => message.success('已创建计划占位')).catch((error) => message.error(safeErrorText(error, '占位失败')));
+                            }
+                        }}
                         className={clsx(
                             "min-h-[56px] sm:min-h-[120px] min-w-0 p-1 sm:p-2 transition-all cursor-pointer relative",
                             day.isCurrentMonth ? "bg-white dark:bg-zinc-900" : "bg-zinc-50/50 dark:bg-zinc-950/50 opacity-50",
@@ -175,7 +188,12 @@ export default function SchedulePage() {
                         )}
                         <div className="mt-1 space-y-1 hidden sm:block">
                             {dayTasks.slice(0, 3).map(t => (
-                                <div key={t.id} className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 truncate border border-indigo-100 flex items-center gap-1">
+                                <div
+                                    key={t.id}
+                                    draggable={t.status !== 'published' && t.status !== 'manual_done'}
+                                    onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.setData('text/task-id', t.id); }}
+                                    className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 truncate border border-indigo-100 flex items-center gap-1"
+                                >
                                     {hasConflict(t) && <ExclamationCircleFilled aria-hidden className="text-amber-500 text-[8px]" />}
                                     {t.title}
                                 </div>

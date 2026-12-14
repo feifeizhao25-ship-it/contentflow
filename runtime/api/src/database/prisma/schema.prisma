@@ -1124,6 +1124,23 @@ model BrandDoc {
   @@map("brand_docs")
 }
 
+model TopicIdea {
+  id           String    @id @default(uuid())
+  tenant_id    String
+  created_by   String?
+  text         String
+  url          String?
+  summary      String?
+  tags         Json      @default("[]")
+  priority     String    @default("normal")
+  scheduled_on DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  @@index([tenant_id])
+  @@map("topic_ideas")
+}
+
 model BrandChunk {
   id         String   @id @default(uuid())
   tenant_id  String

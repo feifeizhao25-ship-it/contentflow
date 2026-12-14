@@ -1,16 +1,18 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request, ForbiddenException, Optional, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ContentService } from './content.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AppendContentAssetsDto, BatchDeleteContentDto, CreateContentDto, ReviewContentDto, SelfConfirmContentDto, UpdateContentDto } from './dto/content.dto';
 import { REVIEWER_ROLES } from './content.service';
+import { ContentCollabService } from './content-collab.service';
 
 @ApiTags('contents')
 @Controller('contents')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class ContentController {
-  constructor(private readonly contentService: ContentService) {}
+  constructor(private readonly contentService: ContentService, @Optional() private readonly collab?: ContentCollabService) {}
 
   @Get()
   @ApiOperation({ summary: '获取内容列表' })
@@ -28,6 +30,27 @@ export class ContentController {
   @ApiOperation({ summary: '当前用户的审核权限：能否审核、能否自行确认（单人工作区）' })
   async reviewPolicy(@Request() req: any) {
     return this.contentService.reviewPolicy(req.user.tenantId, { sub: req.user.sub, role: req.user.role });
+  }
+
+  @Get(':id/notes')
+  @ApiOperation({ summary: '草稿批注（仅本工作区成员，经登录态隔离）' })
+  notes(@Param('id') id: string, @Request() req: any) {
+    return this.collab!.listNotes(req.user.tenantId, id);
+  }
+
+  @Post(':id/notes')
+  @ApiOperation({ summary: '添加批注，可@本工作区成员' })
+  addNote(@Param('id') id: string, @Request() req: any, @Body() body: { quote?: string; note?: string; mentions?: string[] }) {
+    return this.collab!.addNote(req.user.tenantId, req.user.sub, id, body ?? {});
+  }
+
+  @Get(':id/compliance-archive.pdf')
+  @ApiOperation({ summary: '导出内容合规档案 PDF' })
+  async archive(@Param('id') id: string, @Request() req: any, @Res() res: Response) {
+    const pdf = await this.collab!.archive(req.user.tenantId, req.user.sub, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="compliance-archive.pdf"');
+    res.status(200).send(pdf);
   }
 
   @Get(':id/review-logs')

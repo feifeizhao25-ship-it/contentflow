@@ -20,17 +20,22 @@ import { inviteRequestBody, inviteSeatFull } from '@/lib/team-invite-form';
 
 const ACTIVITY_LABELS: Record<string, string> = {
     'team.member_removed': '移除了成员',
+    'team.member_added': '变更了成员',
     submit: '提交了审核',
     approve: '通过了审核',
     reject: '驳回了内容',
     self_confirm: '自行确认可以发布',
+    'content.annotation': '添加了批注',
+    'publish.reschedule': '改了发布日期',
+    'publish.placeholder': '创建了计划占位',
+    'content.archive_export': '导出了合规档案',
 };
 
 function activityText(item: any): { title: string; when: string; initial: string } {
     const name = String(item?.user?.name || item?.actor_name || item?.actor || '').trim();
     const raw = String(item?.action ?? '');
     const action = ACTIVITY_LABELS[raw] || (/[一-鿿]/.test(raw) ? raw : '记录了一条操作');
-    const when = formatCnDate(item?.created_at || item?.time, true) || '时间未知';
+    const when = `${formatCnDate(item?.created_at || item?.time, true) || '时间未知'}（北京时间）`;
     return {
         title: name ? `${name} ${action}` : action,
         when,
