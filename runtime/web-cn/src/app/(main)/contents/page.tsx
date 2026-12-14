@@ -770,35 +770,6 @@ function ContentsContent() {
                 />
             </Modal>
 
-            <Modal
-                open={previewFor !== null}
-                title={previewFor?.title || '未命名内容'}
-                footer={null}
-                onCancel={() => setPreviewFor(null)}
-                width={720}
-                style={{ maxWidth: 'calc(100vw - 32px)' }}
-            >
-                <div className="space-y-3">
-                    <div className="flex flex-wrap gap-1">
-                        <Tag>{contentTypeText(previewFor?.type)}</Tag>
-                        <Tag color={statusColors[previewFor?.status] || 'default'}>{contentStatusText(previewFor?.status)}</Tag>
-                        {previewFor?.source === 'ai' ? <Tag color="purple">AI 生成</Tag> : <Tag>手动创建</Tag>}
-                    </div>
-                    {previewFor?.cover_url && (
-                        <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
-                            <Image src={previewFor.cover_url} alt="封面" fill unoptimized className="object-cover" sizes="448px" />
-                            {previewFor.source === 'ai' && <div className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white">AI 生成</div>}
-                        </div>
-                    )}
-                    <VoiceReadout speak={previewFor?.body ? <SpeakButton text={String(previewFor.body)} /> : <span />}>
-                        <div className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700">
-                            {previewFor?.body || '这条内容还没有正文'}
-                        </div>
-                    </VoiceReadout>
-                    <div>{continueCreating(previewFor)}</div>
-                </div>
-            </Modal>
-
             <Modal open={versionFor !== null} title="版本历史" onCancel={() => setVersionFor(null)} footer={null} width={720}>
                 {versionRows.length === 0 ? <p>还没有历史版本</p> : (
                     <div className="space-y-3">
@@ -842,6 +813,35 @@ function ContentsContent() {
                         </li>
                     ))}
                 </ul>
+            </Modal>
+
+            <Modal
+                open={previewFor !== null}
+                title={previewFor?.title || '未命名内容'}
+                footer={null}
+                onCancel={() => setPreviewFor(null)}
+                width={720}
+                style={{ maxWidth: 'calc(100vw - 32px)' }}
+            >
+                <div className="space-y-3">
+                    <div className="flex flex-wrap gap-1">
+                        <Tag>{contentTypeText(previewFor?.type)}</Tag>
+                        <Tag color={statusColors[previewFor?.status] || 'default'}>{contentStatusText(previewFor?.status)}</Tag>
+                        {previewFor?.source === 'ai' ? <Tag color="purple">AI 生成</Tag> : <Tag>手动创建</Tag>}
+                    </div>
+                    {previewFor?.cover_url && (
+                        <div className="relative aspect-video w-full max-w-md overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100">
+                            <Image src={previewFor.cover_url} alt="封面" fill unoptimized className="object-cover" sizes="448px" />
+                            {previewFor.source === 'ai' && <div className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white">AI 生成</div>}
+                        </div>
+                    )}
+                    <VoiceReadout speak={previewFor?.body ? <SpeakButton text={String(previewFor.body)} /> : <span />}>
+                        <div className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700">
+                            {previewFor?.body || '这条内容还没有正文'}
+                        </div>
+                    </VoiceReadout>
+                    <div>{continueCreating(previewFor)}</div>
+                </div>
             </Modal>
         </div>
     );
