@@ -12,6 +12,16 @@ import { AiUsage, EngagementPlaceholder, FailureReasons, PublishStats, UserEngag
  * 数据分析：只用自有数据（发布任务、内容、AI 生成记录），时间按北京时间。
  * 原来整页是写死的假数据（爆款结论、互动率、涨粉、播放曲线）。
  */
+function PublishTimeHint() {
+    const [text, setText] = React.useState('样本不足');
+    React.useEffect(() => {
+        apiClient.get<any>('/analytics/publish-time').then((res) => {
+            setText(res?.available ? `${res.basis}` : '样本不足');
+        }).catch(() => setText('样本不足'));
+    }, []);
+    return <section className="rounded-2xl border border-zinc-200 bg-white p-5 text-sm"><h2 className="font-black">发布时间建议</h2><p className="mt-2 text-zinc-600">{text}</p></section>;
+}
+
 export default function AnalyticsPage() {
     const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
     const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -90,6 +100,7 @@ export default function AnalyticsPage() {
                     </div>
                     <EngagementPlaceholder engagement={overview.engagement} />
                     <UserEngagement data={overview.userEngagement} />
+                    <PublishTimeHint />
                 </>
             )}
         </div>

@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TeamService } from './team.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CreateTeamInviteDto, TeamInviteTokenDto } from './dto/team-invite.dto';
+import { sendOutbound } from './outbound-notify';
 
 @ApiTags('team')
 @Controller('team')
@@ -10,6 +11,16 @@ import { CreateTeamInviteDto, TeamInviteTokenDto } from './dto/team-invite.dto';
 @ApiBearerAuth()
 export class TeamController {
   constructor(private readonly teamService: TeamService) {}
+
+  @Post('notifications/dispatch')
+  @ApiOperation({ summary: '周报或审批提醒。未配置邮件/短信时不发送' })
+  dispatchNotice(@Body() body: { kind?: 'weekly' | 'approval'; to?: string; optedOut?: boolean }) {
+    return sendOutbound({
+      channel: 'email',
+      kind: body?.kind === 'approval' ? 'approval' : 'weekly',
+      to: String(body?.to ?? ''),
+    }, Boolean(body?.optedOut));
+  }
 
   @Get('members')
   @ApiOperation({ summary: '获取团队成员' })

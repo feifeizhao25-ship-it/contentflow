@@ -10,6 +10,7 @@ import { AI_HOLD_TOKENS } from './ai-holds';
 import { normalizeIdempotencyKey } from '../system/usage.service';
 import { ComplianceService, globalReviewHint } from './compliance.service';
 import { ProvenanceService } from '../../common/provenance/provenance.service';
+import { planCoverCarousel } from './cover-carousel';
 
 @ApiTags('ai')
 @UseInterceptors(AiConcurrencyInterceptor)
@@ -229,6 +230,18 @@ export class AIController {
   @ApiOperation({ summary: 'AI 视频（配额已写入套餐，服务未开通）' })
   async generateVideo() {
     this.allowance.videoUnavailable();
+  }
+
+  @Post('generate/carousel')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '封面轮播 3 到 9 张。未配置出图时不占额度' })
+  generateCarousel(@Body() body: { count?: number }) {
+    const count = Number(body?.count);
+    if (!Number.isInteger(count) || count < 3 || count > 9) throw new BadRequestException('轮播需要 3 到 9 张');
+    const plan = planCoverCarousel(count, this.aiService.imageGenerationConfigured());
+    if (!plan.available) return plan;
+    return { ...plan, notice: '出图已配置，每张会计入图片额度' };
   }
 
   @Post('generate/image')

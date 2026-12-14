@@ -4,6 +4,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AnalyticsService } from './analytics.service';
 import { normalizeLang } from './own-data-overview';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { suggestPublishHour } from './publish-time';
 
 @ApiTags('analytics')
 @Controller('analytics')
@@ -43,6 +44,18 @@ export class AnalyticsController {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Export-Truncated', report.truncated ? '1' : '0');
     res.status(200).send(report.body);
+  }
+
+  @Get('publish-time')
+  @ApiOperation({ summary: '发布时间建议。样本不足 20 条时不给建议' })
+  async publishTime(@Request() req: any) {
+    const overview = await this.analyticsService.getOverview(req.user.tenantId);
+    const samples = (overview.userEngagement.rows as Array<{ views: number; saves: number; recordedAt?: string | null }>).map((row) => ({
+      hour: Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' }).format(new Date(row.recordedAt || Date.now()))),
+      views: row.views,
+      saves: row.saves,
+    }));
+    return suggestPublishHour(samples);
   }
 
   @Post('engagement')

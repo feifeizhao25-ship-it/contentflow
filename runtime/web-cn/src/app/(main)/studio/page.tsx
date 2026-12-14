@@ -42,6 +42,38 @@ const PLATFORMS = [
   { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '🎓' },
 ];
 
+function CoverTemplate() {
+  const [count, setCount] = useState(3);
+  const [title, setTitle] = useState('');
+  return (
+    <section className="mt-4 rounded-2xl border border-zinc-200 p-3 text-sm">
+      <h3 className="font-bold">封面文字与轮播</h3>
+      <p className="text-xs text-zinc-500">叠字模板不调用模型。生成配图未配置时显示待配置，配置后才计入图片额度。</p>
+      <Input className="mt-2" aria-label="封面上的标题" placeholder="叠在封面上的标题" value={title} onChange={(event) => setTitle(event.target.value)} />
+      <div className="mt-2 flex gap-2 overflow-x-auto">
+        {Array.from({ length: count }, (_, index) => (
+          <div key={index} className="flex h-28 w-24 shrink-0 items-end rounded-xl bg-zinc-100 p-2 text-xs">{title || '未填写标题'}</div>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-2">
+        <Button size="small" onClick={() => setCount((value) => Math.min(9, value + 1))}>增加一张</Button>
+        <Button size="small" onClick={() => setCount((value) => Math.max(3, value - 1))}>减少一张</Button>
+        <Button size="small" onClick={() => {
+          if (!title.trim()) { message.info('请先填写封面上的标题'); return; }
+          void apiClient.post<any>('/ai/generate/carousel', { count }).then(async (res) => {
+            if (!res?.available) { message.info(res?.notice || '待配置'); return; }
+            message.loading({ content: '正在生成轮播', key: 'carousel' });
+            for (let index = 0; index < count; index += 1) {
+              await apiClient.post('/ai/generate/image', { prompt: title });
+            }
+            message.success({ content: '轮播已生成，每张已计入图片额度', key: 'carousel' });
+          }).catch((error) => message.error({ content: safeErrorText(error, '待配置'), key: 'carousel' }));
+        }}>生成配图</Button>
+      </div>
+    </section>
+  );
+}
+
 function StudioContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -435,6 +467,24 @@ function StudioContent() {
           <div className="flex items-center gap-3">
             <Tag style={{ color: '#78350f', background: '#fef3c7', borderColor: '#d97706' }}>发布完成为核心目标</Tag>
             <Button onClick={() => router.push('/publish')}>查看发布中心</Button>
+            <label className="cursor-pointer rounded-md border border-zinc-300 px-3 py-1 text-sm">
+              导入文稿
+              <input className="sr-only" type="file" accept=".md,.txt,.docx" onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const finish = (payload: { text?: string; base64?: string }) => {
+                  void apiClient.post('/contents/import', { filename: file.name, ...payload }).then(() => message.success('已导入为草稿')).catch((error) => message.error(safeErrorText(error, '导入失败')));
+                };
+                if (file.name.toLowerCase().endsWith('.docx')) {
+                  file.arrayBuffer().then((buf) => {
+                    let binary = '';
+                    for (const byte of new Uint8Array(buf)) binary += String.fromCharCode(byte);
+                    finish({ base64: btoa(binary) });
+                  });
+                } else file.text().then((text) => finish({ text }));
+                event.target.value = '';
+              }} />
+            </label>
           </div>
         </div>
       </div>
@@ -518,6 +568,8 @@ function StudioContent() {
               />
             </div>
           </div>
+          <CoverTemplate />
+          <Button size="small" className="mt-3" onClick={() => void apiClient.post('/content-pack/title-scores', { titles }).then((res: any) => message.info(res?.disclaimer || '这是规则评分，不承诺流量')).catch((error) => message.error(safeErrorText(error, '请先准备 5 个标题')))}>给 5 个标题评分</Button>
           <Button
             type="primary"
             icon={<Sparkles className="w-4 h-4" />}
