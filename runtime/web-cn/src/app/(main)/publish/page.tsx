@@ -11,6 +11,25 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { EMPTY_PUBLISH_FILTER, downloadPublishLog, summarizeRetry, type PublishFilter } from '@/lib/publish-filter';
 
+function WechatTools() {
+    const [notice, setNotice] = React.useState('待配置');
+    const [comments, setComments] = React.useState<string[]>([]);
+    React.useEffect(() => {
+        apiClient.get<any>('/publish/wechat-mp/comments').then((res) => {
+            if (res?.available === false) setNotice(res.notice || '待配置');
+            else setComments((res?.comments ?? []).map((item: { content: string }) => item.content));
+        }).catch(() => setNotice('待配置'));
+    }, []);
+    return (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm">
+            <h2 className="font-bold">公众号数据与留言</h2>
+            <p className="mt-1 text-zinc-600">未配置公众号认证时显示待配置，数据改走人工回填。</p>
+            <p className="mt-2">{comments.length ? comments.join('；') : notice}</p>
+            <button type="button" className="mt-2 underline" onClick={() => void apiClient.post('/publish/wechat-mp/stats', {}).then((res: any) => setNotice(res?.available ? '已写入公众号接口数据' : `${res?.notice || '待配置'}，请人工回填`)).catch(() => setNotice('待配置，请人工回填'))}>拉取阅读与分享</button>
+        </section>
+    );
+}
+
 export default function PublishPage() {
     const [filter, setFilter] = useState<PublishFilter>(EMPTY_PUBLISH_FILTER);
     const [reloadKey, setReloadKey] = useState(0);
@@ -84,6 +103,7 @@ export default function PublishPage() {
             <Alert type="info" showIcon message="各平台的发布方式" description={PUBLISH_CHANNEL_NOTICE} />
             <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
             <ComplianceReviewNotice />
+            <WechatTools />
 
             <TaskFilterBar
                 value={filter}

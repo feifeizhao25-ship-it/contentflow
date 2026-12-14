@@ -548,6 +548,24 @@ export class PublishService {
     });
   }
 
+  async recordWechatStats(tenantId: string, taskId: string, row: { views: number; shares: number; followers: number }) {
+    const task = await this.prisma.publishTask.findFirst({
+      where: { id: taskId, tenant_id: tenantId },
+      include: { platform_content: { select: { platform: true } } },
+    });
+    if (!task || task.platform_content?.platform !== 'wechat_mp') throw new NotFoundException('没有可回填的公众号任务');
+    return this.prisma.contentStats.create({
+      data: {
+        publish_task_id: taskId,
+        views: row.views,
+        shares: row.shares,
+        followers_gained: row.followers,
+        source: 'wechat_mp',
+        recorded_at: new Date(),
+      },
+    });
+  }
+
   async rescheduleTask(taskId: string, tenantId: string, userId: string, scheduledAt: string) {
     const at = new Date(scheduledAt);
     if (!Number.isFinite(at.getTime())) throw new BadRequestException('请选择有效的发布时间');

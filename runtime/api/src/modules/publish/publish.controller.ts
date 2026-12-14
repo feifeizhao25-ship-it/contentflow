@@ -28,6 +28,39 @@ export class PublishController {
     return this.publishService.channelStatus();
   }
 
+  @Get('wechat-mp/comments')
+  @ApiOperation({ summary: '公众号留言列表。未配置时返回待配置' })
+  async wechatComments(@Request() req: any) {
+    const { listWechatComments } = await import('./wechat-mp-comments');
+    return listWechatComments();
+  }
+
+  @Post('wechat-mp/comments/feature')
+  @ApiOperation({ summary: '精选公众号留言。仅所有者或管理员' })
+  async featureComment(@Request() req: any) {
+    const { mutateWechatComment } = await import('./wechat-mp-comments');
+    return mutateWechatComment('feature', req.user.role);
+  }
+
+  @Post('wechat-mp/comments/reply')
+  @ApiOperation({ summary: '回复公众号留言。仅所有者或管理员，未配置不发送' })
+  async replyComment(@Request() req: any) {
+    const { mutateWechatComment } = await import('./wechat-mp-comments');
+    return mutateWechatComment('reply', req.user.role);
+  }
+
+  @Post('wechat-mp/stats')
+  @ApiOperation({ summary: '拉取公众号阅读分享关注。接口不可用时提示改人工回填' })
+  async wechatStats(@Request() req: any, @Body() body: { taskId?: string; msgDataId?: string }) {
+    const { pullWechatArticleStats } = await import('./wechat-mp-stats');
+    const pulled = await pullWechatArticleStats({ msgDataId: body?.msgDataId });
+    if (!pulled.available) return { ...pulled, fallback: '人工回填' };
+    if (body?.taskId) {
+      await this.publishService.recordWechatStats(req.user.tenantId, body.taskId, pulled.row);
+    }
+    return { available: true, source: '公众号接口', row: pulled.row };
+  }
+
   @Post('wechat-mp')
   @ApiOperation({ summary: '微信公众号 freepublish（需企业主体认证）' })
   publishWechatMp(@Request() req: any, @Body() body: { contentId: string; mediaId?: string; riskAcknowledged?: boolean }) {

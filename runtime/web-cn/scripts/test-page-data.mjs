@@ -326,9 +326,11 @@ await check('爆款拆解：合规筛查逐项带中文标签，不再只显示 
   assert.deepEqual(clear[0], { heading: '合规筛查', lines: ['筛查结果：未命中规则', '评分：未调整'] });
 });
 
-await check('内容库：不再有点了必失败的「资产 / 生成复盘 / 复用 / 版本对比 / 回滚」；预览看正文；搜索接到后端', () => {
+await check('内容库：版本历史和回滚接到后端；不再有点了必失败的「资产 / 生成复盘 / 复用」；预览看正文；搜索接到后端', () => {
   const page = src('app/(main)/contents/page.tsx');
-  assert.doesNotMatch(page, /\/assets|\/versions|\/compare|\/clone|\/rollback|\/review\/generate|>资产<|生成复盘/);
+  assert.doesNotMatch(page, /\/assets|\/compare|\/clone|\/review\/generate|>资产<|生成复盘/);
+  assert.match(page, /\/contents\/\$\{record\.id\}\/versions/);
+  assert.match(page, /\/rollback/);
   assert.doesNotMatch(page, /window\.open\(record\.media_urls/);
   assert.match(page, /onClick=\{\(\) => setPreviewFor\(record\)\}>预览/);
   assert.match(page, /onSearch=\{\(value\) => fetchContents\(value\)\}/);

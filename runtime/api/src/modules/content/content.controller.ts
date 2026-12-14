@@ -32,6 +32,18 @@ export class ContentController {
     return this.contentService.reviewPolicy(req.user.tenantId, { sub: req.user.sub, role: req.user.role });
   }
 
+  @Get(':id/versions')
+  @ApiOperation({ summary: '内容版本历史' })
+  versions(@Param('id') id: string, @Request() req: any) {
+    return this.contentService.listVersions(id, req.user.tenantId);
+  }
+
+  @Post(':id/versions/:versionId/rollback')
+  @ApiOperation({ summary: '回滚到某个已保存版本' })
+  rollback(@Param('id') id: string, @Param('versionId') versionId: string, @Request() req: any) {
+    return this.contentService.rollbackVersion(id, req.user.tenantId, req.user.sub, versionId);
+  }
+
   @Get(':id/notes')
   @ApiOperation({ summary: '草稿批注（仅本工作区成员，经登录态隔离）' })
   notes(@Param('id') id: string, @Request() req: any) {
