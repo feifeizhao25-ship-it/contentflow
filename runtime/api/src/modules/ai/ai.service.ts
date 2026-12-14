@@ -603,7 +603,7 @@ export class AIService {
       klingSecret: '',
     }, overrides);
     if (!usable.length) {
-      this.logger.error(route === 'review' ? 'review route requires QWEN_API_KEY' : 'routed text has no domestic key');
+      this.logger.error(route === 'review' ? 'review route requires DASHSCOPE_API_KEY (deprecated alias QWEN_API_KEY)' : 'routed text has no domestic key');
       throw aiUnavailable(AI_NOT_CONFIGURED_MESSAGE, 'AI_NOT_CONFIGURED');
     }
     const failures: string[] = [];
@@ -1169,7 +1169,7 @@ ${content}
 
   private async generateImageDashScope(params: { prompt: string; size?: string; seed?: number }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount: number }> {
     if (!this.qwenApiKey) {
-      throw new Error('国内版图片生成使用通义万相，需要配置 QWEN_API_KEY（DashScope）');
+      throw new Error('国内版图片生成使用通义万相，需要配置 DASHSCOPE_API_KEY（已废弃别名 QWEN_API_KEY）');
     }
     const sizes: Record<string, string> = {
       '256x256': '512*512', '512x512': '512*512', '1024x1024': '1024*1024',

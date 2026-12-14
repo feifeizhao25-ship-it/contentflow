@@ -89,7 +89,7 @@ export function assertDomesticProviderConfigured(input: {
   if (input.localStub) return;
   if (String(input.qwenApiKey ?? '') || String(input.deepseekApiKey ?? '')) return;
   throw new Error(
-    'MARKET_REGION=cn 时必须配置 QWEN_API_KEY 或 DEEPSEEK_API_KEY 之一；' +
+    'MARKET_REGION=cn 时必须配置 DASHSCOPE_API_KEY 或 DEEPSEEK_API_KEY 之一（QWEN_API_KEY 是 DASHSCOPE_API_KEY 的已废弃别名）；' +
       '国内栈不接受境外模型供应商作为替代。',
   );
 }

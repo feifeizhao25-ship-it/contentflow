@@ -13,7 +13,7 @@
 | `ALIPAY_SELLER_ID` | 否 | 待主人定 / 运维生成 |
 | `BANK_TRANSFER_ACCOUNT_NAME` | 否 | 待主人定 / 运维生成 |
 | `BANK_TRANSFER_ACCOUNT_NO` | 否 | 待主人定 / 运维生成 |
-| `CN_AIGC_PROVIDER_CODE` | 否 | 待主人定 / 运维生成 |
+| `CN_AIGC_PROVIDER_CODE` | 否 | 注入容器 `AIGC_PROVIDER_CODE`。AI 生成内容隐式标识的服务提供者编码：写入 `provider_code` 和 GB 45438-2025 的 `ContentProducer`。留空则为空，不编造。具体填哪种编号待确认（代码注释举例为统一社会信用代码，仓库不写死） |
 | `CN_ALIYUN_SMS_ACCESS_KEY_ID` | 否 | 待主人定 / 运维生成 |
 | `CN_ALIYUN_SMS_ACCESS_KEY_SECRET` | 否 | 待主人定 / 运维生成 |
 | `CN_ALIYUN_SMS_SIGN_NAME` | 否 | 待主人定 / 运维生成 |
@@ -39,8 +39,11 @@
 | `CN_WEBHOOK_ENCRYPTION_KEY` | 否 | 待主人定 / 运维生成 |
 | `DEEPSEEK_API_KEY` | 否 | 待主人定 / 运维生成 |
 | `IMAGE_TAG` | 是 | 待主人定 / 运维生成 |
-| `QWEN_API_KEY` | 否 | 待主人定 / 运维生成 |
-| `REDIS_PASSWORD` | 否 | 待主人定 / 运维生成 |
+| `DASHSCOPE_API_KEY` | 否 | 百炼（DashScope）密钥的规范名。文本、通义万相、text-embedding-v4、qwen3-rerank 都读这一把 |
+| `QWEN_API_KEY` | 否 | 已废弃。只在 `DASHSCOPE_API_KEY` 与 `FENFAXIA_DASHSCOPE_API_KEY` 都为空时，当作同一把百炼密钥 |
+| `REDIS_PASSWORD` | 否 | 容器内变量名，由 `CN_REDIS_PASSWORD` 注入。cn.env 里不要再写一把同值的 `REDIS_PASSWORD` |
+| `WECHAT_MP_APP_ID` | 否 | 微信公众号 AppId。与 `WECHAT_MP_APP_SECRET` 同时配置才走 freepublish；缺一则不能代发 |
+| `WECHAT_MP_APP_SECRET` | 否 | 微信公众号 AppSecret。只放服务器环境变量，不进仓库 |
 | `WECHAT_PAY_API_V3_KEY` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_APP_ID` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_MCH_ID` | 否 | 待主人定 / 运维生成 |
@@ -59,7 +62,74 @@
 | MINIMAX_API_KEY | 空 | 国内版 AI 封面（image-01）与朗读（speech-2.8）。空 = 未开通，界面显示中文提示。只放服务器环境变量，不进仓库 |
 | CN_IMAGE_PROVIDER / CN_TTS_PROVIDER | minimax | 设为 off 关闭 |
 | MINIMAX_TTS_VOICE | female-shaonv | 音色（草稿，待主人定） |
-| CN_VIDEO_PROVIDER | 空 | 视频模型开关，服务商待主人定；空 = 界面显示「视频生成服务尚未开通」 |
+| CN_VIDEO_PROVIDER | 空 | 待确认。compose 会传入 api-cn，但当前运行时代码没有读取它。工作室页的「视频生成服务尚未开通」是页面里的固定句子，不看这个变量 |
 | CN_PLATFORM_BINDING_ENABLED | 0 | 平台授权开通后设 1 |
 | KNOWLEDGE_REFRESH_ENABLED | 0 | 知识自动更新定时任务 |
 | KNOWLEDGE_REVIEWER_EMAILS | 空 | 审核台 /knowledge-review 的访问名单（草稿，待主人定） |
+
+
+## 2026-12-14 变量名对齐
+
+值仍然只放服务器 `/etc/fenfaxia/cn.env`。示例文件里这些名字都是空的，或写成 `<填写>` 的占位，没有真实密钥。
+
+### 百炼密钥
+
+规范名是 `DASHSCOPE_API_KEY`。代码（`bailianApiKey`）按下面顺序取第一把非空值：
+
+1. `FENFAXIA_DASHSCOPE_API_KEY`（产品服务器单独的一把，有则优先）
+2. `DASHSCOPE_API_KEY`（规范名）
+3. `QWEN_API_KEY`（已废弃别名）
+
+三把都空时，text-embedding-v4 与 qwen3-rerank 不请求百炼：向量用本地哈希，重排用字面重叠。合规资料检索里的 BM25 不读这把密钥。
+
+`CN_AIGC_PROVIDER_CODE` 的含义见上表。它不是模型密钥。具体编号待确认，不要在仓库里填统一社会信用代码或其他备案号。
+
+### 本轮补进 compose 与示例的变量
+
+「读取」是容器内变量名。cn.env 与下表「变量」列相同，除非注明了宿主名。
+
+| 变量 | 读取位置 | compose | 说明 |
+| --- | --- | --- | --- |
+| `DASHSCOPE_API_KEY` | `runtime/api` `bailianApiKey`、`ai.service.ts` | api-cn | 百炼规范名 |
+| `FENFAXIA_DASHSCOPE_API_KEY` | 同上，优先于规范名 | api-cn | 产品服务器别名。留空则忽略 |
+| `QWEN_API_KEY` | 同上，最后才用 | api-cn | 已废弃别名 |
+| `FENFAXIA_DEEPSEEK_API_KEY` | `resolveFenfaxiaKeys` | api-cn | 有值时优先于 `DEEPSEEK_API_KEY` |
+| `ARK_API_KEY` / `FENFAXIA_ARK_API_KEY` | 同上 | api-cn | 方舟。`FENFAXIA_` 优先。都空则不用方舟 |
+| `KLING_ACCESS_KEY` / `KLING_SECRET_KEY` | 同上 | api-cn | 可灵。对应的 `FENFAXIA_KLING_*` 优先 |
+| `FENFAXIA_KLING_API_BASE` | `ai.service.ts` | api-cn | 留空则不调用可灵。只接受 https 且主机在境内后缀内 |
+| `WECHAT_MP_APP_ID` / `WECHAT_MP_APP_SECRET` | `wechat-mp-freepublish.ts`、`manual-publish.ts` | api-cn | 公众号 freepublish。缺一则不能代发 |
+| `CN_ALIYUN_SMS_ENDPOINT` | 容器名 `ALIYUN_SMS_ENDPOINT` | api-cn | 留空用代码默认。非 https 或非 `*.aliyuncs.com` 视为未配置 |
+| `MINIMAX_API_BASE` / `MINIMAX_IMAGE_MODEL` / `MINIMAX_TTS_MODEL` | `minimax-provider.ts` | api-cn | 留空用代码默认，不在这里写模型名 |
+| `KNOWLEDGE_REFRESH_CRON` / `KNOWLEDGE_REFRESH_DIR` / `KNOWLEDGE_REFRESH_WATCHLIST` / `RAG_POLICY_DIR` | 知识更新 | api-cn | 留空用代码默认路径和每周一 04:00 |
+| `DEVELOPER_SURFACE_ENABLED` | api 与 web-cn | api-cn、web-cn | 只有字面值 `true` 才打开开发者页 |
+| `DEVELOPER_API_KEYS_ENABLED` | `api-key.service.ts` | api-cn | 只有字面值 `true` 才允许创建密钥 |
+| `SENTRY_DSN` / `SENTRY_URL` | `runtime/web-cn` `instrumentation.ts`、`sentry-dsn.ts` | web-cn 运行时 | 两把都空则不上报。拒绝 sentry.io。`SENTRY_URL` 同时是构建参数 |
+| `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | `next.config.mjs`（仅构建） | web-cn 的 build args | 令牌留空则不上传 source map。不要写进运行环境 |
+| `NEXT_PUBLIC_SHOW_PENDING_LIBRARY` | `rule-library.ts`（构建时写入） | web-cn 的 build args | 只有 `true` 才显示待审核规则。留空 = 关闭 |
+| `COMPLIANCE_CANDIDATE_RULES` | `domestic-candidate-rules.ts` | api-cn | 只有 `preview` 才打开候选规则预览 |
+| `LIBRARY_FRESHNESS_ENABLED` / `LIBRARY_PROMOTE_GATE` / `LIBRARY_DATA_DIR` / `LIBRARY_SHOW_PENDING` | `runtime/api` library | api-cn | 默认关闭。留空保持关闭 |
+| `GROWTH_RAG_ENABLED` / `GROWTH_RAG_EVAL_PASSED` / `GROWTH_RAG_MIN_COVERAGE` | growth-rag | api-cn | 默认关闭。覆盖率留空则用代码默认 0.3 |
+| `GROWTH_EMBEDDING_PROVIDER` / `GROWTH_EMBEDDING_URL` / `GROWTH_RERANKER_PROVIDER` / `GROWTH_RERANKER_URL` | embedder、reranker | api-cn | 留空则不走 bge。有百炼密钥时走 text-embedding-v4 与 qwen3-rerank |
+| `GROWTHBOOK_ENABLED` / `GROWTHBOOK_API_HOST` / `GROWTHBOOK_CLIENT_KEY` | `growthbook.client.ts` | api-cn | 默认关闭 |
+| `BAIDU_PUSH_ENABLED` / `BAIDU_PUSH_SITE` / `BAIDU_PUSH_TOKEN` | `baidu-push.service.ts` | api-cn | 默认关闭 |
+| `GEO_MONITOR_ENABLED` | `geo-monitor.ts` | api-cn | 只有 `1` 才记录 |
+| `SIL_ENABLED` / `SIL_AUTO_PROMOTE_INTERNAL` / `SIL_RADAR_QUERIES` | self-improve | api-cn | 默认关闭 |
+| `POLICY_REVIEWERS` / `WECOM_CORP_ID` / `WECOM_AGENT_ID` / `WECOM_APP_SECRET` | `approval.ts` | api-cn | 审核人留空 = 无人可批准。不要在仓库里写姓名 |
+| `FENFAXIA_PUBLISH_RECEIVER_ENABLED` / `OPENCLAW_FENFAXIA_API_TOKEN` | template-page receiver | api-cn | 默认关闭。令牌不能与 JWT 等其他密钥相同 |
+| `FENFAXIA_BULK_MODEL` / `FENFAXIA_BULK_FALLBACK_MODEL` / `FENFAXIA_TITLE_MODEL` / `FENFAXIA_REVIEW_MODEL` | `ai.service.ts` | api-cn | 留空用代码里的模型 ID，不在 compose 里写死 |
+| `AI_MAX_CONCURRENT_PER_TENANT` | `ai-concurrency.interceptor.ts` | api-cn | 留空则每租户并发 2 |
+| `AUTH_THROTTLE_PER_MIN` | `auth.controller.ts` | api-cn | 留空则邮箱登录每分钟 30 次。合法范围 1–300 |
+
+### 读了但没有透传空字符串
+
+这些变量代码会读，但 compose 若传入空字符串会盖掉代码默认值（变成空路径、0 元预算或空模型名）。因此不进 compose。要改时先让代码把空字符串当成未设置。
+
+| 变量 | 原因 |
+| --- | --- |
+| `JWT_EXPIRES_IN` | 空字符串会取代默认 `7d` |
+| `AI_TENANT_DAILY_BUDGET_CNY` | 空字符串会变成 0，盖掉默认 140。额度待运营确认，这里不改数字 |
+| `QWEN_MODEL` / `DEEPSEEK_MODEL` / `DASHSCOPE_IMAGE_MODEL` / `DASHSCOPE_VIDEO_MODEL` / `ARK_IMAGE_MODEL` / `ARK_VIDEO_MODEL` / `DASHSCOPE_IMAGE_POLL_ATTEMPTS` / `DASHSCOPE_IMAGE_POLL_INTERVAL_MS` | 空字符串会盖掉代码默认 |
+| `SIL_DATA_DIR` / `SIL_APPROVAL_TIMEOUT_HOURS` / `SIL_MAX_PROPOSALS` / `SIL_BULK_MODEL` / `SIL_JUDGE_MODEL` / `SIL_EMBEDDING_MODEL` | 同上 |
+| `REDIS_DB` | 空字符串不是合法库号 |
+
+国内栈继续不注入 `OPENROUTER_*`、`FAL_API_KEY`、`C2PA_*`、`CN_IMAGE_TEST_*`、`AI_LOCAL_STUB`、`DEV_LOGIN_PASSWORD`、`USE_MOCK_REDIS`。
