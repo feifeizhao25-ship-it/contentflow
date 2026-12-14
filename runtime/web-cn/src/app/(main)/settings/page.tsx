@@ -500,6 +500,7 @@ export default function SettingsPage() {
                 <h1 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>管理设置</h1>
                 <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
                 <p style={{ marginTop: 8 }}><Link href="/persona">品牌人设与品牌资料</Link></p>
+                <p style={{ marginTop: 8 }}><Link href="/studio?onboarding=1">重新打开新手引导</Link></p>
             </div>
 
             <Card styles={{ body: { padding: '0 24px 24px' } }} style={{ borderRadius: 16 }}>

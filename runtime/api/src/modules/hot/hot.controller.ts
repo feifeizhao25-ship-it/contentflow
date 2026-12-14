@@ -1,6 +1,7 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { HotService } from './hot.service';
+import { TopicIdeaService } from './topic-idea.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 
 @ApiTags('hot')
@@ -8,11 +9,29 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class HotController {
-  constructor(private readonly hotService: HotService) {}
+  constructor(private readonly hotService: HotService, private readonly topics: TopicIdeaService) {}
 
   @Get('list')
   @ApiOperation({ summary: '获取热点榜单' })
   async getList(@Query('platform') platform: string, @Query('category') category?: string) {
     return this.hotService.getHotList(platform || 'xhs', category);
+  }
+
+  @Get('ideas')
+  @ApiOperation({ summary: '选题收集箱。只返回本租户保存的文字、链接和摘要，不抓取页面' })
+  ideas(@Request() req: any) {
+    return this.topics.list(req.user.tenantId);
+  }
+
+  @Post('ideas')
+  @ApiOperation({ summary: '添加选题。链接只保存 URL 和用户填写的摘要' })
+  addIdea(@Request() req: any, @Body() body: { text?: string; url?: string; summary?: string; tags?: string[]; priority?: string }) {
+    return this.topics.create(req.user.tenantId, req.user.sub, body ?? {});
+  }
+
+  @Post('ideas/:id/schedule')
+  @ApiOperation({ summary: '把选题排进某一天，生成日历占位前先记下日期' })
+  scheduleIdea(@Param('id') id: string, @Request() req: any, @Body() body: { scheduledOn?: string }) {
+    return this.topics.schedule(req.user.tenantId, id, String(body?.scheduledOn ?? ''));
   }
 }

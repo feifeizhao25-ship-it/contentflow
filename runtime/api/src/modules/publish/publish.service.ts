@@ -547,4 +547,68 @@ export class PublishService {
       data: { status: 'cancelled' },
     });
   }
+
+  async rescheduleTask(taskId: string, tenantId: string, userId: string, scheduledAt: string) {
+    const at = new Date(scheduledAt);
+    if (!Number.isFinite(at.getTime())) throw new BadRequestException('请选择有效的发布时间');
+    const task = await this.prisma.publishTask.findFirst({
+      where: { id: taskId, tenant_id: tenantId },
+      include: { platform_content: { select: { platform: true } } },
+    });
+    if (!task) throw new NotFoundException('任务不存在');
+    if (task.status === 'published' || task.status === 'manual_done') throw new BadRequestException('已发布的任务不能改期');
+    if (task.platform_account_id) {
+      const start = new Date(Math.floor(at.getTime() / 60000) * 60000);
+      const end = new Date(start.getTime() + 60000);
+      const clash = await this.prisma.publishTask.findFirst({
+        where: {
+          tenant_id: tenantId,
+          id: { not: taskId },
+          platform_account_id: task.platform_account_id,
+          scheduled_at: { gte: start, lt: end },
+          status: { notIn: ['cancelled', 'failed'] },
+        },
+      });
+      if (clash) throw new BadRequestException('同一账号在这一分钟已有任务');
+    }
+    const updated = await this.prisma.publishTask.update({ where: { id: taskId }, data: { scheduled_at: at } });
+    try {
+      await (this.prisma as any).activityLog.create({
+        data: { tenant_id: tenantId, user_id: userId, action: 'publish.reschedule', resource_type: 'publish_task', resource_id: taskId, details: { scheduled_at: at.toISOString() } },
+      });
+    } catch { /* 审计写失败不阻断改期 */ }
+    return updated;
+  }
+
+  async createPlaceholder(tenantId: string, userId: string, input: { title?: string; platform?: string; scheduledAt?: string }) {
+    const title = String(input.title ?? '').trim().slice(0, 80);
+    const platform = String(input.platform ?? '').trim();
+    const at = new Date(String(input.scheduledAt ?? ''));
+    if (!title) throw new BadRequestException('请填写占位标题');
+    if (!platform) throw new BadRequestException('请选择平台');
+    if (!Number.isFinite(at.getTime())) throw new BadRequestException('请选择日期');
+    const content = await this.prisma.content.create({
+      data: { tenant_id: tenantId, created_by: userId, content_type: 'article', title, body: '', status: 'draft', source: 'manual' },
+    });
+    const platformContent = await this.prisma.platformContent.create({
+      data: { content_id: content.id, platform, title, body: '' },
+    });
+    const task = await this.prisma.publishTask.create({
+      data: {
+        tenant_id: tenantId,
+        content_id: content.id,
+        platform_content_id: platformContent.id,
+        created_by: userId,
+        publish_type: 'manual',
+        scheduled_at: at,
+        status: 'manual_pending',
+      },
+    });
+    try {
+      await (this.prisma as any).activityLog.create({
+        data: { tenant_id: tenantId, user_id: userId, action: 'publish.placeholder', resource_type: 'publish_task', resource_id: task.id, details: { title, platform } },
+      });
+    } catch { /* 审计写失败不阻断占位 */ }
+    return { id: task.id, title, platform, scheduledAt: at.toISOString() };
+  }
 }

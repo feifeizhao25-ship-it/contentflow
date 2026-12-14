@@ -12,6 +12,7 @@ import { AI_TEXT_LABEL } from '@/lib/ai-content-label';
 import { safeErrorText } from '@/lib/api-error';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 import { useRouter } from 'next/navigation';
+import { TopicInbox } from '@/components/hot/TopicInbox';
 import clsx from 'clsx';
 
 const { TextArea } = Input;
@@ -97,8 +98,11 @@ export default function HotPage() {
             </div>
 
             {!isLoading && hotTopics.length === 0 && (
-                <div className="rounded-3xl border border-dashed border-zinc-300 p-10 text-center text-zinc-500">
-                    {notice || '暂时没有可用的热点数据'}
+                <div className="space-y-4">
+                    <div className="rounded-3xl border border-dashed border-zinc-300 p-6 text-center text-zinc-500">
+                        {notice || '暂时没有可用的热点数据'}
+                    </div>
+                    <TopicInbox />
                 </div>
             )}
 

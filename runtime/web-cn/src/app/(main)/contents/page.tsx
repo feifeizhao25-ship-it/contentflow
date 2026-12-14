@@ -83,6 +83,8 @@ function ContentsContent() {
     const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; record?: any } | null>(null);
     const [draftTitle, setDraftTitle] = useState('');
     const [draftBody, setDraftBody] = useState('');
+    const [noteText, setNoteText] = useState('');
+    const [noteQuote, setNoteQuote] = useState('');
     const [editorCompliance, setEditorCompliance] = useState<ComplianceView | null>(null);
     const [saving, setSaving] = useState(false);
     React.useEffect(() => {
@@ -388,6 +390,7 @@ function ContentsContent() {
             render: (_, record: any) => (
                 <Space size={[4, 0]} wrap>
                     <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
+                <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
                     {continueCreating(record)}
                     {renderReviewActions(record)}
                     <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
@@ -460,6 +463,7 @@ function ContentsContent() {
             </div>
             <div className="mt-3 flex flex-wrap gap-x-1 border-t border-zinc-100 pt-2">
                 <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
+                <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
                 {continueCreating(record)}
                 {renderReviewActions(record)}
                 <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
@@ -569,9 +573,21 @@ function ContentsContent() {
                 <Input id="content-editor-title" className="mb-4" maxLength={200} value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="内容标题" />
                 <label className="mb-1 block text-sm text-zinc-600" htmlFor="content-editor-body">正文</label>
                 <VoiceField mic={<VoiceMicButton onFinal={(spoken) => setDraftBody((current) => appendVoice(current, spoken))} />}>
-                    <Input.TextArea id="content-editor-body" rows={10} value={draftBody} onChange={(e) => setDraftBody(e.target.value)} placeholder="正文内容" />
+                    <Input.TextArea id="content-editor-body" rows={10} value={draftBody} onChange={(e) => setDraftBody(e.target.value)} onMouseUp={(event) => {
+                        const selected = window.getSelection()?.toString().trim();
+                        if (selected) setNoteQuote(selected.slice(0, 200));
+                        else setNoteQuote((event.target as HTMLTextAreaElement).value.slice(0, 0));
+                    }} placeholder="正文内容" />
                 </VoiceField>
                 <p className="mt-2 text-xs text-zinc-600">{editorError && (draftTitle || draftBody) ? editorError : '保存后是草稿，点「提交审核」，审核通过后才能发布。'}</p>
+                {editor?.mode === 'edit' && editor.record?.status !== 'published' && (
+                    <div className="mt-3 space-y-2">
+                        <Input aria-label="批注引用的段落" placeholder="选中的段落" value={noteQuote} onChange={(e) => setNoteQuote(e.target.value)} />
+                        <Input.TextArea aria-label="批注" rows={2} placeholder="批注。要@成员时填写成员编号" value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+                        <Button onClick={() => void apiClient.post(`/contents/${editor.record.id}/notes`, { quote: noteQuote, note: noteText }).then(() => { message.success('批注已保存'); setNoteText(''); }).catch((error) => message.error(safeErrorText(error, '批注失败')))}>添加批注</Button>
+                    </div>
+                )}
+                {editor?.record?.status === 'published' && <p className="mt-2 text-xs text-zinc-500">已发布内容的批注只读。</p>}
                 {editorCompliance && (
                     <ComplianceResultView
                         view={editorCompliance}
