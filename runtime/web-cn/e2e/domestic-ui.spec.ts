@@ -183,6 +183,7 @@ test('国内版主要流程', async ({ page }, info) => {
   });
 
   await run('generate', async () => {
+    await page.getByRole('button', { name: /规则资料：待人工复核/ }).click();
     await expect(page.getByText('合规规则资料需要人工复核', { exact: true })).toBeVisible();
     await shot(page, info, 'admin-compliance-banner');
     await page.getByRole('button', { name: '一键生成文案包' }).click();

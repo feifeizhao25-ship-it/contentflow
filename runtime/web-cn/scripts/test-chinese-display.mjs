@@ -75,7 +75,7 @@ check('合规资料过期时，创作工作室显示「合规规则资料需要�
   assert.match(notice, /'\/ai\/compliance-sources\/status'/);
   assert.match(notice, /合规规则资料需要人工复核/);
   assert.match(notice, /needsReview/);
-  assert.match(read('src/app/(main)/studio/page.tsx'), /<ComplianceReviewNotice \/>/);
+  assert.match(read('src/app/(main)/studio/page.tsx'), /<ComplianceReviewNotice\b/);
 });
 
 if (failures) { console.error(`\n${failures} 项失败`); process.exit(1); }

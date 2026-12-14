@@ -15,11 +15,11 @@ const user = {
   phone: '138****5678',
   phone_verified: true,
   real_name_verified: false,
-  name: '林晓',
+  name: '测试用户',
   role: 'owner',
   tenant: {
     id: '22222222-2222-4222-8222-222222222222',
-    name: '林晓工作室',
+    name: '测试工作室',
     plan: 'pro',
   },
 };

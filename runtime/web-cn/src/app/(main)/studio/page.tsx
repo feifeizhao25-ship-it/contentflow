@@ -19,6 +19,7 @@ import { PlatformVariantsCard } from '@/components/ai-create/PlatformVariantsCar
 import { TodayCard } from '@/components/home/TodayCard';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
+import { PlatformPreviewBoard } from '@/components/preview/PlatformPreview';
 import { parseCompliance, type ComplianceView } from '@/lib/compliance-view';
 import { cleanDisplayedTitles, requestedTitleCount, titleStatusLabel, type TitleStatusText } from '@/lib/title-compliance';
 import { isManualPlatform, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
@@ -422,8 +423,9 @@ function StudioContent() {
         </div>
       </div>
 
+      <ComplianceReviewNotice highRisk={complianceView?.level === 'violation'} />
+
       <div className={clsx('flex flex-col gap-6', wizardStep !== 0 && 'hidden')}>
-        <ComplianceReviewNotice />
         <TodayCard />
         <LibraryHomeCard />
       </div>
@@ -526,7 +528,16 @@ function StudioContent() {
           </div>
           <Divider className="my-4" />
           {generationError && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{generationError}</div>}
-          {complianceView && <ComplianceResultView view={complianceView} />}
+          {complianceView && (
+            <ComplianceResultView
+              view={complianceView}
+              text={script}
+              onFixed={(next) => {
+                setScript(next.text);
+                setComplianceView(next.view);
+              }}
+            />
+          )}
           {coverError && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{coverError}</div>}
           {isGenerating ? (
             <Skeleton active paragraph={{ rows: 6 }} />
@@ -628,6 +639,12 @@ function StudioContent() {
                   </div>
                 </div>
               </div>
+              <PlatformPreviewBoard
+                platforms={selectedPlatforms}
+                content={script}
+                title={selectedTitle}
+                images={coverUrl ? [coverUrl] : []}
+              />
             </div>
           )}
         </Card>

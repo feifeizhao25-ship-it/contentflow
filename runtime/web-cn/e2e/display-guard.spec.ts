@@ -15,9 +15,9 @@ const user = {
   email: 'linxiao@example.com',
   phone: '138****5678',
   phone_verified: true,
-  name: '林晓',
+  name: '测试用户',
   role: 'owner',
-  tenant: { id: '22222222-2222-4222-8222-222222222222', name: '林晓工作室', plan: 'pro', plan_expires_at: '2026-11-02T00:00:00.000Z', limits: { max_accounts: 10, max_publishes_monthly: 100, max_storage_gb: 20 }, usage_stats: { accounts_count: 1, publishes_this_month: 1, storage_used_mb: 1 } },
+  tenant: { id: '22222222-2222-4222-8222-222222222222', name: '测试工作室', plan: 'pro', plan_expires_at: '2026-11-02T00:00:00.000Z', limits: { max_accounts: 10, max_publishes_monthly: 100, max_storage_gb: 20 }, usage_stats: { accounts_count: 1, publishes_this_month: 1, storage_used_mb: 1 } },
 };
 
 function payload(url: string) {
@@ -31,7 +31,7 @@ function payload(url: string) {
   if (path.startsWith('/analytics/overview')) return ok({ week: { publish: { total: 0, published: 0, failed: 0, inProgress: 0, manualPending: 0, manualDone: 0, cancelled: 0 }, ai: { generations: 0, byType: [], savedAsContent: 0, approvedOrPublished: 0 } }, month: { publish: { total: 0, published: 0, failed: 0, inProgress: 0, manualPending: 0, manualDone: 0, cancelled: 0 }, ai: { generations: 0, byType: [], savedAsContent: 0, approvedOrPublished: 0 } }, failureReasons: [], engagement: { available: false, message: '接通平台授权后显示', detail: '互动数据需要平台授权后才能看到。' } });
   if (path.startsWith('/hot/list')) return ok({ available: true, source: '本地热点样例', topics: [{ id: 'h1', topic: '秋天的读书笔记怎么写', heat: 128000, platform: 'xiaohongshu', prediction: 'rising', fetchedAt: '2026-10-23T08:00:00.000Z', source: '本地热点样例' }] });
   if (path.startsWith('/materials')) return ok([]);
-  if (path.startsWith('/team/members')) return ok([{ id: 'u1', name: '林晓', email: 'linxiao@example.com', role: 'owner', status: 'active', created_at: '2026-08-01T00:00:00.000Z' }]);
+  if (path.startsWith('/team/members')) return ok([{ id: 'u1', name: '测试用户', email: 'tester@example.com', role: 'owner', status: 'active', created_at: '2026-08-01T00:00:00.000Z' }]);
   if (path.startsWith('/team/activity')) return ok([{ id: 'l1', action: 'team.member_removed', resource_type: 'user', user_id: 'actor', created_at: '2026-10-27T02:15:00.000Z' }]);
   if (path.startsWith('/ai/compliance-sources/status')) return ok({ needsReview: false });
   if (path.startsWith('/developer/webhooks')) return { status: 403, contentType: 'application/json', body: JSON.stringify({ success: false, error: { message: '对外通知仅商务版套餐可用' } }) };
