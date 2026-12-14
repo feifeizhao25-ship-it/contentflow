@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button } from 'antd';
 import { apiClient } from '@/lib/api-client';
+import { safeErrorText } from '@/lib/api-error';
 
 interface Pack {
   platformName: string;
@@ -23,7 +24,7 @@ export default function HandoffPage() {
     const token = params?.token;
     if (!token) return;
     apiClient.get<{ pack: Pack }>(`/publish/handoff/${token}`).then((res) => setPack(res.pack)).catch((err) => {
-      setError(err instanceof Error && /失效|无效/.test(err.message) ? err.message : '链接已失效，请回到电脑上重新打开交接包');
+      setError(safeErrorText(err, '链接已失效，请回到电脑上重新打开交接包'));
     });
   }, [params]);
 
