@@ -3,11 +3,11 @@
 import { useState } from 'react';
 
 const users = [
-  { name: '林晓｜知识博主', goal: '稳定更新并提高收藏', platform: '小红书', skill: '选题与笔记结构' },
-  { name: '陈峰｜本地商家', goal: '把到店活动讲明白', platform: '抖音', skill: '短视频脚本' },
-  { name: '周宁｜品牌运营', goal: '减少跨平台返工', platform: '微信＋微博', skill: '平台适配' },
-  { name: '唐悦｜机构负责人', goal: '缩短团队审核时间', platform: '全渠道', skill: '审核与合规' },
-  { name: '何川｜行业分析师', goal: '输出有依据的解读', platform: '知乎', skill: '来源核验' },
+  { id: 'A', name: '用户 A', goal: '稳定更新并提高收藏', platform: '小红书', skill: '选题与笔记结构' },
+  { id: 'B', name: '用户 B', goal: '把到店活动讲明白', platform: '抖音', skill: '短视频脚本' },
+  { id: 'C', name: '用户 C', goal: '减少跨平台返工', platform: '微信＋微博', skill: '平台适配' },
+  { id: 'D', name: '用户 D', goal: '缩短团队审核时间', platform: '全渠道', skill: '审核与合规' },
+  { id: 'E', name: '用户 E', goal: '输出有依据的解读', platform: '知乎', skill: '来源核验' },
 ];
 
 const week = [
@@ -36,7 +36,7 @@ export default function ExperienceWeekPage() {
       </header>
 
       <div className="grid gap-3 md:grid-cols-5">
-        {users.map((item, index) => <button key={item.name} onClick={() => setSelected(index)} className={`rounded-2xl border p-4 text-left transition ${selected === index ? 'border-indigo-500 bg-indigo-50 shadow-lg shadow-indigo-100' : 'border-zinc-200 bg-white hover:border-zinc-400'}`}><strong className="block text-sm text-zinc-900">{item.name}</strong><span className="mt-2 block text-xs leading-5 text-zinc-500">{item.goal}</span></button>)}
+        {users.map((item, index) => <button key={item.id} onClick={() => setSelected(index)} className={`rounded-2xl border p-4 text-left transition ${selected === index ? 'border-indigo-500 bg-indigo-50 shadow-lg shadow-indigo-100' : 'border-zinc-200 bg-white hover:border-zinc-400'}`}><strong className="block text-sm text-zinc-900">{item.name}</strong><span className="mt-2 block text-xs leading-5 text-zinc-500">{item.goal}</span></button>)}
       </div>
 
       <div className="flex flex-wrap gap-2">

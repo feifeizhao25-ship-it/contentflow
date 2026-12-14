@@ -20,6 +20,7 @@ import { contentCoverUrl, parseContentList } from '@/lib/page-data';
 import { safeErrorText } from '@/lib/api-error';
 import { CONTENT_STATUS_COLORS, contentStatusText, contentTypeText } from '@/lib/status-labels';
 import { MANUAL_PLATFORMS, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
+import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
 import { complianceFromError, parseCompliance, type ComplianceView } from '@/lib/compliance-view';
 import { FriendlyApiError } from '@/lib/api-client';
@@ -82,7 +83,31 @@ function ContentsContent() {
     const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; record?: any } | null>(null);
     const [draftTitle, setDraftTitle] = useState('');
     const [draftBody, setDraftBody] = useState('');
+    const [editorCompliance, setEditorCompliance] = useState<ComplianceView | null>(null);
     const [saving, setSaving] = useState(false);
+    React.useEffect(() => {
+        if (!editor) {
+            setEditorCompliance(null);
+            return;
+        }
+        const text = [draftTitle, draftBody].filter(Boolean).join('\n');
+        if (!text.trim()) {
+            setEditorCompliance(null);
+            return;
+        }
+        let cancelled = false;
+        const timer = window.setTimeout(() => {
+            apiClient.post('/ai/compliance/check', { text }).then((res) => {
+                if (!cancelled) setEditorCompliance(parseCompliance(res));
+            }).catch(() => {
+                if (!cancelled) setEditorCompliance(null);
+            });
+        }, 500);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [editor, draftTitle, draftBody]);
     const editorError = !draftTitle.trim() ? '请填写标题' : draftTitle.trim().length > 200 ? '标题不能超过 200 字' : !draftBody.trim() ? '请填写正文' : null;
     const openEditor = (mode: 'create' | 'edit', record?: any) => {
         setEditor({ mode, record });
@@ -444,7 +469,8 @@ function ContentsContent() {
 
     return (
         <div className="min-w-0 px-0 sm:px-6">
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <ComplianceReviewNotice highRisk={compliance?.level === 'violation'} />
+            <div className="mb-6 mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                     <h1 className="m-0 whitespace-nowrap text-2xl font-bold">内容库管理</h1>
                     <Text type="secondary">管理您的所有 AI 创作与手动上传的内容</Text>
@@ -546,6 +572,28 @@ function ContentsContent() {
                     <Input.TextArea id="content-editor-body" rows={10} value={draftBody} onChange={(e) => setDraftBody(e.target.value)} placeholder="正文内容" />
                 </VoiceField>
                 <p className="mt-2 text-xs text-zinc-600">{editorError && (draftTitle || draftBody) ? editorError : '保存后是草稿，点「提交审核」，审核通过后才能发布。'}</p>
+                {editorCompliance && (
+                    <ComplianceResultView
+                        view={editorCompliance}
+                        text={[draftTitle, draftBody].filter(Boolean).join('\n')}
+                        contentId={editor?.mode === 'edit' && typeof editor.record?.id === 'string' ? editor.record.id : undefined}
+                        onFixed={(next) => {
+                            const title = draftTitle;
+                            const prefix = title ? `${title}\n` : '';
+                            if (prefix && next.text.startsWith(prefix)) setDraftBody(next.text.slice(prefix.length));
+                            else if (!title) setDraftBody(next.text);
+                            else {
+                                const splitAt = next.text.indexOf('\n');
+                                if (splitAt === -1) setDraftBody(next.text);
+                                else {
+                                    setDraftTitle(next.text.slice(0, splitAt));
+                                    setDraftBody(next.text.slice(splitAt + 1));
+                                }
+                            }
+                            setEditorCompliance(next.view);
+                        }}
+                    />
+                )}
             </Modal>
 
             <Modal

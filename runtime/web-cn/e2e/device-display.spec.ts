@@ -16,7 +16,7 @@ const ok = (data: unknown) => ({
 function payload(url: string) {
   const path = new URL(url).pathname.replace(/^\/api\/v1/, '');
   if (path.startsWith('/auth/profile') || path.startsWith('/users/me')) {
-    return ok({ user: { id: '11111111-1111-4111-8111-111111111111', email: 'linxiao@example.com', phone: '138****5678', phone_verified: true, name: '林晓', role: 'owner', tenant: { id: '22222222-2222-4222-8222-222222222222', name: '林晓工作室', plan: 'pro' } } });
+    return ok({ user: { id: '11111111-1111-4111-8111-111111111111', email: 'tester@example.com', phone: '138****5678', phone_verified: true, name: '测试用户', role: 'owner', tenant: { id: '22222222-2222-4222-8222-222222222222', name: '测试工作室', plan: 'pro' } } });
   }
   if (path.startsWith('/billing/subscription')) return ok({ plan: 'pro', aiTokens: { limit: 50000, used: 1000, remaining: 49000 }, limits: { max_accounts: 10 } });
   if (path.startsWith('/hot/list')) return ok({ available: true, source: '本地热点样例', topics: [{ id: 'h1', topic: '秋天的读书笔记怎么写', heat: 128000, platform: 'xiaohongshu', prediction: 'rising', fetchedAt: '2026-10-23T08:00:00.000Z', source: '本地热点样例' }] });

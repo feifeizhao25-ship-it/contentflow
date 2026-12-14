@@ -3,6 +3,24 @@ export interface ComplianceHitView {
   severity: 'block' | 'review';
   reason: string;
   label?: string;
+  matchedTerms?: string[];
+  source?: string;
+  sourceUrl?: string;
+  sourceRetrievedAt?: string;
+}
+
+export interface ComplianceSuggestionView {
+  id: string;
+  ruleId: string;
+  kind: 'local' | 'ai';
+  action: string;
+  label: string;
+  matchedText: string;
+  risk: 'block' | 'review';
+  clauseName: string;
+  sourceUrl: string;
+  checkedAt: string;
+  basisStatus: '待审核';
 }
 
 export interface ComplianceView {
@@ -16,18 +34,63 @@ export interface ComplianceView {
   rulesChecked?: number;
   /** 候选规则命中。待审核，不改变 passed，不能当成已经检查通过。 */
   candidateHits: ComplianceHitView[];
+  suggestions?: ComplianceSuggestionView[];
+}
+
+function textList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 }
 
 function asHits(value: unknown): ComplianceHitView[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((hit) => {
     if (!hit || typeof hit !== 'object') return [];
-    const reason = typeof (hit as { reason?: unknown }).reason === 'string' ? (hit as { reason: string }).reason : '';
+    const row = hit as Record<string, unknown>;
+    const reason = typeof row.reason === 'string' ? row.reason : '';
     if (!reason.trim()) return [];
-    const severity = (hit as { severity?: unknown }).severity === 'block' ? 'block' : 'review';
-    const ruleId = typeof (hit as { ruleId?: unknown }).ruleId === 'string' ? (hit as { ruleId: string }).ruleId : '';
-    const label = typeof (hit as { label?: unknown }).label === 'string' ? (hit as { label: string }).label.trim() : '';
-    return [{ ruleId, severity, reason, ...(label ? { label } : {}) }];
+    const severity = row.severity === 'block' ? 'block' : 'review';
+    const ruleId = typeof row.ruleId === 'string' ? row.ruleId : '';
+    const label = typeof row.label === 'string' ? row.label.trim() : '';
+    const matchedTerms = textList(row.matchedTerms);
+    const source = typeof row.source === 'string' ? row.source : '';
+    const sourceUrl = typeof row.sourceUrl === 'string' ? row.sourceUrl : '';
+    const sourceRetrievedAt = typeof row.sourceRetrievedAt === 'string' ? row.sourceRetrievedAt : '';
+    return [{
+      ruleId,
+      severity,
+      reason,
+      ...(label ? { label } : {}),
+      ...(matchedTerms.length ? { matchedTerms } : {}),
+      ...(source ? { source } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
+      ...(sourceRetrievedAt ? { sourceRetrievedAt } : {}),
+    }];
+  });
+}
+
+function asSuggestions(value: unknown): ComplianceSuggestionView[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const row = item as Record<string, unknown>;
+    if (row.basisStatus !== '待审核') return [];
+    const label = typeof row.label === 'string' ? row.label.trim() : '';
+    const id = typeof row.id === 'string' ? row.id : '';
+    if (!id || !label) return [];
+    return [{
+      id,
+      ruleId: typeof row.ruleId === 'string' ? row.ruleId : '',
+      kind: row.kind === 'ai' ? 'ai' : 'local',
+      action: typeof row.action === 'string' ? row.action : '',
+      label,
+      matchedText: typeof row.matchedText === 'string' ? row.matchedText : '',
+      risk: row.risk === 'block' ? 'block' : 'review',
+      clauseName: typeof row.clauseName === 'string' ? row.clauseName : '',
+      sourceUrl: typeof row.sourceUrl === 'string' && /^https:\/\//i.test(row.sourceUrl) ? row.sourceUrl : '',
+      checkedAt: typeof row.checkedAt === 'string' ? row.checkedAt : '',
+      basisStatus: '待审核',
+    }];
   });
 }
 
@@ -54,6 +117,7 @@ export function parseCompliance(payload: unknown): ComplianceView | null {
     notChecked,
     ...(Number.isInteger(rulesChecked) ? { rulesChecked } : {}),
     candidateHits: asHits((raw as { candidateHits?: unknown }).candidateHits),
+    suggestions: asSuggestions((raw as { suggestions?: unknown }).suggestions),
   };
 }
 

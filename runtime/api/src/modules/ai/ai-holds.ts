@@ -13,5 +13,6 @@ export const AI_HOLD_TOKENS = {
   titles: 2000,
   viral: 4000,
   content_pack: 10000,
+  compliance_rewrite: 2000,
   image: IMAGE_TOKEN_EQUIVALENT,
 } as const;
