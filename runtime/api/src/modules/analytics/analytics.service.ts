@@ -13,6 +13,8 @@ import {
 import { weeklySheets } from './weekly-report';
 import { buildPdf } from './pdf';
 import { buildXlsx } from './xlsx';
+import { engagementTakeaway, type EngagementSample } from './engagement-takeaways';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 @Injectable()
 export class AnalyticsService {
@@ -138,7 +140,63 @@ export class AnalyticsService {
         .sort((a, b) => b.count - a.count)
         .slice(0, 5),
       engagement: engagementUnavailable(lang),
+      userEngagement: await this.userEngagement(tenantId, undefined, lang === 'en' ? 'en' : 'zh'),
     };
+  }
+
+  private async userEngagement(tenantId: string, range?: { start: Date; end: Date }, lang: 'zh' | 'en' = 'zh') {
+    const findMany = this.prisma.contentStats?.findMany;
+    if (!findMany) return { rows: [] as EngagementSample[], takeaway: engagementTakeaway([], lang) };
+    try {
+      const rows = await findMany({
+        where: {
+          source: { in: ['user', 'wechat_mp'] },
+          publish_task: { tenant_id: tenantId },
+          ...(range ? { recorded_at: { gte: range.start, lt: range.end } } : {}),
+        },
+        select: {
+          views: true, likes: true, comments: true, saves: true, shares: true, followers_gained: true, source: true, recorded_at: true,
+          publish_task: { select: { platform_content: { select: { platform: true } } } },
+        },
+        orderBy: { recorded_at: 'desc' },
+        take: 200,
+      });
+      const samples: EngagementSample[] = rows.map((row: any) => ({
+        platform: row.publish_task?.platform_content?.platform || '未标明平台',
+        views: row.views, likes: row.likes, comments: row.comments, saves: row.saves, shares: row.shares, followers: row.followers_gained,
+        source: row.source === 'wechat_mp' ? 'wechat_mp' : 'user',
+        recordedAt: row.recorded_at ? new Date(row.recorded_at).toISOString() : null,
+      }));
+      return { rows: samples, takeaway: engagementTakeaway(samples, lang) };
+    } catch {
+      return { rows: [] as EngagementSample[], takeaway: engagementTakeaway([], lang) };
+    }
+  }
+
+  async recordUserEngagement(tenantId: string, taskId: string, input: Record<string, unknown>) {
+    const task = await this.prisma.publishTask.findFirst({
+      where: { id: taskId, tenant_id: tenantId, status: { in: ['manual_done', 'published'] } },
+    });
+    if (!task) throw new NotFoundException('没有可回填的已发布任务');
+    const field = (key: string) => {
+      if (input[key] == null || input[key] === '') return 0;
+      const n = Number(input[key]);
+      if (!Number.isInteger(n) || n < 0 || n > 1_000_000_000) throw new BadRequestException('请填写非负整数');
+      return n;
+    };
+    return this.prisma.contentStats.create({
+      data: {
+        publish_task_id: taskId,
+        views: field('views'),
+        likes: field('likes'),
+        comments: field('comments'),
+        saves: field('saves'),
+        shares: field('shares'),
+        followers_gained: field('followers'),
+        source: 'user',
+        recorded_at: new Date(),
+      },
+    });
   }
 
   /**
@@ -195,6 +253,7 @@ export class AnalyticsService {
         created_at: row.created_at,
       })),
       engagementNote: overview.engagement.detail,
+      userEngagement: (await this.userEngagement(tenantId, windows.week, lang === 'en' ? 'en' : 'zh')).rows,
       truncated,
     });
     return { sheets, truncated };

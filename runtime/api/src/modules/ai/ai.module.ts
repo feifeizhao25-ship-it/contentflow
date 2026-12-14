@@ -13,9 +13,10 @@ import { RagPolicyService } from './rag-policy.service';
 import { AiAllowanceService } from './ai-allowance.service';
 import { ComplianceSourcesController } from './compliance-sources.controller';
 import { ComplianceCheckController } from './compliance-check.controller';
+import { PersonaModule } from '../persona/persona.module';
 
 @Module({
-  imports: [QueueModule, SystemModule, ProvenanceModule],
+  imports: [QueueModule, SystemModule, ProvenanceModule, PersonaModule],
   providers: [AIService, AiAllowanceService, ContentPackService, ComplianceService, RagPolicyService, KnowledgeRefreshService],
   controllers: [AIController, ContentPackController, ComplianceSourcesController, ComplianceCheckController, KnowledgeRefreshController],
   exports: [AIService, AiAllowanceService, ContentPackService, RagPolicyService],

@@ -1,10 +1,16 @@
-import { Controller, Post, Body, UseGuards, UseInterceptors, Request, Headers } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Headers, Optional, Post, Request, UseGuards, UseInterceptors } from '@nestjs/common';
 import { AiConcurrencyInterceptor } from './ai-concurrency.interceptor';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ContentPackService } from './content-pack.service';
 import { GenerateContentPackDto } from './dto/generate-content-pack.dto';
 import { normalizeIdempotencyKey } from '../system/usage.service';
+import { adaptOnePlatform, retoneText, type VariantTone } from './variant-edit';
+import { textRewriteConfigured } from './compliance-fix';
+import { AiAllowanceService } from './ai-allowance.service';
+import { AIService } from './ai.service';
+import { AI_HOLD_TOKENS } from './ai-holds';
+import { labelAiGeneratedText } from '../../common/ai-content-label';
 
 @ApiTags('ai')
 @ApiBearerAuth()
@@ -12,7 +18,11 @@ import { normalizeIdempotencyKey } from '../system/usage.service';
 @UseInterceptors(AiConcurrencyInterceptor)
 @Controller('content-pack')
 export class ContentPackController {
-    constructor(private readonly contentPackService: ContentPackService) { }
+    constructor(
+        private readonly contentPackService: ContentPackService,
+        @Optional() private readonly allowance?: AiAllowanceService,
+        @Optional() private readonly ai?: AIService,
+    ) { }
 
     @Post('generate')
     @ApiOperation({ summary: '生成完整内容包 (标题x10 + 脚本)' })
@@ -20,5 +30,54 @@ export class ContentPackController {
     @ApiResponse({ status: 403, description: '额度不足' })
     async generate(@Request() req: any, @Body() dto: GenerateContentPackDto, @Headers('idempotency-key') idempotencyKey?: string) {
         return this.contentPackService.generatePack(req.user.tenantId, dto, req.user.sub, normalizeIdempotencyKey(idempotencyKey));
+    }
+
+    @Post('adapt')
+    @ApiOperation({ summary: '按平台规则改写正文（不调用模型，不扣额度）' })
+    adapt(@Body() body: { body?: string; platforms?: string[]; topic?: string }) {
+        const text = String(body?.body ?? '').slice(0, 20000);
+        if (!text.trim()) throw new BadRequestException('请先准备正文');
+        const platforms = Array.isArray(body?.platforms) && body.platforms.length ? body.platforms.map(String).slice(0, 7) : ['xhs'];
+        return {
+            variants: [...new Set(platforms)].map((platform) => adaptOnePlatform(text, platform, String(body?.topic ?? ''))),
+            chargedTokens: 0,
+            notice: '改写规则不是平台官方规则',
+        };
+    }
+
+    @Post('regenerate-platform')
+    @ApiOperation({ summary: '只重写一个平台。模型未配置时按规则改写且不扣额度' })
+    async regenerate(
+        @Request() req: any,
+        @Body() body: { body?: string; platform?: string; topic?: string; tone?: VariantTone; requestId?: string },
+    ) {
+        const text = String(body?.body ?? '').slice(0, 20000);
+        const platform = String(body?.platform ?? '').trim();
+        if (!text.trim() || !platform) throw new BadRequestException('请提供正文和平台');
+        const tone = body?.tone === 'colloquial' || body?.tone === 'professional' || body?.tone === 'shorter' ? body.tone : undefined;
+        const local = adaptOnePlatform(tone ? retoneText(text, tone) : text, platform, String(body?.topic ?? ''), undefined);
+        if (!textRewriteConfigured(process.env) || !this.allowance || !this.ai || !req?.user?.tenantId) {
+            return { variant: local, chargedTokens: 0, notice: '待配置' };
+        }
+        const toneLine = tone === 'colloquial' ? '语气更口语' : tone === 'professional' ? '语气更专业' : tone === 'shorter' ? '更短' : '保持原意';
+        const generated = await this.allowance.withReservation({
+            tenantId: req.user.tenantId,
+            kind: 'platform_variant',
+            holdTokens: AI_HOLD_TOKENS.compliance_rewrite,
+            idempotencyKey: normalizeIdempotencyKey(body?.requestId),
+            run: async () => {
+                const result = await this.ai!.generateText({
+                    prompt: `只改写下面这一段，用于一个平台。${toneLine}。不要新增事实、数字或人物。只输出正文。\n${text}`,
+                    maxTokens: 800,
+                    temperature: 0.3,
+                    route: 'bulk',
+                });
+                const content = labelAiGeneratedText(String(result.content ?? '').trim());
+                if (!content) throw new BadRequestException('没有返回可用正文');
+                const chargedTokens = result.usage?.total_tokens ?? 0;
+                return { tokens: chargedTokens, response: { text: content, chargedTokens } };
+            },
+        });
+        return { variant: adaptOnePlatform(generated.text, platform, String(body?.topic ?? '')), chargedTokens: generated.chargedTokens, notice: '' };
     }
 }

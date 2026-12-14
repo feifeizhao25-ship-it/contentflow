@@ -24,6 +24,7 @@ import {
     Alert,
 } from 'antd';
 import { message } from '@/lib/antd-app';
+import Link from 'next/link';
 import {
     UserOutlined,
     TeamOutlined,
@@ -47,7 +48,6 @@ import {
     saveProfile,
 } from '@/lib/account-service';
 import { logout } from '@/lib/session';
-import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
 import { describePlan, type PlanView } from '@/lib/page-data';
 import { passwordVisibilityIcon } from '@/components/a11y/password-icon';
@@ -499,6 +499,7 @@ export default function SettingsPage() {
             <div style={{ marginBottom: 24 }}>
                 <h1 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>管理设置</h1>
                 <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
+                <p style={{ marginTop: 8 }}><Link href="/persona">品牌人设与品牌资料</Link></p>
             </div>
 
             <Card styles={{ body: { padding: '0 24px 24px' } }} style={{ borderRadius: 16 }}>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Button, Empty, Input, Modal, Pagination, Skeleton, Tag } from 'antd';
+import { Button, Empty, Input, Modal, Pagination, QRCode, Skeleton, Tag } from 'antd';
 import { message } from '@/lib/antd-app';
 import {
     CheckCircleFilled,
@@ -119,6 +119,30 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     const [confirmTask, setConfirmTask] = useState<PublishTask | null>(null);
     const [postUrl, setPostUrl] = useState('');
     const [confirming, setConfirming] = useState(false);
+    const [handoff, setHandoff] = useState<{ title: string; body: string; hashtags: string[]; aiLabel: string | null; coverUrl: string | null; url: string } | null>(null);
+
+    const openHandoff = async (task: PublishTask) => {
+        try {
+            const res = await apiClient.post<any>(`/publish/tasks/${task.id}/handoff`, {});
+            if (res?.available === false) { message.info(res.notice || '待配置'); return; }
+            const pack = res.pack;
+            setHandoff({
+                title: pack.title || '',
+                body: pack.body || '',
+                hashtags: pack.hashtags || [],
+                aiLabel: pack.aiLabel,
+                coverUrl: pack.coverUrl,
+                url: `${window.location.origin}/p/${res.token}`,
+            });
+        } catch (error) {
+            message.error(safeErrorText(error, '交接包没有生成'));
+        }
+    };
+
+    const copyPiece = async (text: string) => {
+        await navigator.clipboard.writeText(text);
+        message.success('已复制');
+    };
 
     const loadKit = async (task: PublishTask): Promise<ManualKit> => {
         if (kits[task.id]) return kits[task.id];
@@ -189,6 +213,21 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
 
     return (
         <div className="space-y-3">
+            <Modal open={handoff !== null} title="人工发布交接包" footer={null} onCancel={() => setHandoff(null)}>
+                {handoff && (
+                    <div className="space-y-3 text-sm">
+                        <div><div className="font-bold">标题</div><p>{handoff.title || '未填写标题'}</p><Button size="small" onClick={() => void copyPiece(handoff.title)}>复制标题</Button></div>
+                        <div><div className="font-bold">正文</div><p className="whitespace-pre-wrap">{handoff.body}</p><Button size="small" onClick={() => void copyPiece(handoff.body)}>复制正文</Button></div>
+                        <div><div className="font-bold">话题</div><p>{handoff.hashtags.join(' ') || '没有话题'}</p><Button size="small" onClick={() => void copyPiece(handoff.hashtags.join(' '))}>复制话题</Button></div>
+                        {handoff.aiLabel && <div><div className="font-bold">显式标识</div><p>{handoff.aiLabel}</p><Button size="small" onClick={() => void copyPiece(handoff.aiLabel || '')}>复制标识</Button></div>}
+                        {handoff.coverUrl ? <a href={handoff.coverUrl} download>下载封面</a> : <p>没有封面</p>}
+                        <div>
+                            <p className="mb-2">手机扫码后可复制。链接 15 分钟后失效。</p>
+                            <QRCode value={handoff.url} />
+                        </div>
+                    </div>
+                )}
+            </Modal>
             <Modal
                 open={confirmTask !== null}
                 title="确认已手动发布"
@@ -250,6 +289,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                 {task.status === 'manual_pending' && (
                                     <>
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制素材包</Button>
+                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>交接包</Button>
                                         {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
                                         <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); setConfirmTask(task); setPostUrl(''); }}>我已手动发布</Button>

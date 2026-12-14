@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PublishService } from './publish.service';
 import { PublishController } from './publish.controller';
+import { PublishHandoffController } from './handoff.controller';
 import { QueueModule } from '../../queue/queue.module';
 import { TenantModule } from '../tenant/tenant.module';
 import { AdapterRegistry } from './adapters/adapter.registry';
@@ -24,7 +25,7 @@ const registryProvider = {
 @Module({
   imports: [QueueModule, TenantModule, DeveloperModule, AIModule],
   providers: [PublishService, PublishProcessor, BilibiliAdapter, DouyinAdapter, registryProvider],
-  controllers: [PublishController],
+  controllers: [PublishController, PublishHandoffController],
   exports: [PublishService],
 })
 export class PublishModule {}

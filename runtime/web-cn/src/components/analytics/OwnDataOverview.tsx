@@ -79,6 +79,27 @@ export function AiUsage({ period, label }: { period: AnalyticsPeriod; label: str
     );
 }
 
+export function UserEngagement({ data }: { data: AnalyticsOverview['userEngagement'] }) {
+    const rows = data?.rows ?? [];
+    return (
+        <section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-5">
+            <h2 className="text-base font-black">互动</h2>
+            <p className="mt-1 text-xs text-zinc-500">用户填写和接口返回分开标注。没有数据时不显示数字。</p>
+            {rows.length === 0 ? <p className="mt-3 text-sm text-zinc-500">还没有互动数据。</p> : (
+                <ul className="mt-3 space-y-2 text-sm">
+                    {rows.map((row, index) => (
+                        <li key={`${row.platform}-${index}`} className="break-words text-zinc-700">
+                            {row.platform} · {row.source} · 阅读 {row.views} · 点赞 {row.likes} · 评论 {row.comments} · 收藏 {row.saves} · 转发 {row.shares} · 涨粉 {row.followers}
+                            {row.recordedAt ? ` · ${row.recordedAt}` : ''}
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <p className="mt-3 text-sm font-bold">{data?.takeaway.message || '样本不足'}</p>
+        </section>
+    );
+}
+
 export function EngagementPlaceholder({ engagement }: { engagement: AnalyticsOverview['engagement'] }) {
     return (
         <section className="min-w-0 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 p-5">
