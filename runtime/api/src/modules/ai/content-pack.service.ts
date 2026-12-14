@@ -18,6 +18,7 @@ import { currentDatePromptLine, dropStaleYearTitles, fixWeekdayDates, WeekdayFix
 import { avoidTermsPromptBlock, sanitizeAvoidTerms } from './avoid-terms';
 import { firstGenerationAvoidanceLine } from '../../common/domestic-content-compliance';
 import { buildPositioning } from './positioning';
+import { brandPromptBlock, searchBrandChunks } from '../persona/brand-library';
 import { GROUNDING_NOTICE_EN, GROUNDING_NOTICE_ZH, groundClaims, materialPromptBlock } from './grounding';
 
 /** 客户端按 hooks / hashtags 计数。钩子取正文第一句，标签汇总各平台改写。 */
@@ -67,6 +68,25 @@ export class ContentPackService {
         return buildPositioning({ persona, topTitles }, isGlobalMarket());
     }
 
+    private async brandContext(tenantId: string, query: string) {
+        try {
+            const findMany = this.prisma?.brandChunk?.findMany;
+            if (!findMany) return { citations: [] as Array<{ chunkId: string; heading: string; excerpt: string }>, block: '' };
+            const rows = await findMany({
+                where: { tenant_id: tenantId },
+                select: { id: true, heading: true, content: true, tenant_id: true },
+                take: 200,
+            });
+            const citations = searchBrandChunks(query, rows.map((row: { id: string; tenant_id: string; heading: string; content: string }) => ({
+                id: row.id, tenantId: row.tenant_id, heading: row.heading, content: row.content,
+            })), tenantId);
+            return { citations, block: brandPromptBlock(citations) };
+        } catch (error) {
+            this.logger.warn(`brand lookup failed: ${(error as Error).message}`);
+            return { citations: [] as Array<{ chunkId: string; heading: string; excerpt: string }>, block: '' };
+        }
+    }
+
     async generatePack(tenantId: string, dto: GenerateContentPackDto, userId?: string, idempotencyKey?: string) {
         // Refuse prohibited requests before any budget check or token hold.
         // Global: fake reviews, fake followers, hidden AI labels, synthetic endorsements.
@@ -87,6 +107,8 @@ export class ContentPackService {
             // Step A: Headlines x 10
             const platformsStr = dto.platforms?.join(',') || mt('全渠道', 'all channels');
             const positioning = await this.loadPositioning(tenantId, dto.personaId);
+            const brand = await this.brandContext(tenantId, `${dto.topic}\n${dto.material ?? ''}`);
+            if (brand.block) positioning.promptBlock += brand.block;
             // B28：「按建议改写重试」——把上一版被拦下的用语写进提示词，让标题和正文都避开（结果仍要过同一道合规检查）。
             if (!isGlobalMarket()) positioning.promptBlock += firstGenerationAvoidanceLine();
             positioning.promptBlock += avoidTermsPromptBlock(sanitizeAvoidTerms(dto.avoidTerms), isGlobalMarket());
@@ -192,6 +214,7 @@ export class ContentPackService {
                     ...(weekdayFixes.length ? { weekday_corrections: weekdayFixes } : {}),
                     ...(promoUnsupplied.length ? { promo_claims: { unsupplied: promoUnsupplied, notice: isGlobalMarket() ? PROMO_NOTICE_EN : PROMO_NOTICE_ZH } } : {}),
                     positioning_used: { persona: positioning.used.persona, persona_name: positioning.used.personaName, top_titles: positioning.used.topTitles, reference_only: true },
+                    ...(brand.citations.length ? { brand_citations: brand.citations } : {}),
                     grounding: {
                         material_supplied: grounding.materialSupplied,
                         supported_by_material: grounding.supportedByMaterial,

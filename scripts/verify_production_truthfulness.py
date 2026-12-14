@@ -41,7 +41,6 @@ for route, destination in {
     "achievements": "/analytics",
     "monetization": "/pricing",
     "points": "/pricing",
-    "persona": "/studio",
     "video-studio": "/studio",
     "my-videos": "/studio",
 }.items():

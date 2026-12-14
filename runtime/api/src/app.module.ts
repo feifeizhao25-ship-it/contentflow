@@ -38,6 +38,7 @@ import { BillingModule } from './modules/billing/billing.module';
 
 // AI Module
 import { AIModule } from './modules/ai/ai.module';
+import { PersonaModule } from './modules/persona/persona.module';
 
 // Analytics Module
 import { AnalyticsModule } from './modules/analytics/analytics.module';
@@ -171,6 +172,7 @@ export function marketModulesFor(region: string | undefined) {
     PublishModule,
     BillingModule,
     AIModule,
+    PersonaModule,
     AnalyticsModule,
     TeamModule,
     MaterialsModule,

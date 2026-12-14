@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards, Request, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards, Request, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AnalyticsService } from './analytics.service';
@@ -43,6 +43,12 @@ export class AnalyticsController {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Export-Truncated', report.truncated ? '1' : '0');
     res.status(200).send(report.body);
+  }
+
+  @Post('engagement')
+  @ApiOperation({ summary: '回填已发布任务的互动数据，来源记为用户填写' })
+  recordEngagement(@Request() req: any, @Body() body: { taskId?: string; views?: number; likes?: number; comments?: number; saves?: number; shares?: number; followers?: number }) {
+    return this.analyticsService.recordUserEngagement(req.user.tenantId, String(body?.taskId ?? ''), body ?? {});
   }
 
   @Get('dashboard')

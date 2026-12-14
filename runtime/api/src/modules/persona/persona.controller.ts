@@ -39,4 +39,10 @@ export class PersonaController {
     async remove(@Param('id') id: string, @Request() req: any) {
         return this.personaService.remove(req.user.tenantId, id);
     }
+
+    @Post(':id/documents')
+    @ApiOperation({ summary: '上传品牌资料（txt、md、docx），切片后只供本租户检索' })
+    async addDocument(@Param('id') id: string, @Request() req: any, @Body() body: { filename?: string; text?: string; base64?: string }) {
+        return this.personaService.addDocument(req.user.tenantId, id, String(body?.filename ?? ''), { text: body?.text, base64: body?.base64 });
+    }
 }

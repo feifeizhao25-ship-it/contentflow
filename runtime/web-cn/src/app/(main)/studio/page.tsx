@@ -20,6 +20,8 @@ import { TodayCard } from '@/components/home/TodayCard';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
 import { PlatformPreviewBoard } from '@/components/preview/PlatformPreview';
+import { VariantBoard } from '@/components/ai-create/VariantBoard';
+import { highlightTerms } from '@/lib/variant-board';
 import { parseCompliance, type ComplianceView } from '@/lib/compliance-view';
 import { cleanDisplayedTitles, requestedTitleCount, titleStatusLabel, type TitleStatusText } from '@/lib/title-compliance';
 import { isManualPlatform, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
@@ -51,6 +53,9 @@ function StudioContent() {
   const [wizardStep, setWizardStep] = useState(0);
   const [style, setStyle] = useState<'professional' | 'humorous' | 'xhs_influencer' | 'cinematic' | 'storytelling'>('professional');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['xhs']);
+  const [personaId, setPersonaId] = useState<string>('');
+  const [personas, setPersonas] = useState<Array<{ id: string; name: string; banned_terms?: string }>>([]);
+  const [brandCitations, setBrandCitations] = useState<Array<{ chunkId: string; heading: string; excerpt: string }>>([]);
   const [titles, setTitles] = useState<string[]>([]);
   const [titleStatuses, setTitleStatuses] = useState<TitleStatusText[]>([]);
   const [selectedTitle, setSelectedTitle] = useState('');
@@ -74,6 +79,12 @@ function StudioContent() {
   const [publishType, setPublishType] = useState<'immediate' | 'scheduled'>('immediate');
   const [scheduledDate, setScheduledDate] = useState<dayjs.Dayjs | null>(null);
   const [scheduledTime, setScheduledTime] = useState<dayjs.Dayjs | null>(null);
+
+  useEffect(() => {
+    apiClient.get<Array<{ id: string; name: string; banned_terms?: string }>>('/persona').then((rows) => {
+      if (Array.isArray(rows)) setPersonas(rows);
+    }).catch(() => setPersonas([]));
+  }, []);
 
   useEffect(() => {
     setScheduledDate(dayjs());
@@ -193,6 +204,7 @@ function StudioContent() {
         topic,
         style,
         platform: selectedPlatforms[0] || 'xhs',
+        ...(personaId ? { personaId } : {}),
       });
 
       const articleData = articleRes?.data || articleRes;
@@ -200,6 +212,7 @@ function StudioContent() {
         throw new Error('没有收到有效正文，请重试；已有正文已保留');
       }
       setScript(articleData.content);
+      setBrandCitations(Array.isArray(articleData.brand_citations) ? articleData.brand_citations : []);
       setScriptIsAi(true);
       try {
         setComplianceView(parseCompliance(await apiClient.post('/ai/compliance/check', { text: articleData.content })));
@@ -471,6 +484,18 @@ function StudioContent() {
               />
             </div>
             <div>
+              <div className="text-xs text-zinc-700 mb-2">品牌人设</div>
+              <Select
+                aria-label="品牌人设"
+                allowClear
+                placeholder="不使用人设"
+                value={personaId || undefined}
+                onChange={(value) => setPersonaId(value || '')}
+                className="w-full"
+                options={personas.map((item) => ({ label: item.name, value: item.id }))}
+              />
+            </div>
+            <div>
               <div className="text-xs text-zinc-700 mb-2">风格偏好</div>
               <Select
                 id="studio-style"
@@ -582,6 +607,14 @@ function StudioContent() {
                   />
                 </VoiceField>
                 <div className="mt-2 flex justify-end md:hidden"><SpeakButton text={script} /></div>
+                {brandCitations.length > 0 && (
+                  <ul className="mt-2 text-xs text-zinc-600">
+                    {brandCitations.map((item) => <li key={item.chunkId}>引用：{item.heading} · {item.excerpt}</li>)}
+                  </ul>
+                )}
+                {highlightTerms(script, (personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)).some((part) => part.hit) && (
+                  <p className="mt-2 text-sm">{highlightTerms(script, (personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)).map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}</p>
+                )}
                 {hasFormula(script) && (
                   <section aria-label="公式预览" className="mt-3 rounded-xl border border-zinc-200 bg-white p-3">
                     <div className="mb-1 text-xs text-zinc-500">公式预览</div>
@@ -639,6 +672,7 @@ function StudioContent() {
                   </div>
                 </div>
               </div>
+              <VariantBoard topic={topic} platforms={selectedPlatforms} script={script} personaId={personaId || undefined} bannedTerms={(personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)} />
               <PlatformPreviewBoard
                 platforms={selectedPlatforms}
                 content={script}

@@ -394,6 +394,10 @@ export interface AnalyticsOverview {
   month: AnalyticsPeriod;
   failureReasons: Array<{ reason: string; count: number }>;
   engagement: { available: boolean; message: string; detail: string };
+  userEngagement?: {
+    rows: Array<{ platform: string; views: number; likes: number; comments: number; saves: number; shares: number; followers: number; source: string; recordedAt: string | null }>;
+    takeaway: { status: string; message: string };
+  };
 }
 
 const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
@@ -437,5 +441,17 @@ export function parseAnalyticsOverview(result: unknown): AnalyticsOverview | nul
       message: CJK_TEXT.test(String(engagement.message ?? '')) ? String(engagement.message) : '接通平台授权后显示',
       detail: CJK_TEXT.test(String(engagement.detail ?? '')) ? String(engagement.detail) : '',
     },
+    userEngagement: parseUserEngagement(payload.userEngagement),
   };
+}
+
+function parseUserEngagement(value: any): AnalyticsOverview['userEngagement'] {
+  const rows = asArray(value?.rows).map((row) => ({
+    platform: String(row.platform ?? ''),
+    views: num(row.views), likes: num(row.likes), comments: num(row.comments), saves: num(row.saves), shares: num(row.shares), followers: num(row.followers),
+    source: row.source === 'wechat_mp' ? '公众号接口' : row.source === 'user' ? '用户填写' : '来源未标明',
+    recordedAt: typeof row.recordedAt === 'string' ? row.recordedAt : null,
+  }));
+  const message = CJK_TEXT.test(String(value?.takeaway?.message ?? '')) ? String(value.takeaway.message) : '样本不足';
+  return { rows, takeaway: { status: String(value?.takeaway?.status ?? 'insufficient'), message } };
 }

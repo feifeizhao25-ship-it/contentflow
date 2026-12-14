@@ -1,5 +1,6 @@
 import { OverviewLang, PublishSummary } from './own-data-overview';
 import { Cell, Sheet } from './xlsx';
+import { engagementTakeaway, sourceLabel, type EngagementSample } from './engagement-takeaways';
 
 export interface WeeklyContentRow {
   title: string | null;
@@ -31,6 +32,7 @@ export interface WeeklyReportData {
   contents: WeeklyContentRow[];
   tasks: WeeklyTaskRow[];
   engagementNote: string;
+  userEngagement?: Array<EngagementSample & { recordedAt?: string | null }>;
   truncated: boolean;
 }
 
@@ -169,6 +171,12 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
     [text.engagementAvailable, text.engagementNo],
     [data.engagementNote],
   ];
+  const filled = data.userEngagement ?? [];
+  if (filled.length && data.lang === 'zh') {
+    engagement.push(['来源', '平台', '阅读或播放', '点赞', '评论', '收藏', '转发', '涨粉']);
+    for (const row of filled) engagement.push([sourceLabel(row.source), row.platform, row.views, row.likes, row.comments, row.saves, row.shares, row.followers]);
+    engagement.push([engagementTakeaway(filled).message]);
+  }
 
   return [
     { name: text.summary, rows: summary },

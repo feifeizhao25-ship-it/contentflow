@@ -417,6 +417,10 @@ model ContentStats {
   // 平台特有指标
   extra_metrics Json @default("{}")
 
+  /// user：用户填写。wechat_mp：公众号接口。unknown：来源未标明。
+  source      String    @default("unknown")
+  recorded_at DateTime?
+
   // 统计时间
   stat_time  DateTime @default(now())
   created_at DateTime @default(now())
@@ -1087,13 +1091,51 @@ model Persona {
   tenant_id   String?
   name        String
   description String?
+  /// 对外称呼
+  address_as  String?
+  /// 目标读者
+  audience    String?
+  /// 0 更克制，100 更口语
+  tone        Int      @default(50)
+  preferred_terms String @default("")
+  banned_terms    String @default("")
+  sample_paragraph String @default("")
   config      Json     @default("{}")
   is_system   Boolean  @default(false)
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
+  brand_docs  BrandDoc[]
 
   @@index([tenant_id])
   @@map("personas")
+}
+
+model BrandDoc {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  persona_id String?
+  persona    Persona? @relation(fields: [persona_id], references: [id], onDelete: SetNull)
+  filename   String
+  text       String
+  created_at DateTime @default(now())
+  chunks     BrandChunk[]
+
+  @@index([tenant_id])
+  @@map("brand_docs")
+}
+
+model BrandChunk {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  doc_id     String
+  doc        BrandDoc @relation(fields: [doc_id], references: [id], onDelete: Cascade)
+  heading    String
+  content    String
+  position   Int
+  created_at DateTime @default(now())
+
+  @@index([tenant_id])
+  @@map("brand_chunks")
 }
 
 model UsageMeter {

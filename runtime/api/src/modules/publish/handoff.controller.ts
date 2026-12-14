@@ -1,0 +1,57 @@
+import { BadRequestException, Body, Controller, Get, Param, Post, Request, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PublishService } from './publish.service';
+import { handoffSecret, readHandoff, signHandoff, HANDOFF_TTL_MS } from './handoff-token';
+
+function packFromKit(kit: {
+  title: string;
+  body: string;
+  coverUrl: string | null;
+  aiGenerated: boolean;
+  aiLabel: string | null;
+  platformName: string;
+}) {
+  const hashtags = [...new Set(kit.body.match(/#[^\s#]{1,30}/g) ?? [])];
+  return {
+    platformName: kit.platformName,
+    title: kit.title,
+    body: kit.body,
+    hashtags,
+    coverUrl: kit.coverUrl && /^https:\/\//i.test(kit.coverUrl) ? kit.coverUrl : null,
+    aiLabel: kit.aiGenerated ? (kit.aiLabel || '【本内容由 AI 生成】') : null,
+  };
+}
+
+@ApiTags('publish')
+@Controller('publish')
+export class PublishHandoffController {
+  constructor(private readonly publishService: PublishService) {}
+
+  @Post('tasks/:id/handoff')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '生成 15 分钟只读交接链接' })
+  async create(@Param('id') id: string, @Request() req: any) {
+    const secret = handoffSecret();
+    if (!secret) return { available: false, notice: '待配置' };
+    const kit = await this.publishService.getManualKit(id, req.user.tenantId);
+    return {
+      available: true,
+      token: signHandoff({ taskId: id, tenantId: req.user.tenantId }, secret),
+      expiresInSeconds: HANDOFF_TTL_MS / 1000,
+      pack: packFromKit(kit),
+    };
+  }
+
+  @Get('handoff/:token')
+  @ApiOperation({ summary: '免登录打开交接包（过期或无效时只返回提示）' })
+  async open(@Param('token') token: string) {
+    const secret = handoffSecret();
+    const read = readHandoff(token, secret);
+    if ('error' in read) {
+      throw new BadRequestException(read.error === 'expired' ? '链接已失效，请回到电脑上重新打开交接包' : '链接无效');
+    }
+    const kit = await this.publishService.getManualKit(read.taskId, read.tenantId);
+    return { pack: packFromKit(kit) };
+  }
+}
