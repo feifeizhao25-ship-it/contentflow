@@ -72,7 +72,7 @@ function NotifySwitches() {
         <div style={{ marginTop: 12 }}>
             <p>站外通知：{text}。退订后不再发送周报和审批提醒。</p>
             <Space>
-                <Switch checked={off} onChange={setOff} />
+                <Switch checked={off} onChange={setOff} aria-label="退订站外通知" />
                 <span>退订</span>
                 <Button onClick={() => run('weekly')}>周报</Button>
                 <Button onClick={() => run('approval')}>审批提醒</Button>
