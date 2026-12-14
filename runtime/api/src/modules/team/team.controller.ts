@@ -1,16 +1,17 @@
-import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request, Optional } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TeamService } from './team.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CreateTeamInviteDto, TeamInviteTokenDto } from './dto/team-invite.dto';
 import { sendOutbound } from './outbound-notify';
+import { AuthService } from '../auth/auth.service';
 
 @ApiTags('team')
 @Controller('team')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 export class TeamController {
-  constructor(private readonly teamService: TeamService) {}
+  constructor(private readonly teamService: TeamService, @Optional() private readonly auth?: AuthService) {}
 
   @Post('notifications/dispatch')
   @ApiOperation({ summary: '周报或审批提醒。未配置邮件/短信时不发送' })
@@ -67,7 +68,12 @@ export class TeamController {
   @Post('invites/accept')
   @ApiOperation({ summary: '接受邀请' })
   async acceptInvite(@Request() req: any, @Body() body: TeamInviteTokenDto) {
-    return this.teamService.acceptInvite(req.user.id, body.token);
+    const result = await this.teamService.acceptInvite(req.user.id, body.token);
+    if (result && 'accepted' in result && result.accepted && this.auth) {
+      const token = await this.auth.issueSessionToken(req.user.id);
+      return { ...result, token };
+    }
+    return result;
   }
 
   @Post('invites/decline')

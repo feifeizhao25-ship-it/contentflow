@@ -84,7 +84,22 @@ export class ContentPackController {
                 const content = labelAiGeneratedText(String(result.content ?? '').trim());
                 if (!content) throw new BadRequestException('没有返回可用正文');
                 const chargedTokens = result.usage?.total_tokens ?? 0;
-                return { tokens: chargedTokens, response: { text: content, chargedTokens } };
+                return {
+                  tokens: chargedTokens,
+                  response: { text: content, chargedTokens },
+                  generation: {
+                    userId: req.user.sub,
+                    generationType: 'platform_variant',
+                    inputParams: { platform, tone },
+                    outputContent: content,
+                    modelProvider: result.provider,
+                    modelName: result.model,
+                    tokensInput: result.usage?.prompt_tokens ?? 0,
+                    tokensOutput: result.usage?.completion_tokens ?? 0,
+                    costAmount: result.cost_amount ?? undefined,
+                    status: 'success',
+                  },
+                };
             },
         });
         return { variant: adaptOnePlatform(generated.text, platform, String(body?.topic ?? '')), chargedTokens: generated.chargedTokens, notice: '' };

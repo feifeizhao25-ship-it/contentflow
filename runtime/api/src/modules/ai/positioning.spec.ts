@@ -5,6 +5,7 @@ describe('account positioning', () => {
     const r = buildPositioning({ persona: { name: 'Empty', config: {} }, topTitles: [{ title: null, viral_score: 5 }, { title: 'x', viral_score: null }] }, true);
     expect(r.promptBlock).toBe('');
     expect(r.used).toEqual({ persona: false, personaName: null, topTitles: 0 });
+    expect(r.referencedFields).toEqual([]);
   });
 
   it('uses persona text and the best titles as reference only', () => {
@@ -18,6 +19,7 @@ describe('account positioning', () => {
     expect(r.promptBlock).toContain('"My $500 desk" (91)');
     expect(r.promptBlock).toMatch(/Do not copy these titles/);
     expect(r.used).toEqual({ persona: true, personaName: 'Desk nerd', topTitles: 2 });
+    expect(r.referencedFields).toEqual(['name', 'description', 'niche', 'tone']);
   });
 
   it('domestic block is Chinese and caps long text', () => {

@@ -18,6 +18,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { apiClient } from '@/lib/api-client';
 import { contentCoverUrl, parseContentList } from '@/lib/page-data';
 import { safeErrorText } from '@/lib/api-error';
+import { textDiff } from '@/lib/variant-board';
 import { CONTENT_STATUS_COLORS, contentStatusText, contentTypeText } from '@/lib/status-labels';
 import { MANUAL_PLATFORMS, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
@@ -290,27 +291,77 @@ function ContentsContent() {
         }
     };
 
+    const [versionFor, setVersionFor] = useState<any>(null);
+    const [versionRows, setVersionRows] = useState<any[]>([]);
+    const [versionPick, setVersionPick] = useState<any>(null);
+    const [shareFor, setShareFor] = useState<any>(null);
+    const [shares, setShares] = useState<any[]>([]);
+    const [shareLink, setShareLink] = useState('');
+
     const openVersions = (record: any) => {
+        setVersionFor(record);
+        setVersionPick(null);
         void apiClient.get<any>(`/contents/${record.id}/versions`).then((res) => {
             const rows = Array.isArray(res?.versions) ? res.versions : [];
-            if (!rows.length) { message.info('还没有历史版本'); return; }
-            const previous = rows[0];
-            modal.confirm({
-                title: `已有 ${rows.length} 个历史版本`,
-                content: `最近一版标题：${previous.title || '未命名'}。回滚只恢复这一版的标题和正文，当前稿会先存成新版本。`,
-                okText: '回滚到这一版',
-                cancelText: '关闭',
-                onOk: async () => {
-                    try {
-                        await apiClient.post(`/contents/${record.id}/versions/${previous.id}/rollback`, {});
-                        message.success('已回滚');
-                        fetchContents();
-                    } catch (error) {
-                        message.error(safeErrorText(error, '回滚失败'));
-                    }
-                },
-            });
+            setVersionRows(rows);
+            if (!rows.length) message.info('还没有历史版本');
         }).catch((error) => message.error(safeErrorText(error, '版本没有读取成功')));
+    };
+
+    const rollbackVersion = async () => {
+        if (!versionFor || !versionPick) return;
+        try {
+            await apiClient.post(`/contents/${versionFor.id}/versions/${versionPick.id}/rollback`, {});
+            message.success('已回滚');
+            setVersionFor(null);
+            fetchContents();
+        } catch (error) {
+            message.error(safeErrorText(error, '回滚失败'));
+        }
+    };
+
+    const loadShares = async (record: any) => {
+        const res = await apiClient.get<any>(`/review-shares?contentId=${encodeURIComponent(record.id)}`);
+        setShares(Array.isArray(res?.shares) ? res.shares : []);
+    };
+
+    const openShares = (record: any) => {
+        setShareFor(record);
+        setShareLink('');
+        void loadShares(record).catch((error) => message.error(safeErrorText(error, '审阅链接没有读取成功')));
+    };
+
+    const createShare = async () => {
+        if (!shareFor) return;
+        try {
+            const res = await apiClient.post<any>('/review-shares', { contentId: shareFor.id });
+            if (!res?.token || !res?.id) { message.error('没有生成'); return; }
+            setShareLink(`${window.location.origin}/review/${res.token}`);
+            await loadShares(shareFor);
+        } catch (error) {
+            message.error(safeErrorText(error, '生成失败'));
+        }
+    };
+
+    const copyShare = async () => {
+        if (!shareLink) return;
+        try {
+            await navigator.clipboard.writeText(shareLink);
+            message.success('已复制审阅链接');
+        } catch {
+            message.info('请手动选择链接复制');
+        }
+    };
+
+    const revokeShare = async (id: string) => {
+        if (!shareFor) return;
+        try {
+            await apiClient.post(`/review-shares/${id}/revoke`, {});
+            message.success('已撤销');
+            await loadShares(shareFor);
+        } catch (error) {
+            message.error(safeErrorText(error, '撤销失败'));
+        }
     };
 
     /** 每条内容按状态与审核权限给出可做的事；做不了时说明在等谁。 */
@@ -415,7 +466,7 @@ function ContentsContent() {
                     <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
                 <Button type="link" size="small" onClick={() => openVersions(record)}>版本历史</Button>
-                <Button type="link" size="small" onClick={() => void apiClient.post('/review-shares', { contentId: record.id }).then((res: any) => message.success(res?.token ? '已生成审阅链接' : '没有生成')).catch((error) => message.error(safeErrorText(error, '生成失败')))}>外部审阅</Button>
+                <Button type="link" size="small" onClick={() => openShares(record)}>外部审阅</Button>
                     {continueCreating(record)}
                     {renderReviewActions(record)}
                     <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
@@ -490,7 +541,7 @@ function ContentsContent() {
                 <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
                 <Button type="link" size="small" onClick={() => openVersions(record)}>版本历史</Button>
-                <Button type="link" size="small" onClick={() => void apiClient.post('/review-shares', { contentId: record.id }).then((res: any) => message.success(res?.token ? '已生成审阅链接' : '没有生成')).catch((error) => message.error(safeErrorText(error, '生成失败')))}>外部审阅</Button>
+                <Button type="link" size="small" onClick={() => openShares(record)}>外部审阅</Button>
                 {continueCreating(record)}
                 {renderReviewActions(record)}
                 <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
@@ -746,6 +797,51 @@ function ContentsContent() {
                     </VoiceReadout>
                     <div>{continueCreating(previewFor)}</div>
                 </div>
+            </Modal>
+
+            <Modal open={versionFor !== null} title="版本历史" onCancel={() => setVersionFor(null)} footer={null} width={720}>
+                {versionRows.length === 0 ? <p>还没有历史版本</p> : (
+                    <div className="space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                            {versionRows.map((row) => (
+                                <Button key={row.id} size="small" type={versionPick?.id === row.id ? 'primary' : 'default'} onClick={() => setVersionPick(row)}>第 {row.version} 版</Button>
+                            ))}
+                        </div>
+                        {versionPick && (
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 text-sm">
+                                <div>
+                                    <p className="font-medium">当前</p>
+                                    <p className="whitespace-pre-wrap">{versionFor?.title}</p>
+                                    <p className="whitespace-pre-wrap">{versionFor?.body || '没有正文'}</p>
+                                </div>
+                                <div>
+                                    <p className="font-medium">所选版本</p>
+                                    <p className="whitespace-pre-wrap">{versionPick.title || '未命名'}</p>
+                                    <p className="whitespace-pre-wrap">{textDiff(String(versionFor?.body || ''), String(versionPick.body || '')).map((part, index) => part.kind === 'del' ? <del key={index}>{part.text}</del> : part.kind === 'add' ? <ins key={index}>{part.text}</ins> : <span key={index}>{part.text}</span>)}</p>
+                                    <Button className="mt-2" onClick={() => void rollbackVersion()}>回滚到这一版</Button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </Modal>
+
+            <Modal open={shareFor !== null} title="外部审阅" onCancel={() => setShareFor(null)} footer={null}>
+                <Button onClick={() => void createShare()}>生成审阅链接</Button>
+                {shareLink && (
+                    <div className="mt-3 flex gap-2">
+                        <Input aria-label="审阅链接" readOnly value={shareLink} />
+                        <Button onClick={() => void copyShare()}>复制链接</Button>
+                    </div>
+                )}
+                <ul className="mt-3 space-y-2 text-sm">
+                    {shares.length === 0 ? <li>还没有审阅链接</li> : shares.map((share) => (
+                        <li key={share.id} className="flex items-center justify-between gap-2">
+                            <span>{share.revokedAt ? '已撤销' : '有效'} · {String(share.expiresAt || '').slice(0, 16)}</span>
+                            {!share.revokedAt && <Button size="small" onClick={() => void revokeShare(share.id)}>撤销</Button>}
+                        </li>
+                    ))}
+                </ul>
             </Modal>
         </div>
     );

@@ -87,6 +87,17 @@ export class ContentPackService {
         }
     }
 
+    /** 本次会写进人设提示词的字段，以及检索到的品牌资料。读失败时为空，不编造。 */
+    async generationReferences(tenantId: string, personaId: string | undefined, query: string) {
+        const positioning = await this.loadPositioning(tenantId, personaId);
+        const brand = await this.brandContext(tenantId, query);
+        return {
+            referencedFields: positioning.referencedFields,
+            brandCitations: brand.citations,
+            promptExtra: `${positioning.promptBlock}${brand.block}`,
+        };
+    }
+
     async generatePack(tenantId: string, dto: GenerateContentPackDto, userId?: string, idempotencyKey?: string) {
         // Refuse prohibited requests before any budget check or token hold.
         // Global: fake reviews, fake followers, hidden AI labels, synthetic endorsements.

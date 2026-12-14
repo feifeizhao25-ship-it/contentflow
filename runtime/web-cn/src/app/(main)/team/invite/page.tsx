@@ -25,7 +25,11 @@ function AcceptInvite() {
     });
     const envelope = await response.json().catch(() => ({}));
     if (envelope?.success) {
-      setResult(path === 'accept' ? '已加入工作区。' : '已拒绝邀请。');
+      if (path === 'accept') {
+        window.location.assign('/studio');
+        return;
+      }
+      setResult('已拒绝邀请。');
       return;
     }
     setResult(inviteReason(envelope));

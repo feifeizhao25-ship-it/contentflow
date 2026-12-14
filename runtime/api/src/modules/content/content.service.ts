@@ -432,6 +432,23 @@ export class ContentService {
       await this.prisma.reviewLog.create({
         data: { content_id: id, reviewer_id: userId, action: "submit" },
       });
+      try {
+        const reviewers = await this.prisma.user?.findMany?.({
+          where: { tenant_id: tenantId, status: "active", role: { in: ["owner", "admin"] }, id: { not: userId } },
+          select: { id: true },
+        });
+        for (const reviewer of reviewers ?? []) {
+          await this.prisma.userNotification?.create?.({
+            data: {
+              user_id: reviewer.id,
+              notification_type: "approval",
+              title: "有内容待审核",
+              content: content.title || "未命名内容",
+              metadata: { contentId: id },
+            },
+          });
+        }
+      } catch { /* 通知失败不阻断提交审核 */ }
     }
     return updated;
   }

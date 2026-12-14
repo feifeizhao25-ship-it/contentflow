@@ -348,6 +348,15 @@ export class AuthService {
     return user;
   }
 
+  /** 工作区或角色变了之后签发新的访问令牌。身份以数据库当前行为准。 */
+  async issueSessionToken(userId: string): Promise<string> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.status !== 'active') {
+      throw new UnauthorizedException('登录状态已失效，请重新登录');
+    }
+    return this.generateToken(user);
+  }
+
   private generateToken(user: any): string {
     const payload: JwtPayload = {
       sub: user.id,

@@ -705,6 +705,8 @@ export class AIService {
     material?: string;
     /** International only: extra instruction when the brief matched review-level compliance rules. */
     complianceHint?: string;
+    /** 已核对过的人设字段和品牌资料。空字符串不改变提示词。 */
+    referenceBlock?: string;
   }): Promise<{ content: string; visualPrompts?: string[]; unverifiedClaims?: string[]; claimsNotice?: string | null; grounding?: Grounding & { notice: string }; model: string; provider: string; latency_ms: number; cost_amount: number | null; usage: AIResponse['usage'] }> {
     // 根据平台构建不同的提示词
     const platformPrompts: Record<string, string> = {
@@ -740,7 +742,7 @@ Write in English only. At the very end, output 3 English prompts for AI image ge
 4. 不要写出题目和关键词里没有出现过的具体数字、百分比、价格、成分、品牌或产品名，也不要写功效承诺；没有依据时用概括性的说法
 5. 内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号
 
-请在回答最后输出3个用于AI生图的中文提示词（生图提示词），每个占一行，先单独一行写“生图提示词”，用---分隔；提示词全部用中文描述画面（场景、主体、构图、光线），不要出现英文${materialPromptBlock(params.material, false)}`,
+请在回答最后输出3个用于AI生图的中文提示词（生图提示词），每个占一行，先单独一行写“生图提示词”，用---分隔；提示词全部用中文描述画面（场景、主体、构图、光线），不要出现英文${materialPromptBlock(params.material, false)}${params.referenceBlock || ''}`,
       maxTokens: 3000,
       route: 'bulk',
       userText: [params.topic, params.style, ...(params.keywords ?? [])].join(' '),

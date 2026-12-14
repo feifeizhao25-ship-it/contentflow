@@ -76,6 +76,11 @@ export class AiAllowanceService {
     await this.usageService.trackUsage(tenantId, ResourceType.TOKENS, tokens, { type });
   }
 
+  /** 本月图片额度是否够这一轮轮播。不够时调用方返回与单张接口相同的提示，且不占额度。 */
+  async imageQuotaCovers(tenantId: string, count: number): Promise<boolean> {
+    return this.usageService.checkQuota(tenantId, ResourceType.IMAGES, count);
+  }
+
   /** 国内档每月图片张数。额度写在套餐里，这里在生成前拦住。 */
   async assertImageSlot(tenantId: string): Promise<void> {
     const ok = await this.usageService.checkQuota(tenantId, ResourceType.IMAGES, 1);

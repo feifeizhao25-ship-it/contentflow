@@ -45,6 +45,7 @@ const PLATFORMS = [
 function CoverTemplate() {
   const [count, setCount] = useState(3);
   const [title, setTitle] = useState('');
+  const [notice, setNotice] = useState('');
   return (
     <section className="mt-4 rounded-2xl border border-zinc-200 p-3 text-sm">
       <h3 className="font-bold">封面文字与轮播</h3>
@@ -58,16 +59,23 @@ function CoverTemplate() {
       <div className="mt-2 flex gap-2">
         <Button size="small" onClick={() => setCount((value) => Math.min(9, value + 1))}>增加一张</Button>
         <Button size="small" onClick={() => setCount((value) => Math.max(3, value - 1))}>减少一张</Button>
+        {notice ? <p role="status" className="mt-2 text-xs text-zinc-600">{notice}</p> : null}
         <Button size="small" onClick={() => {
           if (!title.trim()) { message.info('请先填写封面上的标题'); return; }
           void apiClient.post<any>('/ai/generate/carousel', { count }).then(async (res) => {
-            if (!res?.available) { message.info(res?.notice || '待配置'); return; }
+            const text = String(res?.notice || (res?.available ? '出图已配置，每张会计入图片额度' : '待配置'));
+            setNotice(text);
+            if (!res?.available) { message.info(text); return; }
             message.loading({ content: '正在生成轮播', key: 'carousel' });
             for (let index = 0; index < count; index += 1) {
               await apiClient.post('/ai/generate/image', { prompt: title });
             }
             message.success({ content: '轮播已生成，每张已计入图片额度', key: 'carousel' });
-          }).catch((error) => message.error({ content: safeErrorText(error, '待配置'), key: 'carousel' }));
+          }).catch((error) => {
+            const text = safeErrorText(error, '待配置');
+            setNotice(text);
+            message.error({ content: text, key: 'carousel' });
+          });
         }}>生成配图</Button>
       </div>
     </section>
@@ -89,6 +97,8 @@ function StudioContent() {
   const [personaId, setPersonaId] = useState<string>('');
   const [personas, setPersonas] = useState<Array<{ id: string; name: string; banned_terms?: string }>>([]);
   const [brandCitations, setBrandCitations] = useState<Array<{ chunkId: string; heading: string; excerpt: string }>>([]);
+  const [personaFields, setPersonaFields] = useState<string[]>([]);
+  const [packReady, setPackReady] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [titles, setTitles] = useState<string[]>([]);
   const [titleStatuses, setTitleStatuses] = useState<TitleStatusText[]>([]);
@@ -248,6 +258,8 @@ function StudioContent() {
       }
       setScript(articleData.content);
       setBrandCitations(Array.isArray(articleData.brand_citations) ? articleData.brand_citations : []);
+      setPersonaFields(Array.isArray(articleData.referenced_fields) ? articleData.referenced_fields.map(String) : []);
+      setPackReady(true);
       setScriptIsAi(true);
       try {
         setComplianceView(parseCompliance(await apiClient.post('/ai/compliance/check', { text: articleData.content })));
@@ -569,7 +581,6 @@ function StudioContent() {
             </div>
           </div>
           <CoverTemplate />
-          <Button size="small" className="mt-3" onClick={() => void apiClient.post('/content-pack/title-scores', { titles }).then((res: any) => message.info(res?.disclaimer || '这是规则评分，不承诺流量')).catch((error) => message.error(safeErrorText(error, '请先准备 5 个标题')))}>给 5 个标题评分</Button>
           <Button
             type="primary"
             icon={<Sparkles className="w-4 h-4" />}
@@ -626,7 +637,11 @@ function StudioContent() {
           ) : (
             <div className="space-y-4">
               <div>
-                <div className="text-xs text-zinc-500 mb-2">标题推荐</div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="text-xs text-zinc-500">标题推荐</div>
+                  <Button aria-label="给标题评分" onClick={() => void apiClient.post('/content-pack/title-scores', { titles }).then((res: any) => message.info(res?.disclaimer || '这是规则评分，不承诺流量')).catch((error) => message.error(safeErrorText(error, '请先准备 5 个标题')))}>给标题评分</Button>
+                </div>
+                <Input className="mb-2" aria-label="选用标题" placeholder="选用或改一个标题" value={selectedTitle} onChange={(event) => setSelectedTitle(event.target.value)} />
                 <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
                   {titles.length > 0 ? titles.map((t, idx) => {
                     const status = titleStatuses[idx] || '检查中';
@@ -664,10 +679,16 @@ function StudioContent() {
                   />
                 </VoiceField>
                 <div className="mt-2 flex justify-end md:hidden"><SpeakButton text={script} /></div>
-                {brandCitations.length > 0 && (
-                  <ul className="mt-2 text-xs text-zinc-600">
-                    {brandCitations.map((item) => <li key={item.chunkId}>引用：{item.heading} · {item.excerpt}</li>)}
-                  </ul>
+                {packReady && (
+                  <section aria-label="本次参考" className="mt-2 text-xs text-zinc-600">
+                    <p className="font-medium">本次参考</p>
+                    {personaFields.length === 0 && brandCitations.length === 0 ? <p>这次没有引用品牌资料，也没有用人设字段。</p> : (
+                      <ul>
+                        {personaFields.map((field) => <li key={field}>人设字段：{{ name: '名称', description: '说明', positioning: '定位', niche: '领域', audience: '读者', tone: '语气', style: '风格', topics: '选题', avoid: '避免' }[field] || '未命名字段'}</li>)}
+                        {brandCitations.map((item) => <li key={item.chunkId}>品牌资料：{item.heading} · {item.excerpt}</li>)}
+                      </ul>
+                    )}
+                  </section>
                 )}
                 {highlightTerms(script, (personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)).some((part) => part.hit) && (
                   <p className="mt-2 text-sm">{highlightTerms(script, (personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)).map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}</p>

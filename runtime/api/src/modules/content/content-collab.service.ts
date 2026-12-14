@@ -50,6 +50,17 @@ export class ContentCollabService {
         },
       });
     }
+    if (content.created_by && content.created_by !== userId) {
+      await this.prisma.userNotification.create({
+        data: {
+          user_id: content.created_by,
+          notification_type: 'comment',
+          title: '有一条新的批注',
+          content: note,
+          metadata: { contentId },
+        },
+      });
+    }
     try {
       await this.prisma.activityLog.create({
         data: { tenant_id: tenantId, user_id: userId, action: 'content.annotation', resource_type: 'content', resource_id: contentId, details: { quote } },

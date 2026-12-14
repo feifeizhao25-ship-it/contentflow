@@ -118,7 +118,7 @@ export function VariantBoard({ topic, platforms, script, personaId, bannedTerms 
           {cards.map((card) => {
             const signals = countVariantSignals(card.body);
             const parts = highlightTerms(card.body, bannedTerms);
-            const diff = textDiff(card.baseline, card.body);
+            const diff = textDiff(script, card.body);
             return (
               <article key={card.platform} className="w-72 shrink-0 rounded-2xl border border-zinc-200 bg-white p-3" data-testid={`variant-card-${card.platform}`}>
                 <h4 className="m-0 text-sm font-bold">{PLATFORM_NAME[card.platform] || '平台'}</h4>
@@ -126,8 +126,15 @@ export function VariantBoard({ topic, platforms, script, personaId, bannedTerms 
                 <p className="mt-2 text-xs text-zinc-600">字数 {signals.charCount}{card.max_chars ? ` / ${card.max_chars}` : ''} · 话题 {signals.hashtagCount} · 合规命中 {card.hits} · 标识 {signals.labelKept ? '保留' : '未保留'}</p>
                 <p className="text-xs text-zinc-500">规则版本 {card.rule_version || '未返回'} · 非平台官方规则</p>
                 {parts.some((part) => part.hit) && <p className="mt-1 text-sm">{parts.map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}</p>}
-                <div className="mt-2 text-xs leading-5">
-                  {diff.map((part, index) => part.kind === 'del' ? <del key={index}>{part.text}</del> : part.kind === 'add' ? <ins key={index}>{part.text}</ins> : <span key={index}>{part.text}</span>)}
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs leading-5">
+                  <div>
+                    <p className="font-medium">原文</p>
+                    <p className="whitespace-pre-wrap">{script}</p>
+                  </div>
+                  <div>
+                    <p className="font-medium">这一版</p>
+                    <p className="whitespace-pre-wrap">{diff.map((part, index) => part.kind === 'del' ? <del key={index}>{part.text}</del> : part.kind === 'add' ? <ins key={index}>{part.text}</ins> : <span key={index}>{part.text}</span>)}</p>
+                  </div>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1">
                   <Button size="small" loading={busy === card.platform} onClick={() => void regenerate(card.platform)}>重新生成</Button>

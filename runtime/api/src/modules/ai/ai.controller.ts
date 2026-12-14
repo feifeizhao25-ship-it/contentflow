@@ -11,6 +11,7 @@ import { normalizeIdempotencyKey } from '../system/usage.service';
 import { ComplianceService, globalReviewHint } from './compliance.service';
 import { ProvenanceService } from '../../common/provenance/provenance.service';
 import { planCoverCarousel } from './cover-carousel';
+import { ContentPackService } from './content-pack.service';
 
 @ApiTags('ai')
 @UseInterceptors(AiConcurrencyInterceptor)
@@ -22,6 +23,7 @@ export class AIController {
     private readonly compliance: ComplianceService,
     // Optional so modules that build the controller without provenance (older tests) keep working: no signing then.
     @Optional() private readonly provenance?: ProvenanceService,
+    @Optional() private readonly contentPack?: ContentPackService,
   ) {}
 
   @Get('usage')
@@ -52,6 +54,9 @@ export class AIController {
       holdTokens: AI_HOLD_TOKENS.article,
       idempotencyKey: normalizeIdempotencyKey(idempotencyKey),
       run: async () => {
+        const refs = !global && this.contentPack
+          ? await this.contentPack.generationReferences(req.user.tenantId, typeof body?.personaId === 'string' ? body.personaId : undefined, String(topic ?? ''))
+          : { referencedFields: [] as string[], brandCitations: [] as Array<{ chunkId: string; heading: string; excerpt: string }>, promptExtra: '' };
         const result = await this.aiService.generateArticle({
           topic,
           style: style || 'professional',
@@ -59,6 +64,7 @@ export class AIController {
           keywords,
           material,
           ...(brief ? { complianceHint: globalReviewHint(brief.hits) } : {}),
+          ...(refs.promptExtra ? { referenceBlock: refs.promptExtra } : {}),
         });
         // International: post-check the draft (block withholds it; review flags it for a person).
         const compliance = brief ? this.compliance.postcheckGlobalDraft(result.content, brief) : undefined;
@@ -68,7 +74,15 @@ export class AIController {
         return {
           tokens: result.usage.total_tokens,
           attachContentId: 'text' as const,
-          response: { ...result, content: labelled, aiGenerated: true, aiLabel: aiTextLabel(), ...(compliance ? { compliance } : {}) },
+          response: {
+            ...result,
+            content: labelled,
+            aiGenerated: true,
+            aiLabel: aiTextLabel(),
+            referenced_fields: refs.referencedFields,
+            brand_citations: refs.brandCitations,
+            ...(compliance ? { compliance } : {}),
+          },
           generation: {
             userId: req.user.sub,
             generationType: 'article',
@@ -236,12 +250,12 @@ export class AIController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: '封面轮播 3 到 9 张。未配置出图时不占额度' })
-  generateCarousel(@Body() body: { count?: number }) {
+  async generateCarousel(@Request() req: any, @Body() body: { count?: number }) {
     const count = Number(body?.count);
     if (!Number.isInteger(count) || count < 3 || count > 9) throw new BadRequestException('轮播需要 3 到 9 张');
-    const plan = planCoverCarousel(count, this.aiService.imageGenerationConfigured());
-    if (!plan.available) return plan;
-    return { ...plan, notice: '出图已配置，每张会计入图片额度' };
+    const configured = this.aiService.imageGenerationConfigured();
+    const quotaOk = configured ? await this.allowance.imageQuotaCovers(req.user.tenantId, count) : false;
+    return planCoverCarousel(count, configured, quotaOk);
   }
 
   @Post('generate/image')
