@@ -13,6 +13,7 @@ import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normal
 import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
 import { adaptBodyForPlatform } from '../ai/platform-adaptation';
+import { SAME_MINUTE_CONFLICT } from './reschedule';
 import { bulkPublishBlockReason } from './bulk-identical';
 import { WebhookService } from '../developer/webhook.service';
 import { RagPolicyService } from '../ai/rag-policy.service';
@@ -587,7 +588,21 @@ export class PublishService {
           status: { notIn: ['cancelled', 'failed'] },
         },
       });
-      if (clash) throw new BadRequestException('同一账号在这一分钟已有任务');
+      if (clash) throw new BadRequestException(SAME_MINUTE_CONFLICT);
+    } else if (task.platform_content?.platform) {
+      const start = new Date(Math.floor(at.getTime() / 60000) * 60000);
+      const end = new Date(start.getTime() + 60000);
+      const clash = await this.prisma.publishTask.findFirst({
+        where: {
+          tenant_id: tenantId,
+          id: { not: taskId },
+          platform_account_id: null,
+          platform_content: { platform: task.platform_content.platform },
+          scheduled_at: { gte: start, lt: end },
+          status: { notIn: ['cancelled', 'failed'] },
+        },
+      });
+      if (clash) throw new BadRequestException(SAME_MINUTE_CONFLICT);
     }
     const updated = await this.prisma.publishTask.update({ where: { id: taskId }, data: { scheduled_at: at } });
     try {
@@ -598,13 +613,27 @@ export class PublishService {
     return updated;
   }
 
-  async createPlaceholder(tenantId: string, userId: string, input: { title?: string; platform?: string; scheduledAt?: string }) {
+  async createPlaceholder(tenantId: string, userId: string, input: { title?: string; platform?: string; scheduledAt?: string; accountId?: string }) {
     const title = String(input.title ?? '').trim().slice(0, 80);
     const platform = String(input.platform ?? '').trim();
+    const accountId = String(input.accountId ?? '').trim();
     const at = new Date(String(input.scheduledAt ?? ''));
     if (!title) throw new BadRequestException('请填写占位标题');
     if (!platform) throw new BadRequestException('请选择平台');
     if (!Number.isFinite(at.getTime())) throw new BadRequestException('请选择日期');
+    const start = new Date(Math.floor(at.getTime() / 60000) * 60000);
+    const end = new Date(start.getTime() + 60000);
+    const clash = await this.prisma.publishTask.findFirst({
+      where: {
+        tenant_id: tenantId,
+        scheduled_at: { gte: start, lt: end },
+        status: { notIn: ['cancelled', 'failed'] },
+        ...(accountId
+          ? { platform_account_id: accountId }
+          : { platform_account_id: null, platform_content: { platform } }),
+      },
+    });
+    if (clash) throw new BadRequestException(SAME_MINUTE_CONFLICT);
     const content = await this.prisma.content.create({
       data: { tenant_id: tenantId, created_by: userId, content_type: 'article', title, body: '', status: 'draft', source: 'manual' },
     });
@@ -620,6 +649,7 @@ export class PublishService {
         publish_type: 'manual',
         scheduled_at: at,
         status: 'manual_pending',
+        ...(accountId ? { platform_account_id: accountId } : {}),
       },
     });
     try {

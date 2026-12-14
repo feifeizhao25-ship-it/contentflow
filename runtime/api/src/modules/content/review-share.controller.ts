@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { BadRequestException, Body, Controller, Get, Param, Post, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PrismaService } from '../../database/prisma.service';
@@ -24,7 +24,7 @@ export class ReviewShareController {
     const content = await this.prisma.content.findFirst({ where: { id: contentId, tenant_id: req.user.tenantId }, select: { id: true, title: true, body: true } });
     if (!content) throw new BadRequestException('内容不存在');
     const token = randomBytes(24).toString('base64url');
-    await this.prisma.reviewShare.create({
+    const row = await this.prisma.reviewShare.create({
       data: {
         tenant_id: req.user.tenantId,
         content_id: content.id,
@@ -33,7 +33,27 @@ export class ReviewShareController {
         created_by: req.user.sub,
       },
     });
-    return { token, expiresInHours: 24 };
+    return { id: row.id, token, expiresInHours: 24 };
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '列出可撤销的外部审阅链接。令牌只在创建时返回' })
+  async list(@Request() req: any, @Query('contentId') contentId?: string) {
+    const rows = await this.prisma.reviewShare.findMany({
+      where: { tenant_id: req.user.tenantId, ...(contentId ? { content_id: String(contentId) } : {}) },
+      orderBy: { created_at: 'desc' },
+      take: 20,
+    });
+    return {
+      shares: rows.map((row) => ({
+        id: row.id,
+        contentId: row.content_id,
+        expiresAt: row.expires_at,
+        revokedAt: row.revoked_at,
+        createdAt: row.created_at,
+      })),
+    };
   }
 
   @Post(':id/revoke')

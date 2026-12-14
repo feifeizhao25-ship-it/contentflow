@@ -70,10 +70,11 @@ export function TopicInbox() {
       <h2 className="text-lg font-black">选题收集箱</h2>
       <p className="mt-1 text-sm text-zinc-500">链接只保存网址和你填写的摘要，不会打开第三方页面。</p>
       <div className="mt-3 space-y-2">
-        <div className="flex gap-2">
+        <div className="flex gap-2" data-testid="topic-voice">
           <Input aria-label="选题文字" placeholder="粘贴文字" value={text} onChange={(e) => setText(e.target.value)} />
           <VoiceMicButton onFinal={(spoken) => setText((current) => appendVoice(current, spoken))} />
         </div>
+        <p className="text-xs text-zinc-500">语音输入使用浏览器语音识别。不支持时请直接键入，不会改用付费语音服务。</p>
         <Input aria-label="选题链接" placeholder="https:// 开头的链接" value={url} onChange={(e) => setUrl(e.target.value)} />
         <Input aria-label="链接摘要" placeholder="你自己写的摘要" value={summary} onChange={(e) => setSummary(e.target.value)} />
         <div className="flex flex-wrap gap-2">

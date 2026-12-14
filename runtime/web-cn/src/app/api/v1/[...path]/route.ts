@@ -48,6 +48,24 @@ async function proxy(
     if (value) headers.set(name, value);
   }
   if (!headers.has('content-type')) headers.set('content-type', 'application/json');
+  if (path.join('/') === 'team/invites/accept' && upstream.ok) {
+    const raw = await upstream.text();
+    let payload: { data?: { token?: string } } = {};
+    try { payload = JSON.parse(raw); } catch { payload = {}; }
+    const token = payload?.data?.token;
+    if (payload?.data && 'token' in payload.data) delete payload.data.token;
+    const response = new NextResponse(JSON.stringify(payload), { status: upstream.status, headers });
+    if (token) {
+      response.cookies.set('ff_token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
+    return response;
+  }
   return new NextResponse(upstream.body, { status: upstream.status, headers });
 }
 

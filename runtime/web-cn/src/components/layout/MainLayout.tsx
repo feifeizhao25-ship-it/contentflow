@@ -34,6 +34,19 @@ import { CommandPalette } from './CommandPalette';
 
 const { Content } = Layout;
 
+function NoticeBell() {
+    const pathname = usePathname();
+    const [unread, setUnread] = React.useState(0);
+    React.useEffect(() => {
+        apiClient.get<{ unread?: number }>('/notifications').then((res) => setUnread(Number(res?.unread) || 0)).catch(() => setUnread(0));
+    }, [pathname]);
+    return (
+        <Link href="/notifications" aria-label="通知" className="text-sm text-zinc-700">
+            通知{unread > 0 ? ` ${unread}` : ''}
+        </Link>
+    );
+}
+
 interface MainLayoutProps {
     children: React.ReactNode;
 }
@@ -319,6 +332,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
                     {/* 右侧：操作按钮 */}
                     <div className="flex items-center gap-3">
+                        <NoticeBell />
                         {/* 主题切换 */}
                         <motion.button
                             type="button"

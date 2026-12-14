@@ -137,7 +137,12 @@ export default function SchedulePage() {
     const getTasksForDate = (date: string | null) => filteredTasks.filter(task => task.date === date);
 
     const hasConflict = (task: PublishTask) => {
-        return tasks.some(t => t.id !== task.id && t.date === task.date && t.time === task.time);
+        return tasks.some((other) => {
+            if (other.id === task.id || other.date !== task.date || other.time !== task.time) return false;
+            if (other.status === 'cancelled' || other.status === 'failed' || task.status === 'cancelled' || task.status === 'failed') return false;
+            if (task.account || other.account) return Boolean(task.account) && task.account === other.account;
+            return task.platforms.some((platform) => other.platforms.includes(platform));
+        });
     };
 
     const handleDateClick = (date: string | null) => {
@@ -146,6 +151,8 @@ export default function SchedulePage() {
 
     // Monthly View
     const renderMonthView = () => (
+        <div>
+        {tasks.some((task) => hasConflict(task)) && <p role="alert" className="mb-3 text-sm text-amber-700">同一账号在这一分钟已有任务</p>}
         <div className="grid grid-cols-7 gap-px bg-zinc-200 dark:bg-zinc-800 rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-sm relative">
             {isLoading && <div className="absolute inset-0 bg-white/50 dark:bg-black/50 z-20 flex items-center justify-center"><LoadingOutlined aria-hidden className="text-3xl text-indigo-500" /></div>}
             {['一', '二', '三', '四', '五', '六', '日'].map(d => (
@@ -164,11 +171,25 @@ export default function SchedulePage() {
                             const taskId = event.dataTransfer.getData('text/task-id');
                             const title = event.dataTransfer.getData('text/topic-title');
                             const when = `${day.date}T09:00:00+08:00`;
-                            if (taskId) {
-                                void apiClient.post(`/publish/tasks/${taskId}/reschedule`, { scheduledAt: when }).then(() => message.success('已改期')).catch((error) => message.error(safeErrorText(error, '改期失败')));
-                            } else if (title) {
-                                void apiClient.post('/publish/placeholders', { title: title.slice(0, 80), platform: 'xhs', scheduledAt: when }).then(() => message.success('已创建计划占位')).catch((error) => message.error(safeErrorText(error, '占位失败')));
+                            const moving = tasks.find((task) => task.id === taskId);
+                            const sameMinute = (task: PublishTask) => task.date === day.date && task.time === '09:00' && task.status !== 'cancelled' && task.status !== 'failed' && task.id !== taskId;
+                            const occupied = tasks.some((task) => sameMinute(task) && (
+                                taskId
+                                    ? (moving?.account ? task.account === moving.account : !task.account && task.platforms.includes(moving?.platforms[0] || 'xhs'))
+                                    : !task.account && task.platforms.includes('xhs')
+                            ));
+                            if (occupied) {
+                                message.warning('同一账号在这一分钟已有任务');
+                                return;
                             }
+                            const done = () => { message.success(taskId ? '已改期' : '已创建计划占位'); void fetchTasks(); };
+                            const fail = (error: unknown) => {
+                                const text = safeErrorText(error, taskId ? '改期失败' : '占位失败');
+                                if (text.includes('同一账号')) message.warning(text);
+                                else message.error(text);
+                            };
+                            if (taskId) void apiClient.post(`/publish/tasks/${taskId}/reschedule`, { scheduledAt: when }).then(done).catch(fail);
+                            else if (title) void apiClient.post('/publish/placeholders', { title: title.slice(0, 80), platform: 'xhs', scheduledAt: when }).then(done).catch(fail);
                         }}
                         className={clsx(
                             "min-h-[56px] sm:min-h-[120px] min-w-0 p-1 sm:p-2 transition-all cursor-pointer relative",
@@ -203,6 +224,7 @@ export default function SchedulePage() {
                     </div>
                 );
             })}
+        </div>
         </div>
     );
 

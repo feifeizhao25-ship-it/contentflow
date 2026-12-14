@@ -21,12 +21,20 @@ describe('SmsCodeService', () => {
   const advance = (ms: number) => { now = new Date(now.getTime() + ms); };
   const lastCode = () => sent[sent.length - 1].code;
 
+  const savedSecret = process.env.SMS_CODE_HMAC_SECRET;
+
   beforeEach(() => {
+    delete process.env.SMS_CODE_HMAC_SECRET;
     now = new Date('2026-10-01T10:00:00Z');
     store = new MemoryStore();
     sent = [];
     gateway = { name: 'fake', sendVerificationCode: async (phone, code) => { sent.push({ phone, code }); } };
     jest.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    if (savedSecret === undefined) delete process.env.SMS_CODE_HMAC_SECRET;
+    else process.env.SMS_CODE_HMAC_SECRET = savedSecret;
   });
 
   it('发送：生成 6 位数字验证码，交给网关；库里只有哈希，没有明文验证码与明文手机号', async () => {

@@ -3,12 +3,24 @@ import { scoreTitles } from '../ai/title-scores';
 import { suggestPublishHour } from '../analytics/publish-time';
 import { sendOutbound } from '../team/outbound-notify';
 import { planCoverCarousel } from '../ai/cover-carousel';
+import { IMAGE_QUOTA_MESSAGE } from '../billing/cn-media-quota';
+import { SAME_MINUTE_CONFLICT } from '../publish/reschedule';
 
 describe('P1 下半规则', () => {
   it('markdown 导入保留标题和图片地址，不抓取页面', () => {
     const draft = draftFromImport('稿.md', { text: '# 导入标题\n正文\n![图](https://example.com/a.png)' });
     expect(draft).toMatchObject({ title: '导入标题' });
     if ('body' in draft) expect(draft.body).toContain('https://example.com/a.png');
+  });
+
+  it('markdown 导入同时保留本地图片和网络图片', () => {
+    const draft = draftFromImport('稿.md', { text: '# 标题\n![本地](images/a.png)\n![网络](https://example.com/b.png)\n<img src="./c.png" alt="图">' });
+    expect(draft).toMatchObject({ title: '标题' });
+    if ('body' in draft) {
+      expect(draft.body).toContain('images/a.png');
+      expect(draft.body).toContain('https://example.com/b.png');
+      expect(draft.body).toContain('./c.png');
+    }
   });
 
   it('标题评分不承诺流量，并标出绝对化用语', () => {
@@ -29,8 +41,10 @@ describe('P1 下半规则', () => {
   });
 
   it('未配置出图时轮播不占额度', () => {
-    expect(planCoverCarousel(4, false)).toEqual({ available: false, notice: '待配置', chargedImages: 0 });
-    expect(planCoverCarousel(4, true)).toEqual({ available: true, count: 4, chargedImages: 4 });
+    expect(planCoverCarousel(4, false, false)).toEqual({ available: false, notice: '待配置', chargedImages: 0 });
+    expect(planCoverCarousel(4, true, false)).toEqual({ available: false, notice: IMAGE_QUOTA_MESSAGE, chargedImages: 0 });
+    expect(planCoverCarousel(4, true, true)).toEqual({ available: true, count: 4, chargedImages: 4, notice: '出图已配置，每张会计入图片额度' });
+    expect(SAME_MINUTE_CONFLICT).toBe('同一账号在这一分钟已有任务');
   });
 
   it('未配置邮件和短信时不发送', async () => {

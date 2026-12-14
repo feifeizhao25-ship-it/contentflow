@@ -1,3 +1,5 @@
+export const SAME_MINUTE_CONFLICT = '同一账号在这一分钟已有任务';
+
 export function sameMinute(a: Date, b: Date): boolean {
   return Math.floor(a.getTime() / 60000) === Math.floor(b.getTime() / 60000);
 }

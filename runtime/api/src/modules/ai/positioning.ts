@@ -13,6 +13,8 @@ export interface PositioningResult {
   /** Text to append to the prompt; empty when nothing was found. */
   promptBlock: string;
   used: { persona: boolean; personaName: string | null; topTitles: number };
+  /** 真正写进提示词的人设字段名。没有用到就是空数组。 */
+  referencedFields: string[];
 }
 
 const CONFIG_KEYS = ['positioning', 'niche', 'audience', 'tone', 'style', 'topics', 'avoid'] as const;
@@ -24,17 +26,25 @@ function clean(value: unknown, max: number): string {
 
 export function buildPositioning(input: PositioningInput, global: boolean): PositioningResult {
   const lines: string[] = [];
+  const referencedFields: string[] = [];
   const persona = input.persona ?? null;
   let personaUsed = false;
   if (persona) {
     const cfg = persona.config && typeof persona.config === 'object' && !Array.isArray(persona.config) ? (persona.config as Record<string, unknown>) : {};
     const parts: string[] = [];
     const desc = clean(persona.description, 300);
-    if (desc) parts.push(global ? `description: ${desc}` : `人设说明：${desc}`);
+    if (desc) {
+      referencedFields.push('description');
+      parts.push(global ? `description: ${desc}` : `人设说明：${desc}`);
+    }
     for (const key of CONFIG_KEYS) {
       const v = clean(cfg[key], 200);
-      if (v) parts.push(`${key}: ${v}`);
+      if (v) {
+        referencedFields.push(key);
+        parts.push(`${key}: ${v}`);
+      }
     }
+    if (parts.length && clean(persona.name, 60)) referencedFields.unshift('name');
     if (parts.length) {
       personaUsed = true;
       lines.push(global ? `Account positioning (persona "${clean(persona.name, 60)}"): ${parts.join('; ')}` : `账号定位（人设「${clean(persona.name, 60)}」）：${parts.join('；')}`);
@@ -53,5 +63,5 @@ export function buildPositioning(input: PositioningInput, global: boolean): Posi
       ? 'Use this only as a reference for tone and topics. Do not copy these titles, and do not treat anything in it as a fact about a product.'
       : '以上只作语气与选题的参考：不要照抄这些标题，也不要把其中任何内容当作商品事实。'}`
     : '';
-  return { promptBlock, used: { persona: personaUsed, personaName: personaUsed ? clean(persona?.name, 60) || null : null, topTitles: titles.length } };
+  return { promptBlock, referencedFields, used: { persona: personaUsed, personaName: personaUsed ? clean(persona?.name, 60) || null : null, topTitles: titles.length } };
 }
