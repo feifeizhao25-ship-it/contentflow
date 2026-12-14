@@ -85,7 +85,7 @@ describe('weekly xlsx sheets', () => {
     const xml = bytes.toString('utf8');
     expect(xml).toContain('No content was saved this week');
     expect(xml).toContain('No publish tasks were stored this week');
-    expect(xml).toContain('Engagement data available');
+    expect(xml).toContain('Platform API engagement: none');
     expect(xml).toContain('official API');
     expect(xml).not.toMatch(/8\.5%|10\.2w|涨粉 893/);
     expect(xml).not.toContain('<v>12</v>');
@@ -108,6 +108,35 @@ describe('weekly xlsx sheets', () => {
     expect(xml).toContain('<v>1</v>');
     expect(xml).toContain('<v>2</v>');
     expect(xml).not.toContain('No content was saved this week');
+  });
+});
+
+describe('weekly engagement wording', () => {
+  const base = {
+    lang: 'zh' as const,
+    windowStart: new Date('2026-11-08T16:00:00Z'),
+    windowEnd: new Date('2026-11-15T16:00:00Z'),
+    publish: { total: 0, published: 0, failed: 0, inProgress: 0, manualPending: 0, manualDone: 0, cancelled: 0 },
+    ai: { generations: 0, byType: [], savedAsContent: 0, approvedOrPublished: 0 },
+    contents: [] as Array<{ title: string; content_type: string; status: string; created_at: Date }>,
+    tasks: [] as Array<{ platform: string; status: string; scheduled_at: null; created_at: Date }>,
+    engagementNote: '播放、点赞、评论、涨粉等互动数据只能通过平台开放接口获取。目前不显示任何互动数字。',
+    truncated: false,
+  };
+
+  it('没有平台接口数据时写明没有，用户填写的表不假装是平台数据', () => {
+    const empty = JSON.stringify(weeklySheets(base));
+    expect(empty).toContain('平台接口互动数据：没有');
+    expect(empty).not.toContain('下表为用户填写');
+    expect(empty).not.toContain('是否有互动数据');
+    const filled = JSON.stringify(weeklySheets({
+      ...base,
+      userEngagement: [{ platform: '小红书', views: 3, likes: 1, comments: 0, saves: 1, shares: 0, followers: 0, source: 'user' }],
+    }));
+    expect(filled).toContain('平台接口互动数据：没有（下表为用户填写）');
+    expect(filled).toContain('用户填写');
+    expect(filled).not.toContain('是否有互动数据');
+    expect(filled).not.toContain('不显示任何互动数字');
   });
 });
 
@@ -203,8 +232,7 @@ describePdf('weekly pdf pages', () => {
     expect(text).toContain('Weekly workspace report');
     expect(text).toContain('No content was saved this week');
     expect(text).toContain('No publish tasks were stored this week');
-    expect(text).toContain('Engagement data available');
-    expect(text).toContain('No');
+    expect(text).toContain('Platform API engagement: none');
     expect(text).toContain('official API');
     expect(text).not.toMatch(/8\.5%|10\.2w|涨粉 893/);
     expect(text).not.toMatch(/\b12\b/);
@@ -225,8 +253,8 @@ describePdf('weekly pdf pages', () => {
     expect(text).toContain('本周工作区报告');
     expect(text).toContain('发布说明');
     expect(text).toContain('linkedin');
-    expect(text).toContain('是否有互动数据');
-    expect(text).toContain('没有');
+    expect(text).toContain('平台接口互动数据：没有');
+    expect(text).not.toContain('是否有互动数据');
     expect(text).toContain('平台开放接口');
     expect(text).not.toContain('本周没有保存任何内容');
     expect(text).not.toMatch(/8\.5%|10\.2w|涨粉 893/);
@@ -420,7 +448,7 @@ describe('GET /analytics/weekly-report.pdf', () => {
     const en = checkedPdfText(enBody);
     expect(en).toContain('A real draft');
     expect(en).toContain('linkedin');
-    expect(en).toContain('Engagement data available');
+    expect(en).toContain('Platform API engagement: none');
     expect(en).not.toContain('B secret draft');
     expect(en).not.toContain('youtube');
     expect(en).not.toMatch(/8\.5%|10\.2w|涨粉 893/);

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { Suspense, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from 'antd';
 import { inviteReason } from '@/lib/invite-reason';
+import { useAppStore } from '@/store/appStore';
 
 export default function AcceptInvitePage() {
   return (
@@ -15,6 +16,8 @@ export default function AcceptInvitePage() {
 
 function AcceptInvite() {
   const token = useSearchParams().get('token') ?? '';
+  const router = useRouter();
+  const initializeAuth = useAppStore((state) => state.initializeAuth);
   const [result, setResult] = useState('');
 
   const send = async (path: 'accept' | 'decline') => {
@@ -26,7 +29,8 @@ function AcceptInvite() {
     const envelope = await response.json().catch(() => ({}));
     if (envelope?.success) {
       if (path === 'accept') {
-        window.location.assign('/studio');
+        await initializeAuth();
+        router.push('/studio');
         return;
       }
       setResult('已拒绝邀请。');

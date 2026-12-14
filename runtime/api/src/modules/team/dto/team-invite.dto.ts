@@ -1,5 +1,5 @@
 import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { INVITE_ROLES } from '../team.service';
+import { INVITE_ROLE_MESSAGE, INVITE_ROLES } from '../team.service';
 
 export class CreateTeamInviteDto {
   @IsOptional()
@@ -9,7 +9,7 @@ export class CreateTeamInviteDto {
 
   @IsOptional()
   @IsString()
-  @IsIn([...INVITE_ROLES])
+  @IsIn([...INVITE_ROLES], { message: INVITE_ROLE_MESSAGE })
   role?: string;
 
   /** 邀请留言。可选，写入邀请记录并随创建结果返回。 */

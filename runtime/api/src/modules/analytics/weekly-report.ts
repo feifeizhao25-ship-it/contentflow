@@ -60,8 +60,9 @@ const COPY = {
     noContent: '本周没有保存任何内容。这张表是空的，因为工作区里没有这段时间的内容记录。',
     taskHeaders: ['平台', '状态', '计划时间（北京时间）', '创建时间（北京时间）'],
     noTasks: '本周没有保存任何发布任务。这张表是空的，因为工作区里没有这段时间的任务记录。',
-    engagementAvailable: '是否有互动数据',
+    engagementAvailable: '平台接口互动数据',
     engagementNo: '没有',
+    engagementUserTable: '平台接口互动数据：没有（下表为用户填写）',
     untitled: '（无标题）',
     unset: '（未填写）',
   },
@@ -88,8 +89,9 @@ const COPY = {
     noContent: 'No content was saved this week. This sheet is empty because the workspace has no content records in this period.',
     taskHeaders: ['Platform', 'Status', 'Scheduled at (UTC+8)', 'Created at (UTC+8)'],
     noTasks: 'No publish tasks were stored this week. This sheet is empty because the workspace has no task records in this period.',
-    engagementAvailable: 'Engagement data available',
-    engagementNo: 'No',
+    engagementAvailable: 'Platform API engagement',
+    engagementNo: 'none',
+    engagementUserTable: 'Platform API engagement: none (the table below was entered by the user)',
     untitled: '(untitled)',
     unset: '(not set)',
   },
@@ -167,15 +169,19 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
     }
   }
 
-  const engagement: Cell[][] = [
-    [text.engagementAvailable, text.engagementNo],
-    [data.engagementNote],
-  ];
   const filled = data.userEngagement ?? [];
+  const engagement: Cell[][] = [[
+    filled.length
+      ? text.engagementUserTable
+      : data.lang === 'zh'
+        ? `${text.engagementAvailable}：${text.engagementNo}`
+        : `${text.engagementAvailable}: ${text.engagementNo}`,
+  ]];
+  if (!filled.length) engagement.push([data.engagementNote]);
   if (filled.length && data.lang === 'zh') {
     engagement.push(['来源', '平台', '阅读或播放', '点赞', '评论', '收藏', '转发', '涨粉']);
     for (const row of filled) engagement.push([sourceLabel(row.source), row.platform, row.views, row.likes, row.comments, row.saves, row.shares, row.followers]);
-    engagement.push([engagementTakeaway(filled).message]);
+    engagement.push([engagementTakeaway(filled, 'zh').message]);
   }
 
   return [

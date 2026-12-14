@@ -16,6 +16,15 @@ export function inviteRequestBody(values: { email?: string; role?: string; messa
   };
 }
 
+/** 与接口校验同一句。界面角色名是管理员、编辑、查看者。 */
+export const INVITE_ROLE_MESSAGE = '角色只能是管理员（admin）、编辑（editor）或查看者（viewer）';
+
+export function inviteRoleError(role: unknown): string | null {
+  const value = typeof role === 'string' ? role.trim() : '';
+  if (value === 'admin' || value === 'editor' || value === 'viewer') return null;
+  return INVITE_ROLE_MESSAGE;
+}
+
 /** 席位已满：后端错误码或中文原因都算。这时邀请弹窗留下「查看套餐」。 */
 export function inviteSeatFull(envelope: unknown): boolean {
   if (!envelope || typeof envelope !== 'object') return false;
