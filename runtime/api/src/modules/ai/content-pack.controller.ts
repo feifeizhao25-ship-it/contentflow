@@ -11,6 +11,7 @@ import { AiAllowanceService } from './ai-allowance.service';
 import { AIService } from './ai.service';
 import { AI_HOLD_TOKENS } from './ai-holds';
 import { labelAiGeneratedText } from '../../common/ai-content-label';
+import { scoreTitles } from './title-scores';
 
 @ApiTags('ai')
 @ApiBearerAuth()
@@ -30,6 +31,14 @@ export class ContentPackController {
     @ApiResponse({ status: 403, description: '额度不足' })
     async generate(@Request() req: any, @Body() dto: GenerateContentPackDto, @Headers('idempotency-key') idempotencyKey?: string) {
         return this.contentPackService.generatePack(req.user.tenantId, dto, req.user.sub, normalizeIdempotencyKey(idempotencyKey));
+    }
+
+    @Post('title-scores')
+    @ApiOperation({ summary: '按规则给最多 5 个标题评分，不承诺流量' })
+    titleScores(@Body() body: { titles?: string[] }) {
+        const titles = (body?.titles ?? []).map((title) => String(title)).filter((title) => title.trim());
+        if (titles.length < 5) throw new BadRequestException('请一次提供 5 个标题');
+        return scoreTitles(titles);
     }
 
     @Post('adapt')

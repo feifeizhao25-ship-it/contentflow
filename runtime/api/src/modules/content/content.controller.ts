@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AppendContentAssetsDto, BatchDeleteContentDto, CreateContentDto, ReviewContentDto, SelfConfirmContentDto, UpdateContentDto } from './dto/content.dto';
 import { REVIEWER_ROLES } from './content.service';
 import { ContentCollabService } from './content-collab.service';
+import { draftFromImport } from './content-import';
 
 @ApiTags('contents')
 @Controller('contents')
@@ -30,6 +31,14 @@ export class ContentController {
   @ApiOperation({ summary: '当前用户的审核权限：能否审核、能否自行确认（单人工作区）' })
   async reviewPolicy(@Request() req: any) {
     return this.contentService.reviewPolicy(req.user.tenantId, { sub: req.user.sub, role: req.user.role });
+  }
+
+  @Post('import')
+  @ApiOperation({ summary: '导入 docx 或 markdown 为草稿，保留标题和图片地址' })
+  async importDraft(@Request() req: any, @Body() body: { filename?: string; text?: string; base64?: string }) {
+    const draft = draftFromImport(String(body?.filename ?? '导入.md'), { text: body?.text, base64: body?.base64 });
+    if ('error' in draft) throw new ForbiddenException(draft.error);
+    return this.contentService.create(req.user.tenantId, req.user.sub, { content_type: 'article', title: draft.title, body: draft.body, source: 'manual' });
   }
 
   @Get(':id/versions')

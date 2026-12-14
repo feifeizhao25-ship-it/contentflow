@@ -62,6 +62,25 @@ const dangerTextColor = '#cf1322';
 const { Option } = Select;
 const { Text, Title, Paragraph } = Typography;
 
+function NotifySwitches() {
+    const [text, setText] = React.useState('待配置');
+    const [off, setOff] = React.useState(false);
+    const run = (kind: 'weekly' | 'approval') => {
+        void apiClient.post('/team/notifications/dispatch', { kind, optedOut: off }).then((res: any) => setText(res?.notice || (res?.sent ? '已记录' : '待配置'))).catch(() => setText('待配置'));
+    };
+    return (
+        <div style={{ marginTop: 12 }}>
+            <p>站外通知：{text}。退订后不再发送周报和审批提醒。</p>
+            <Space>
+                <Switch checked={off} onChange={setOff} />
+                <span>退订</span>
+                <Button onClick={() => run('weekly')}>周报</Button>
+                <Button onClick={() => run('approval')}>审批提醒</Button>
+            </Space>
+        </div>
+    );
+}
+
 export default function SettingsPage() {
     const { user, tenant, setUser } = useAppStore();
     const [loading, setLoading] = useState(false);
@@ -501,6 +520,7 @@ export default function SettingsPage() {
                 <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
                 <p style={{ marginTop: 8 }}><Link href="/persona">品牌人设与品牌资料</Link></p>
                 <p style={{ marginTop: 8 }}><Link href="/studio?onboarding=1">重新打开新手引导</Link></p>
+                <NotifySwitches />
             </div>
 
             <Card styles={{ body: { padding: '0 24px 24px' } }} style={{ borderRadius: 16 }}>
