@@ -391,6 +391,8 @@ function ContentsContent() {
                 <Space size={[4, 0]} wrap>
                     <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
+                <Button type="link" size="small" onClick={() => void apiClient.get(`/contents/${record.id}/versions`).then((res: any) => message.info(res?.versions?.length ? `已有 ${res.versions.length} 个历史版本` : '还没有历史版本')).catch(() => message.error('版本没有读取成功'))}>版本历史</Button>
+                <Button type="link" size="small" onClick={() => void apiClient.post('/review-shares', { contentId: record.id }).then((res: any) => message.success(res?.token ? '已生成审阅链接' : '没有生成')).catch((error) => message.error(safeErrorText(error, '生成失败')))}>外部审阅</Button>
                     {continueCreating(record)}
                     {renderReviewActions(record)}
                     <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
@@ -464,6 +466,8 @@ function ContentsContent() {
             <div className="mt-3 flex flex-wrap gap-x-1 border-t border-zinc-100 pt-2">
                 <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
+                <Button type="link" size="small" onClick={() => void apiClient.get(`/contents/${record.id}/versions`).then((res: any) => message.info(res?.versions?.length ? `已有 ${res.versions.length} 个历史版本` : '还没有历史版本')).catch(() => message.error('版本没有读取成功'))}>版本历史</Button>
+                <Button type="link" size="small" onClick={() => void apiClient.post('/review-shares', { contentId: record.id }).then((res: any) => message.success(res?.token ? '已生成审阅链接' : '没有生成')).catch((error) => message.error(safeErrorText(error, '生成失败')))}>外部审阅</Button>
                 {continueCreating(record)}
                 {renderReviewActions(record)}
                 <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>

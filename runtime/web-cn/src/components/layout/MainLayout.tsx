@@ -30,6 +30,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { PRIMARY_NAV } from './primary-nav';
 import { FilingFooter } from './FilingFooter';
+import { CommandPalette } from './CommandPalette';
 
 const { Content } = Layout;
 
@@ -296,6 +297,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                             {isMobile || sidebarCollapsed ? <MenuUnfoldOutlined aria-hidden /> : <MenuFoldOutlined aria-hidden />}
                         </button>
 
+                        <CommandPalette />
                         {/* 搜索框 */}
                         <div className="relative group hidden md:block w-48">
                             <SearchOutlined aria-hidden className={clsx(

@@ -345,6 +345,20 @@ export class ContentService {
       }
     }
 
+    const versions = (this.prisma as { contentVersion?: { create: (args: unknown) => Promise<unknown> } }).contentVersion;
+    if (versions?.create && (patch.title !== undefined || patch.body !== undefined)) {
+      await versions.create({
+        data: {
+          content_id: id,
+          version: existing.version ?? 1,
+          title: existing.title,
+          body: existing.body,
+          created_by: userId,
+        },
+      }).catch(() => undefined);
+      patch.version = (existing.version ?? 1) + 1;
+    }
+
     return this.prisma.content.update({
       where: { id },
       data: {
@@ -562,6 +576,30 @@ export class ContentService {
       orderBy: { created_at: "desc" },
       take: 50,
       select: { id: true, reviewer_id: true, action: true, comment: true, created_at: true },
+    });
+  }
+
+  async listVersions(id: string, tenantId: string) {
+    const content = await this.prisma.content.findFirst({ where: { id, tenant_id: tenantId }, select: { id: true, version: true, title: true } });
+    if (!content) throw new NotFoundException("内容不存在");
+    const versions = (this.prisma as any).contentVersion;
+    const rows = versions?.findMany ? await versions.findMany({ where: { content_id: id }, orderBy: { version: "desc" }, take: 30 }) : [];
+    return { currentVersion: content.version, versions: rows };
+  }
+
+  async rollbackVersion(id: string, tenantId: string, userId: string, versionId: string) {
+    const content = await this.prisma.content.findFirst({ where: { id, tenant_id: tenantId } });
+    if (!content) throw new NotFoundException("内容不存在");
+    if (!["draft", "rejected"].includes(content.status)) throw new ForbiddenException("当前状态不允许回滚");
+    const versions = (this.prisma as any).contentVersion;
+    const row = versions?.findFirst ? await versions.findFirst({ where: { id: versionId, content_id: id } }) : null;
+    if (!row) throw new NotFoundException("版本不存在");
+    if (versions?.create) {
+      await versions.create({ data: { content_id: id, version: content.version ?? 1, title: content.title, body: content.body, created_by: userId } });
+    }
+    return this.prisma.content.update({
+      where: { id },
+      data: { title: row.title, body: row.body, version: (content.version ?? 1) + 1 },
     });
   }
 }
