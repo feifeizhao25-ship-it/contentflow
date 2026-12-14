@@ -8,6 +8,7 @@ import { RecordingTeamInviteMailer, TEAM_INVITE_MAILER, type TeamInviteMailer } 
 /** 文档没有写过期时长。24 小时是待决定前的保守值。邀请只能使用一次。 */
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 export const INVITE_ROLES = ['admin', 'editor', 'viewer'] as const;
+export const INVITE_ROLE_MESSAGE = '角色只能是管理员（admin）、编辑（editor）或查看者（viewer）';
 export type InviteRole = (typeof INVITE_ROLES)[number];
 
 @Injectable()
@@ -226,7 +227,7 @@ function normalizeEmail(value: string | undefined): string | null {
 
 function normalizeRole(value: string | undefined): InviteRole {
   const role = (value ?? 'viewer').trim();
-  if (!(INVITE_ROLES as readonly string[]).includes(role)) throw new BadRequestException('角色只能是管理员、编辑或查看者');
+  if (!(INVITE_ROLES as readonly string[]).includes(role)) throw new BadRequestException(INVITE_ROLE_MESSAGE);
   return role as InviteRole;
 }
 

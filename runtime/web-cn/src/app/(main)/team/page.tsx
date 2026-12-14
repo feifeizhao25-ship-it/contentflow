@@ -16,7 +16,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiErrorText } from '@/lib/api-error';
 import { formatCnDate } from '@/lib/cn-display';
-import { inviteRequestBody, inviteSeatFull } from '@/lib/team-invite-form';
+import { inviteRequestBody, inviteRoleError, inviteSeatFull } from '@/lib/team-invite-form';
 
 const ACTIVITY_LABELS: Record<string, string> = {
     'team.member_removed': '移除了成员',
@@ -166,6 +166,11 @@ function TeamContent() {
     }, []);
 
     const handleInvite = async (values: any) => {
+        const roleError = inviteRoleError(values?.role);
+        if (roleError) {
+            message.error(roleError);
+            return;
+        }
         try {
             const res = await fetch('/api/v1/team/invites', {
                 method: 'POST',

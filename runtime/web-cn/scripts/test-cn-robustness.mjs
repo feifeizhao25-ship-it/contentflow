@@ -12,7 +12,7 @@ import { NextRequest } from 'next/server.js';
 import { accountConnectionLabel, accountDisplayName, accountInitial, accountRunLabel } from '../src/lib/account-label.ts';
 import { batchDeleteSummary, continueCreatingHref } from '../src/lib/content-continue.ts';
 import { authedChromeAllowed, isPublicAppPath, readSignedIn, shouldRequestAuthedChrome } from '../src/lib/public-session.ts';
-import { inviteRequestBody, inviteSeatFull } from '../src/lib/team-invite-form.ts';
+import { INVITE_ROLE_MESSAGE, inviteRequestBody, inviteRoleError, inviteSeatFull } from '../src/lib/team-invite-form.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -46,6 +46,17 @@ check('邀请表单把留言交给后端，空白留言不传', () => {
     role: 'viewer',
   });
   assert.equal(Object.prototype.hasOwnProperty.call(inviteRequestBody({ message: '' }), 'message'), false);
+});
+
+check('非法角色在页面上说明只能是管理员、编辑或查看者', () => {
+  assert.equal(inviteRoleError('member'), INVITE_ROLE_MESSAGE);
+  assert.equal(inviteRoleError('admin'), null);
+  assert.match(INVITE_ROLE_MESSAGE, /管理员（admin）/);
+  assert.match(INVITE_ROLE_MESSAGE, /编辑（editor）/);
+  assert.match(INVITE_ROLE_MESSAGE, /查看者（viewer）/);
+  const page = read('src/app/(main)/team/page.tsx');
+  assert.match(page, /inviteRoleError\(values\?\.role\)/);
+  assert.match(page, /message\.error\(roleError\)/);
 });
 
 check('席位已满：错误码或中文原因都识别，其它失败不算', () => {

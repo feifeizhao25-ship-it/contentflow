@@ -1,4 +1,7 @@
-import { TeamService } from './team.service';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { CreateTeamInviteDto } from './dto/team-invite.dto';
+import { INVITE_ROLE_MESSAGE, TeamService } from './team.service';
 import { RecordingTeamInviteMailer } from './team-invite.mailer';
 import { seatLimit } from './seat-limit';
 
@@ -67,6 +70,17 @@ describe('团队邀请', () => {
     expect(seatLimit({ plan: 'team' })).toBe(5);
     expect(seatLimit({ plan: 'enterprise' })).toBe(20);
     expect(seatLimit({ plan: 'team', plan_expires_at: new Date('2020-01-01') })).toBe(1);
+  });
+
+  it('非法角色说明允许的是管理员、编辑或查看者', async () => {
+    const dto = plainToInstance(CreateTeamInviteDto, { email: 'a@example.com', role: 'member' });
+    const errors = await validate(dto);
+    expect(errors.find((error) => error.property === 'role')?.constraints?.isIn).toBe(INVITE_ROLE_MESSAGE);
+    const store = memory();
+    workspace(store, 't1', 'team');
+    store.users.set('owner', { id: 'owner', tenant_id: 't1', role: 'owner', status: 'active', email: 'owner@example.com' });
+    const service = new TeamService(store.prisma, new RecordingTeamInviteMailer());
+    await expect(service.createInvite('t1', 'owner', { email: 'a@example.com', role: 'member' }, now)).rejects.toThrow(INVITE_ROLE_MESSAGE);
   });
 
   it('所有者可以用邮箱或链接邀请；邮件只记入替身，不把对方直接加成成员', async () => {
