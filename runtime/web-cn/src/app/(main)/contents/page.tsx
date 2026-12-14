@@ -290,6 +290,29 @@ function ContentsContent() {
         }
     };
 
+    const openVersions = (record: any) => {
+        void apiClient.get<any>(`/contents/${record.id}/versions`).then((res) => {
+            const rows = Array.isArray(res?.versions) ? res.versions : [];
+            if (!rows.length) { message.info('还没有历史版本'); return; }
+            const previous = rows[0];
+            modal.confirm({
+                title: `已有 ${rows.length} 个历史版本`,
+                content: `最近一版标题：${previous.title || '未命名'}。回滚只恢复这一版的标题和正文，当前稿会先存成新版本。`,
+                okText: '回滚到这一版',
+                cancelText: '关闭',
+                onOk: async () => {
+                    try {
+                        await apiClient.post(`/contents/${record.id}/versions/${previous.id}/rollback`, {});
+                        message.success('已回滚');
+                        fetchContents();
+                    } catch (error) {
+                        message.error(safeErrorText(error, '回滚失败'));
+                    }
+                },
+            });
+        }).catch((error) => message.error(safeErrorText(error, '版本没有读取成功')));
+    };
+
     /** 每条内容按状态与审核权限给出可做的事；做不了时说明在等谁。 */
     const renderReviewActions = (record: any) => {
         const state = contentReviewState(record, policy);
@@ -391,7 +414,7 @@ function ContentsContent() {
                 <Space size={[4, 0]} wrap>
                     <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
-                <Button type="link" size="small" onClick={() => void apiClient.get(`/contents/${record.id}/versions`).then((res: any) => message.info(res?.versions?.length ? `已有 ${res.versions.length} 个历史版本` : '还没有历史版本')).catch(() => message.error('版本没有读取成功'))}>版本历史</Button>
+                <Button type="link" size="small" onClick={() => openVersions(record)}>版本历史</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.post('/review-shares', { contentId: record.id }).then((res: any) => message.success(res?.token ? '已生成审阅链接' : '没有生成')).catch((error) => message.error(safeErrorText(error, '生成失败')))}>外部审阅</Button>
                     {continueCreating(record)}
                     {renderReviewActions(record)}
@@ -466,7 +489,7 @@ function ContentsContent() {
             <div className="mt-3 flex flex-wrap gap-x-1 border-t border-zinc-100 pt-2">
                 <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
-                <Button type="link" size="small" onClick={() => void apiClient.get(`/contents/${record.id}/versions`).then((res: any) => message.info(res?.versions?.length ? `已有 ${res.versions.length} 个历史版本` : '还没有历史版本')).catch(() => message.error('版本没有读取成功'))}>版本历史</Button>
+                <Button type="link" size="small" onClick={() => openVersions(record)}>版本历史</Button>
                 <Button type="link" size="small" onClick={() => void apiClient.post('/review-shares', { contentId: record.id }).then((res: any) => message.success(res?.token ? '已生成审阅链接' : '没有生成')).catch((error) => message.error(safeErrorText(error, '生成失败')))}>外部审阅</Button>
                 {continueCreating(record)}
                 {renderReviewActions(record)}
