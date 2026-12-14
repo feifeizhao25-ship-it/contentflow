@@ -3,7 +3,9 @@
  *
  * 便宜模型跑量，强模型守关。写稿用 DeepSeek，评审用千问，两家分开。
  * 产品服务器密钥用 FENFAXIA_*，与 OpenClaw 主机的密钥不是同一把。
- * 旧的 DEEPSEEK_API_KEY / QWEN_API_KEY / DASHSCOPE_API_KEY 仍作为同名别名，避免已部署环境突然断掉。
+ * 百炼（DashScope）的规范名是 DASHSCOPE_API_KEY。QWEN_API_KEY 已废弃，只在
+ * FENFAXIA_DASHSCOPE_API_KEY 与 DASHSCOPE_API_KEY 都为空时当作同一把密钥。
+ * DEEPSEEK_API_KEY、ARK_API_KEY、KLING_* 仍是对应 FENFAXIA_* 的别名。
  *
  * 模型 ID 取自官方文档（2026-10-26）：
  * - DeepSeek：https://api-docs.deepseek.com/  deepseek-flash、deepseek-v4-pro
@@ -92,10 +94,23 @@ function first(...values: Array<string | undefined | null>): string {
   return '';
 }
 
+/**
+ * 百炼密钥。规范名 DASHSCOPE_API_KEY。
+ * FENFAXIA_DASHSCOPE_API_KEY 有值时优先（产品服务器单独的一把）。
+ * QWEN_API_KEY 已废弃，只当前两者都为空时使用。三者都空则返回空串，调用方不得请求百炼。
+ */
+export function bailianApiKey(env: {
+  FENFAXIA_DASHSCOPE_API_KEY?: string | null;
+  DASHSCOPE_API_KEY?: string | null;
+  QWEN_API_KEY?: string | null;
+}): string {
+  return first(env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY);
+}
+
 export function resolveFenfaxiaKeys(env: Record<string, string | undefined>): FenfaxiaKeys {
   return {
     deepseek: first(env.FENFAXIA_DEEPSEEK_API_KEY, env.DEEPSEEK_API_KEY),
-    dashscope: first(env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY),
+    dashscope: bailianApiKey(env),
     ark: first(env.FENFAXIA_ARK_API_KEY, env.ARK_API_KEY),
     klingAccess: first(env.FENFAXIA_KLING_ACCESS_KEY, env.KLING_ACCESS_KEY),
     klingSecret: first(env.FENFAXIA_KLING_SECRET_KEY, env.KLING_SECRET_KEY),

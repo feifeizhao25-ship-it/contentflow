@@ -1,4 +1,4 @@
-import { FENFAXIA_DASHSCOPE_EMBED, FENFAXIA_MODELS } from '../domestic-model-router';
+import { bailianApiKey, FENFAXIA_DASHSCOPE_EMBED, FENFAXIA_MODELS } from '../domestic-model-router';
 import { TextEmbedder } from './types';
 
 export const EMBED_DIM = 32;
@@ -47,8 +47,9 @@ export async function embedWithFallback(
   env: EmbedEnv = process.env,
   fetchImpl?: typeof fetch,
 ): Promise<EmbedResult> {
-  const key = [env.FENFAXIA_DASHSCOPE_API_KEY, env.DASHSCOPE_API_KEY, env.QWEN_API_KEY].map((item) => String(item ?? '').trim()).find(Boolean);
-  // 有 DASHSCOPE_API_KEY 就用百炼 text-embedding-v4。不部署 bge-m3。只有显式指定 bge-m3 才走旧地址。
+  const key = bailianApiKey(env);
+  // 有百炼密钥就用 text-embedding-v4。不部署 bge-m3。只有显式指定 bge-m3 才走旧地址。
+  // 没有密钥时退回本地哈希，不请求外网。
   if (env.GROWTH_EMBEDDING_PROVIDER !== 'bge-m3' && (env.GROWTH_EMBEDDING_PROVIDER === 'text-embedding-v4' || key)) {
     if (!key || !fetchImpl) {
       return { vector: localHashEmbed(text), embedder: 'local-hash', fallback: true };

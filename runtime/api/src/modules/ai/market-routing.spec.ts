@@ -119,7 +119,7 @@ describe('国内栈必须有境内供应商凭据', () => {
   it('两把都没有就在启动阶段拒绝', () => {
     expect(() =>
       assertDomesticProviderConfigured({ marketRegion: 'cn', qwenApiKey: '', deepseekApiKey: '' }),
-    ).toThrow('QWEN_API_KEY 或 DEEPSEEK_API_KEY');
+    ).toThrow('DASHSCOPE_API_KEY 或 DEEPSEEK_API_KEY');
   });
 
   it.each([
@@ -137,7 +137,7 @@ describe('国内栈必须有境内供应商凭据', () => {
     ).not.toThrow();
     expect(() =>
       assertDomesticProviderConfigured({ marketRegion: 'cn', qwenApiKey: '', deepseekApiKey: '', localStub: false }),
-    ).toThrow('QWEN_API_KEY 或 DEEPSEEK_API_KEY');
+    ).toThrow('DASHSCOPE_API_KEY 或 DEEPSEEK_API_KEY');
   });
 
   it('境外市场不做这项检查', () => {

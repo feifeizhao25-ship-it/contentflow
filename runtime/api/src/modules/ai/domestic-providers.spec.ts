@@ -64,7 +64,7 @@ describe('domestic text generation', () => {
     const titles = await service({ MARKET_REGION: 'cn', NODE_ENV: 'development', AI_LOCAL_STUB: '1' })
       .generateTitlesWithUsage('秋天的读书笔记', 'xhs', 3);
     expect(titles.titles.length).toBeGreaterThan(0);
-    expect(() => service({ MARKET_REGION: 'cn', NODE_ENV: 'production', AI_LOCAL_STUB: '1' })).toThrow('QWEN_API_KEY 或 DEEPSEEK_API_KEY');
+    expect(() => service({ MARKET_REGION: 'cn', NODE_ENV: 'production', AI_LOCAL_STUB: '1' })).toThrow('DASHSCOPE_API_KEY 或 DEEPSEEK_API_KEY');
   });
 
   it('uses DeepSeek when only DEEPSEEK_API_KEY is configured', async () => {
