@@ -4,7 +4,7 @@ import { BillingService } from './billing.service';
 
 describe('BillingService', () => {
   const originalEnv = process.env;
-  beforeEach(() => { process.env = { ...originalEnv }; });
+  beforeEach(() => { process.env = { ...originalEnv, ONLINE_PAYMENT_ENABLED: 'true' }; });
   afterAll(() => { process.env = originalEnv; });
 
   function prisma(overrides: any = {}) {
