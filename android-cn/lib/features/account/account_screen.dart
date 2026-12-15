@@ -7,6 +7,7 @@ import 'plan_usage_screen.dart';
 import '../../core/error_text.dart';
 import 'package:flutter/services.dart';
 import '../../config/cn_config.dart';
+import '../../config/build_info.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
 
 class AccountScreen extends ConsumerWidget {
@@ -55,10 +56,11 @@ class AccountScreen extends ConsumerWidget {
             context,
             Icons.info_outline,
             '关于分发侠',
-            '',
+            BuildInfo.label,
             onTap: () => showAboutDialog(
               context: context,
               applicationName: '分发侠',
+              applicationVersion: BuildInfo.label,
               applicationLegalese: '内容分发与数据洞察工具。AI 生成内容需人工审核后发布。',
             ),
           ),

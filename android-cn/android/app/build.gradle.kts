@@ -38,18 +38,37 @@ android {
         it.lowercase().contains("release")
     }
     val allowDebugReleaseSigning = System.getenv("ALLOW_DEBUG_RELEASE_SIGNING") == "true"
+    // Release signing from environment variables / CI secrets (values are filled by the owner,
+    // never committed): CF_ANDROID_KEYSTORE_PATH, CF_ANDROID_KEYSTORE_PASSWORD,
+    // CF_ANDROID_KEY_ALIAS, CF_ANDROID_KEY_PASSWORD.
+    val signingEnvNames = listOf(
+        "CF_ANDROID_KEYSTORE_PATH",
+        "CF_ANDROID_KEYSTORE_PASSWORD",
+        "CF_ANDROID_KEY_ALIAS",
+        "CF_ANDROID_KEY_PASSWORD",
+    )
+    val signingEnv = signingEnvNames.associateWith { System.getenv(it).orEmpty() }
+    val hasEnvSigning = signingEnv.values.all { it.isNotEmpty() }
     if (keystorePropertiesFile.exists()) {
         keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    } else if (hasEnvSigning) {
+        keystoreProperties.setProperty("storeFile", signingEnv.getValue("CF_ANDROID_KEYSTORE_PATH"))
+        keystoreProperties.setProperty("storePassword", signingEnv.getValue("CF_ANDROID_KEYSTORE_PASSWORD"))
+        keystoreProperties.setProperty("keyAlias", signingEnv.getValue("CF_ANDROID_KEY_ALIAS"))
+        keystoreProperties.setProperty("keyPassword", signingEnv.getValue("CF_ANDROID_KEY_PASSWORD"))
     } else if (isReleaseBuild && !allowDebugReleaseSigning) {
+        val missing = signingEnv.filterValues { it.isEmpty() }.keys.joinToString(", ")
         throw GradleException(
             "Release keystore is required. Add android/key.properties or set " +
-                "ALLOW_DEBUG_RELEASE_SIGNING=true for CI smoke builds only.",
+                "the signing environment variables (missing: $missing). " +
+                "ALLOW_DEBUG_RELEASE_SIGNING=true is for CI smoke builds only.",
         )
     }
+    val hasReleaseSigning = keystorePropertiesFile.exists() || hasEnvSigning
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
+            if (hasReleaseSigning) {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
@@ -60,7 +79,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else if (allowDebugReleaseSigning) {
                 signingConfigs.getByName("debug")

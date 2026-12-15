@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
+import '../../config/build_info.dart';
 import 'package:contentflow_global/core/friendly_error.dart';
 
 class AccountScreen extends ConsumerWidget {
@@ -66,7 +67,17 @@ class AccountScreen extends ConsumerWidget {
           child: _buildMenuItem(context, Icons.help_outline, 'Help', ''),
         ),
         SliverToBoxAdapter(
-          child: _buildMenuItem(context, Icons.info_outline, 'About', ''),
+          child: _buildMenuItem(
+            context,
+            Icons.info_outline,
+            'About',
+            BuildInfo.label,
+            onTap: () => showAboutDialog(
+              context: context,
+              applicationName: 'ContentFlow',
+              applicationVersion: BuildInfo.label,
+            ),
+          ),
         ),
 
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
@@ -214,8 +225,9 @@ class AccountScreen extends ConsumerWidget {
     BuildContext context,
     IconData icon,
     String title,
-    String subtitle,
-  ) {
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       decoration: BoxDecoration(
@@ -234,9 +246,10 @@ class AccountScreen extends ConsumerWidget {
         title: Text(title),
         subtitle: subtitle.isNotEmpty ? Text(subtitle) : null,
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-        onTap: () {
-          // TODO: Navigate
-        },
+        onTap: onTap ??
+            () {
+              // TODO: Navigate
+            },
       ),
     );
   }
