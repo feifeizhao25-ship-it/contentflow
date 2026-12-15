@@ -64,6 +64,21 @@ describe('平台规则需有官方原文', () => {
     expect(added.points[0]).toContain('测试夹具');
   });
 
+  it('已审核的旧版不会被未审核的新版替换', () => {
+    const reviewed = [{ id: 'cf-keep', title: '已审核旧版', review_status: '已审核', reviewer: '' }];
+    const applied = applyPlatformRule(reviewed, {
+      id: 'cf-keep',
+      title: '未审核新版',
+      url: 'https://agree.xiaohongshu.com/h5/terms/ZXXY20220331001/-1',
+      platform: '小红书',
+      text_kind: 'official',
+      official_text: '这是尚未审核的新原文。',
+    });
+    expect(applied.admission.destination).toBe('candidate');
+    expect(applied.admission.reason).toContain('不会替换');
+    expect(applied.entries).toEqual(reviewed);
+  });
+
   it('生产规则库没有把这条媒体转述写进去', () => {
     const raw = readFileSync(join(__dirname, 'data', 'rule-library.json'), 'utf8');
     expect(raw).not.toContain('news.qq.com');
