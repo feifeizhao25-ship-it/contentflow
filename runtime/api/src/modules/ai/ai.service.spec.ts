@@ -7,6 +7,8 @@ describe('AIService OpenRouter routing', () => {
   it('uses tested economical models with privacy-safe fallback routing', async () => {
     const config = {
       get: jest.fn((key: string, fallback: string) => ({
+        MARKET_REGION: 'global',
+        INTL_TEXT_PROVIDER: 'openrouter',
         OPENROUTER_API_KEY: 'test-key',
         OPENROUTER_MODEL_FAST: 'qwen/qwen3-30b-a3b-instruct-2507',
         OPENROUTER_FALLBACK_MODELS: 'deepseek/deepseek-v3.2,google/gemini-2.5-flash-lite',
@@ -31,7 +33,7 @@ describe('AIService OpenRouter routing', () => {
   });
 
   it('fails closed when OpenRouter returns empty content', async () => {
-    const config = { get: jest.fn((key: string, fallback: string) => key === 'OPENROUTER_API_KEY' ? 'test-key' : fallback) };
+    const config = { get: jest.fn((key: string, fallback: string) => key === 'OPENROUTER_API_KEY' ? 'test-key' : key === 'INTL_TEXT_PROVIDER' ? 'openrouter' : key === 'MARKET_REGION' ? 'global' : fallback) };
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ message: { content: '' } }] }) }) as jest.Mock;
     const service = new AIService({} as never, config as never);
     await expect(service.generateText({ prompt: '测试' })).rejects.toMatchObject({ status: 503, response: { error: 'AI_UNAVAILABLE' } });
@@ -40,6 +42,8 @@ describe('AIService OpenRouter routing', () => {
   it('opens the circuit after consecutive provider failures', async () => {
     const config = {
       get: jest.fn((key: string, fallback: unknown) => ({
+        MARKET_REGION: 'global',
+        INTL_TEXT_PROVIDER: 'openrouter',
         OPENROUTER_API_KEY: 'test-key',
         OPENROUTER_CIRCUIT_FAILURES: 2,
         OPENROUTER_CIRCUIT_COOLDOWN_MS: 60000,

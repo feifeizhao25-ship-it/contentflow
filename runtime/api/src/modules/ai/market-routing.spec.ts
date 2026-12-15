@@ -26,7 +26,7 @@ describe('国内市场的模型供应商边界', () => {
       src.indexOf('export function resolveTextProvider'),
       src.indexOf('export function assertDomesticProviderConfigured'),
     );
-    expect(fn).toContain('const useOpenRouter = !domestic && key.length > 0');
+    expect(fn).toContain("const useOpenRouter = !domestic && choice === 'openrouter' && key.length > 0");
     expect(fn).not.toMatch(/useOpenRouter\s*=\s*true/);
     expect(fn).not.toMatch(/useOpenRouter:\s*true/);
     for (const marketRegion of ['cn', 'china', 'zh-cn']) {
@@ -59,24 +59,35 @@ describe('国内市场的模型供应商边界', () => {
     ).toBe(false);
   });
 
-  it('境外市场不受影响：有 key 就照常走聚合路由', () => {
+  it('国际版默认 DeepSeek，即使配了境外密钥也不走聚合路由', () => {
     const decision = resolveTextProvider({
       marketRegion: 'global',
       openRouterApiKey: 'sk-or-real',
+      offshoreDefaultModel,
+    });
+    expect(decision.useOpenRouter).toBe(false);
+    expect(decision.model).toBe('deepseek-chat');
+  });
+
+  it('INTL_TEXT_PROVIDER=openrouter 且有密钥时才走聚合路由', () => {
+    const decision = resolveTextProvider({
+      marketRegion: 'global',
+      openRouterApiKey: 'sk-or-real',
+      intlTextProvider: 'openrouter',
       offshoreDefaultModel,
     });
     expect(decision.useOpenRouter).toBe(true);
     expect(decision.model).toBe(offshoreDefaultModel);
   });
 
-  it('境外市场没有 key 时回落到境内直连，而不是报错', () => {
+  it('国际版没有境外密钥时仍是 deepseek-chat', () => {
     const decision = resolveTextProvider({
       marketRegion: 'global',
       openRouterApiKey: '',
       offshoreDefaultModel,
     });
     expect(decision.useOpenRouter).toBe(false);
-    expect(decision.model).toBe('qwen-flash');
+    expect(decision.model).toBe('deepseek-chat');
   });
 
   it('国内市场拒绝聚合路由风格的模型标识', () => {
@@ -103,10 +114,11 @@ describe('国内市场的模型供应商边界', () => {
     expect(decision.model).toBe('deepseek-chat');
   });
 
-  it('境外市场仍可使用带斜杠的模型标识', () => {
+  it('显式切到 openrouter 后仍可使用带斜杠的模型标识', () => {
     const decision = resolveTextProvider({
       marketRegion: 'global',
       openRouterApiKey: 'k',
+      intlTextProvider: 'openrouter',
       requestedModel: 'google/gemini-2.5-flash-lite',
       offshoreDefaultModel,
     });
