@@ -54,7 +54,19 @@ class AccountScreen extends ConsumerWidget {
             context,
             Icons.key,
             'API settings',
-            'Manage API keys',
+            'Creating keys is off',
+            onTap: () {
+              showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Developer API'),
+                  content: const Text('Creating API keys stays off. This screen does not open a playground and does not create a key.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+                  ],
+                ),
+              );
+            },
           ),
         ),
 
@@ -214,8 +226,9 @@ class AccountScreen extends ConsumerWidget {
     BuildContext context,
     IconData icon,
     String title,
-    String subtitle,
-  ) {
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       decoration: BoxDecoration(
@@ -234,9 +247,7 @@ class AccountScreen extends ConsumerWidget {
         title: Text(title),
         subtitle: subtitle.isNotEmpty ? Text(subtitle) : null,
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-        onTap: () {
-          // TODO: Navigate
-        },
+        onTap: onTap,
       ),
     );
   }
