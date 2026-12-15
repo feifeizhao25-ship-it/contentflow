@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_theme.dart';
+import 'core/global_nav.dart';
 import 'core/providers.dart';
 import 'features/today/today_screen.dart';
 import 'features/create/create_screen.dart';
@@ -95,11 +96,7 @@ class MainScreen extends ConsumerWidget {
   const MainScreen({super.key});
 
   static const _tabs = [
-    (Icons.today_outlined, Icons.today, 'Today'),
-    (Icons.add_circle_outline, Icons.add_circle, 'Create'),
-    (Icons.folder_outlined, Icons.folder, 'Assets'),
-    (Icons.insights_outlined, Icons.insights, 'Insights'),
-    (Icons.person_outline, Icons.person, 'Account'),
+    ...kGlobalNav,
   ];
 
   @override
@@ -127,7 +124,7 @@ class MainScreen extends ConsumerWidget {
               backgroundColor: AppColors.card(context),
               destinations: [
                 for (final t in _tabs)
-                  NavigationRailDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: Text(t.$3)),
+                  NavigationRailDestination(icon: Icon(t.icon), selectedIcon: Icon(t.selected), label: Text(t.label)),
               ],
             ),
             const VerticalDivider(width: 1),
@@ -160,39 +157,8 @@ class MainScreen extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(context, ref, 0, Icons.today, 'Today', currentTab),
-              _buildNavItem(
-                context,
-                ref,
-                1,
-                Icons.add_circle_outline,
-                'Create',
-                currentTab,
-              ),
-              _buildNavItem(
-                context,
-                ref,
-                2,
-                Icons.folder_outlined,
-                'Assets',
-                currentTab,
-              ),
-              _buildNavItem(
-                context,
-                ref,
-                3,
-                Icons.insights_outlined,
-                'Insights',
-                currentTab,
-              ),
-              _buildNavItem(
-                context,
-                ref,
-                4,
-                Icons.person_outline,
-                'Account',
-                currentTab,
-              ),
+              for (var i = 0; i < kGlobalNav.length; i++)
+                _buildNavItem(context, ref, i, kGlobalNav[i].selected, kGlobalNav[i].label, currentTab),
             ],
           ),
         ),

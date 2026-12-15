@@ -1,23 +1,39 @@
 import 'package:flutter/material.dart';
 
-class AppTheme {
-  static const _seed = Color(0xFF6366F1);
+/// International palette. Not the domestic indigo app.
+class GlobalPalette {
+  static const ink = Color(0xFF071310);
+  static const mint = Color(0xFF70E1BB);
+  static const paper = Color(0xFFF3EFE4);
+  static const line = Color(0xFF26413C);
+}
 
+class AppTheme {
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.light);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: GlobalPalette.mint,
+      brightness: Brightness.light,
+      primary: const Color(0xFF0E6B52),
+      surface: GlobalPalette.paper,
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF8F9FA),
+      scaffoldBackgroundColor: GlobalPalette.paper,
     );
   }
 
   static ThemeData dark() {
-    final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: Brightness.dark);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: GlobalPalette.mint,
+      brightness: Brightness.dark,
+      primary: GlobalPalette.mint,
+      surface: GlobalPalette.ink,
+    );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: GlobalPalette.ink,
     );
   }
 }

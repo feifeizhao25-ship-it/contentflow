@@ -97,7 +97,7 @@ class TodayScreen extends ConsumerWidget {
                   ),
                 ),
                 const Text(
-                  'Content growth assistant',
+                  'Review first. Nothing here is a translation of the China app.',
                   style: TextStyle(fontSize: 14, color: Colors.grey),
                 ),
               ],
@@ -124,12 +124,7 @@ class TodayScreen extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Theme.of(context).primaryColor,
-            Theme.of(context).primaryColor.withValues(alpha: 0.8),
-          ],
-        ),
+        color: GlobalPalette.ink,
         borderRadius: BorderRadius.circular(16),
       ),
       // Wrap, not Row: at 200% text the week chip drops under the date instead of overflowing the card.
