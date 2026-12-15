@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TodayCard } from '@/components/home/TodayCard';
 
 export default function WorkspacePage() {
   return (
@@ -16,6 +17,7 @@ export default function WorkspacePage() {
           <article className="card"><h3>Stored records only</h3><p>Analytics counts what this workspace saved. Missing platform data stays blank.</p></article>
         </div>
       </section>
+      <section><TodayCard /></section>
       <section>
         <div className="eyebrow">Workspace records</div>
         <h2>Open what this workspace has saved.</h2>
