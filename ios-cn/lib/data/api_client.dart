@@ -14,7 +14,8 @@ class ApiClient {
   final TokenStorage _tokenStorage;
 
   /// [baseUrl] is for tests that build a fake client; the app always uses the validated AppConfig value.
-  ApiClient(this._tokenStorage, {String? baseUrl})
+  /// [httpClientAdapter] 只给测试替换传输层，应用不传入。
+  ApiClient(this._tokenStorage, {String? baseUrl, HttpClientAdapter? httpClientAdapter})
     : _dio = Dio(
         BaseOptions(
           baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
@@ -23,6 +24,9 @@ class ApiClient {
           headers: {'Content-Type': 'application/json', 'X-Client': 'mobile'},
         ),
       ) {
+    if (httpClientAdapter != null) {
+      _dio.httpClientAdapter = httpClientAdapter;
+    }
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -81,7 +85,8 @@ class ApiClient {
 
   Future<ContentPack> generateContentPack({
     required String topic,
-    int titleCount = 5,
+    // 开发文档：一次请求产出 10 个标题（诊断报告 P2-03a，原来只要 5 个）。
+    int titleCount = 10,
     List<String>? platforms,
     List<String>? avoidTerms,
   }) async {
