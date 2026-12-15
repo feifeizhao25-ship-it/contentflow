@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'platform_options.dart';
 import 'generate_status.dart';
+import 'rule_material_page.dart';
 import '../voice/voice.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
@@ -156,6 +157,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
 
             // Input Section
             SliverToBoxAdapter(child: _buildInputSection(context)),
+            SliverToBoxAdapter(child: ruleMaterialEntry(context)),
 
             // Generated Content
             if (_generatedPack != null) ...[

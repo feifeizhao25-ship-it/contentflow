@@ -283,6 +283,14 @@ class ApiClient {
     await persistToken(token);
   }
 
+  /// 合规规则资料时效。调用方不得展示审核人姓名。
+  Future<Map<String, dynamic>> fetchComplianceSourceStatus() {
+    return _handle(
+      () => _dio.get('/ai/compliance-sources/status'),
+      _extractMap,
+    );
+  }
+
   String? _extractToken(dynamic payload) {
     if (payload is Map<String, dynamic>) {
       final data = payload['data'];
