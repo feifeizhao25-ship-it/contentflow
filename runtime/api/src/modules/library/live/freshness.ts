@@ -184,20 +184,25 @@ export function evaluateSource(entry: LibEntry, prev: EntryState | undefined, pa
   return st;
 }
 
+/** 来源页缓存键带上市场，国内和国际不会共用同一次抓取结果。 */
+export function sourceFetchCacheKey(market: string | undefined, url: string): string {
+  return `${String(market ?? '').trim().toLowerCase()}\n${url}`;
+}
+
 export interface Snapshots {
   read(id: string, kind: 'baseline' | 'latest'): string | null;
   write(id: string, kind: 'baseline' | 'latest', text: string): void;
   exists(id: string, kind: 'baseline' | 'latest'): boolean;
 }
 
-export async function checkEntries(entries: LibEntry[], state: LibState | undefined, fetch: Fetcher, now: Date, opts: { product?: string; snapshots?: Snapshots; injection?: (t: string) => string[]; manualHosts?: Record<string, string> } = {}): Promise<LibState> {
+export async function checkEntries(entries: LibEntry[], state: LibState | undefined, fetch: Fetcher, now: Date, opts: { product?: string; snapshots?: Snapshots; injection?: (t: string) => string[]; manualHosts?: Record<string, string>; cache?: Map<string, { page: Page | null; err: FetchError | null }> } = {}): Promise<LibState> {
   const out: LibState = JSON.parse(JSON.stringify(state ?? emptyState()));
   out.entries ??= {};
   out.candidates ??= [];
   out.schema = 1;
   out.product = opts.product ?? out.product ?? '';
   out.generated_at = isoShanghai(now);
-  const cache = new Map<string, { page: Page | null; err: FetchError | null }>();
+  const cache = opts.cache ?? new Map<string, { page: Page | null; err: FetchError | null }>();
   const manual = opts.manualHosts ?? {};
   for (const e of entries) {
     const url = e.source?.url;
@@ -213,14 +218,15 @@ export async function checkEntries(entries: LibEntry[], state: LibState | undefi
       out.entries[e.id] = { ...prev, source_url: url, check: 'manual', reason: manual[host], last_checked_at: isoShanghai(now), first_seen_at: prev.first_seen_at ?? isoShanghai(now) };
       continue;
     }
-    let hit = cache.get(url);
+    const cacheKey = sourceFetchCacheKey(out.product, url);
+    let hit = cache.get(cacheKey);
     if (!hit) {
       try {
         hit = { page: await fetch(url), err: null };
       } catch (ex) {
         hit = { page: null, err: ex instanceof FetchError ? ex : new FetchError('unreachable', null, (ex as Error)?.name ?? 'error') };
       }
-      cache.set(url, hit);
+      cache.set(cacheKey, hit);
     }
     const baseText = opts.snapshots?.read(e.id, 'baseline') ?? null;
     out.entries[e.id] = evaluateSource(e, out.entries[e.id], hit.page, hit.err, now, { baselineText: baseText, injection: opts.injection });
