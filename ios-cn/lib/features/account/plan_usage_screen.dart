@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
@@ -48,7 +49,8 @@ class PlanUsageCard extends ConsumerWidget {
     final status = ref.watch(subscriptionStatusProvider);
     return Container(
       margin: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      // 深色模式下不能写死白底（诊断报告 P2-02b：深色下白卡浅灰字）
+      decoration: BoxDecoration(color: AppColors.card(context), borderRadius: BorderRadius.circular(16)),
       child: Semantics(
         button: true,
         label: '套餐与用量',
