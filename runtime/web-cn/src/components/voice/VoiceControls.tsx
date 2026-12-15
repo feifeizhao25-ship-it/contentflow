@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { CN_TTS_ROUTES, joinVoiceText, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, voiceLabelsZh } from '@/lib/voice-speech';
+import { decideVoiceProvider, speechRoutes } from '@/lib/voice-provider';
 
 /**
  * 网页自己的语音控件，不照搬手机卡片。
@@ -204,10 +205,11 @@ export function SpeakButton({ text }: { text: string }) {
       setNote(voiceLabelsZh.nothingToRead);
       return;
     }
+    const provider = decideVoiceProvider(process.env.NEXT_PUBLIC_VOICE_PROVIDER);
     const plan = await resolveSpeechSource({
       text: spoken,
       language: 'zh-CN',
-      routes: CN_TTS_ROUTES,
+      routes: speechRoutes(CN_TTS_ROUTES, provider),
       fetchImpl: (url, init) => fetch(url, init),
       browserAvailable: false,
     });

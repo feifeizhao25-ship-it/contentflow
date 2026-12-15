@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { joinVoiceText, resolveSpeechSource, voiceLabelsEn, INTL_TTS_ROUTES } from '@/lib/voice-speech';
+import { decideVoiceProvider, speechRoutes } from '@/lib/voice-provider';
 
 /**
  * Desktop keeps the draft editor as a panel with a small speaker in the chrome.
@@ -153,10 +154,11 @@ export function SpeakButton({ text }: { text: string }) {
     }
     setNote('');
     stopSpeech();
+    const provider = decideVoiceProvider(process.env.NEXT_PUBLIC_VOICE_PROVIDER);
     const plan = await resolveSpeechSource({
       text,
       language: 'en-US',
-      routes: INTL_TTS_ROUTES,
+      routes: speechRoutes(INTL_TTS_ROUTES, provider),
       fetchImpl: (url, init) => fetch(url, init),
       browserAvailable: typeof window.speechSynthesis !== 'undefined',
     });
