@@ -130,6 +130,11 @@ class PlatformAdapterSheet extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 6),
+                            Text(
+                              entry.value.ruleVersion.isEmpty ? '规则版本：接口未返回' : '改写规则版本 ${entry.value.ruleVersion}',
+                              key: ValueKey('rule-version-${entry.key}'),
+                            ),
+                            const SizedBox(height: 6),
                             SelectableText(entry.value.adaptedContent ?? '暂无适配正文'),
                             for (final n in entry.value.notes)
                               Padding(
