@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'platform_options.dart';
 import 'generate_status.dart';
+import 'compliance_columns.dart';
 import '../voice/voice.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
@@ -33,6 +34,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   // 今天的 AI 额度已用完（AI_PRODUCT_DAILY_LIMIT）：停用生成按钮，直到离开本页再进来。
   bool _dailyLimit = false;
   List<ComplianceHit> _generateHits = const [];
+  ComplianceColumnView? _compliance;
   int _elapsedSeconds = 0;
   Timer? _ticker;
 
@@ -64,6 +66,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       _isGenerating = true;
       _generateError = null;
       _generateHits = const [];
+      _compliance = null;
     });
 
     try {
@@ -79,8 +82,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             // 空结果不当成功：不显示「内容包已生成」，也不给保存入口。
             _generatedPack = null;
             _generateError = kEmptyPackMessage;
+            _compliance = pack.compliance;
           } else {
             _generatedPack = pack;
+            _compliance = pack.compliance;
           }
           _saved = false;
         });
@@ -90,6 +95,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
         setState(() {
           _generateError = _describeGenerateError(e);
           _generateHits = e is ApiException ? e.hits : const [];
+          _compliance = e is ApiException ? e.complianceView : null;
           if (e is ApiException && e.dailyLimit) _dailyLimit = true;
         });
       }
@@ -268,6 +274,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               elapsedSeconds: _elapsedSeconds,
               error: _generateError,
               hits: _generateHits,
+              compliance: _compliance,
               dailyLimit: _dailyLimit,
               onRetry: _generateContentPack,
               onRewrite: (terms) => _generateContentPack(avoidTerms: terms),
@@ -280,6 +287,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
 
   Widget _buildGeneratedContent(BuildContext context) {
     final pack = _generatedPack!;
+    final columns = pack.compliance;
 
     final primary = Theme.of(context).colorScheme.primary;
     Widget chip(IconData i, String t) => Container(
@@ -297,6 +305,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (columns != null) ...[
+            ComplianceColumnsView(view: columns),
+            const SizedBox(height: 16),
+          ],
           Row(children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(16),

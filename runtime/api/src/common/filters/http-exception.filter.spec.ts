@@ -273,4 +273,35 @@ describe('P0-13 被拦时返回草稿与命中位置（国内版）', () => {
     }), hostFor(json, status));
     expect(JSON.stringify(json.mock.calls[0][0])).not.toContain('This tea will cure');
   });
+
+  it('国内版拦截把未检查清单和已检查条数交给界面，丢掉英文未检查项', () => {
+    process.env.MARKET_REGION = 'cn';
+    const json = jest.fn();
+    new HttpExceptionFilter().catch(new BadRequestException({
+      code: 'CONTENT_COMPLIANCE_BLOCKED',
+      message: 'AI 生成的内容未通过发布前合规检查。',
+      level: 'violation',
+      disclaimer: '这不是法律意见。',
+      rulesChecked: 18,
+      notChecked: [
+        '医疗广告所需的诊疗资质，以及「不能替代诊疗」以外的专项审查',
+        '保健食品的注册或备案功效，这里只做文字筛查',
+        '母婴食品和婴幼儿配方的专项审查',
+        '教育培训广告的办学资质',
+        '金融广告的经营资质',
+        'Medical claims were not reviewed',
+      ],
+      hits: [{ ruleId: 'CN-INDUSTRY-001', severity: 'block', reason: '疑似包含需要专项资质与证据复核的行业承诺' }],
+    }), hostFor(json, jest.fn()));
+    const c = json.mock.calls[0][0].error.compliance;
+    expect(c.rulesChecked).toBe(18);
+    expect(c.notChecked).toEqual([
+      '医疗广告所需的诊疗资质，以及「不能替代诊疗」以外的专项审查',
+      '保健食品的注册或备案功效，这里只做文字筛查',
+      '母婴食品和婴幼儿配方的专项审查',
+      '教育培训广告的办学资质',
+      '金融广告的经营资质',
+    ]);
+    expect(JSON.stringify(c.notChecked)).not.toMatch(/Medical/);
+  });
 });

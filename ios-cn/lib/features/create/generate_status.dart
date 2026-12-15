@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/api_exception.dart';
+import 'compliance_columns.dart';
 
 /// Progress and error/retry feedback for the (slow, multi-step) content-pack generation call.
 class GenerateStatusCard extends StatelessWidget {
@@ -10,6 +11,7 @@ class GenerateStatusCard extends StatelessWidget {
 
   /// 被发布前合规检查拦下时命中的规则（为空则只显示 error）。
   final List<ComplianceHit> hits;
+  final ComplianceColumnView? compliance;
   final VoidCallback onRetry;
 
   /// 今天的 AI 额度用完：只显示固定说明，不给「重新生成」「按建议改写重试」。
@@ -24,6 +26,7 @@ class GenerateStatusCard extends StatelessWidget {
     required this.elapsedSeconds,
     required this.error,
     this.hits = const [],
+    this.compliance,
     this.dailyLimit = false,
     required this.onRetry,
     this.onRewrite,
@@ -140,6 +143,10 @@ class GenerateStatusCard extends StatelessWidget {
                 ),
               const SizedBox(height: 4),
               Text('可以点「按建议改写重试」让系统避开这些用语重写，也可以自己修改主题或要点后重新生成。改写后的内容仍会再过一遍合规检查，这不是法律意见。', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            ],
+            if (compliance != null) ...[
+              const SizedBox(height: 12),
+              ComplianceColumnsView(view: compliance!),
             ],
             if (!dailyLimit) const SizedBox(height: 12),
             if (!dailyLimit) Wrap(
