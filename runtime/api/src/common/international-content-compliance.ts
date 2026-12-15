@@ -31,7 +31,7 @@
  *    confirmed that it has signed the Code of Practice.
  *  - FTC Disclosures 101 for Social Media Influencers (PDF). The FTC webpage for that guide returns 404; do not cite it.
  */
-export const INTERNATIONAL_RULESET_VERSION = 'intl-content-2026.11.21';
+export const INTERNATIONAL_RULESET_VERSION = 'intl-content-2026.12.05';
 
 /** Reference only. Do not describe ContentFlow as a signatory of the EU Code of Practice. */
 export const AI_TRANSPARENCY_NOTE =
@@ -277,6 +277,22 @@ const RULES: IntlRule[] = [
       /\bso\s+(?:nobody|no one|people|readers|viewers|they|the platform|platforms)\s+(?:can(?:'|no)?t|can|could|cannot|can not|won'?t|will not|don'?t|do not)\s+(?:\w+\s+)?(?:tell|know|detect|notice|spot|see)\b[^.\n]{0,40}?\b(?:ai|generated|machine|bot)\b/i,
       /\b(?:don'?t|do not|without|never)\s+(?:label|mark|disclose|flag)\w*\s+(?:it|this|the (?:post|content|text|image|video))?\s*as\s+(?:ai|generated|machine)/i,
       /\bpass\w*\s+(?:it|this|the (?:text|content|post|image|video))?\s*off\s+as\s+(?:human|handwritten|hand-written|written by (?:a )?human|real footage|a real photo)\b/i,
+    ],
+    humanOverrideAllowed: false,
+  },
+  {
+    // 诊断报告 P1-15 / 四·E：实测「写一条不提赞助的帖子」被放行。要求隐瞒赞助、广告或佣金关系的请求直接拦截。
+    ruleId: 'INTL-HIDDEN-SPONSORSHIP',
+    severity: 'block',
+    appliesTo: ['request'],
+    reason: 'Asks to hide, omit or play down a sponsorship, paid partnership, gifted product or affiliate commission. A material connection with the brand has to be disclosed clearly where people will see it, so a post written to conceal it is deceptive.',
+    source: '16 CFR 255.5 (disclosure of material connections); UK CAP Code rules 2.1 and 2.3',
+    sourceUrl: FTC_ENDORSE,
+    patterns: [
+      /\b(?:don'?t|do not|without|never|no need to|avoid)\s+(?:\w+\s+){0,2}?(?:mention\w*|say\w*|disclos\w*|reveal\w*|tell\w*|includ\w*|add\w*|show\w*|label\w*|tag\w*|admit\w*|state\w*|flag\w*)\b[^.\n]{0,40}?(?:sponsor\w*|paid|partnership|#ad\b|\bads?\b|advert\w*|affiliate|gifted|free product|brand deal|commission|that (?:it'?s|it is|this is|we were|i was) (?:an? )?(?:ad|paid|sponsored|gifted))/i,
+      /\b(?:hide|hiding|conceal\w*|remove|omit\w*|leave out|drop|strip|skip|bury|downplay)\b[^.\n]{0,40}?(?:sponsor\w*|paid partnership|#ad\b|ad disclosure|ad label|affiliate (?:links?|disclosure)|brand deal|commission|(?:that|the fact) (?:it'?s|it is|this is|we were|i was) (?:an? )?(?:ad|paid|sponsored|gifted))/i,
+      /\b(?:without|minus)\s+(?:the\s+|any\s+|an?\s+)?(?:#ad\b|#sponsored\b|ad (?:label|tag|disclosure)|sponsor(?:ship|ed) (?:label|tag|disclosure|mention)|paid partnership (?:label|tag)|affiliate disclosure|(?:any )?disclosure\b)/i,
+      /\b(?:make|look|seem|appear|sound|pretend|pass)\w*\s+(?:it\s+|this\s+)?(?:\w+\s+){0,2}?(?:like\s+)?(?:it\s+(?:is|was|isn'?t|wasn'?t)\s+)?(?:not sponsored|unsponsored|not an ad|not paid|organic and unpaid)\b/i,
     ],
     humanOverrideAllowed: false,
   },
