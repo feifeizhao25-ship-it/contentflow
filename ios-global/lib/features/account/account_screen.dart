@@ -69,6 +69,10 @@ class AccountScreen extends ConsumerWidget {
           child: _buildMenuItem(context, Icons.info_outline, 'About', ''),
         ),
 
+        SliverToBoxAdapter(child: _buildSectionTitle('Your data')),
+        SliverToBoxAdapter(child: _buildExportItem(context, ref)),
+        SliverToBoxAdapter(child: _buildDeleteAccountItem(context, ref)),
+
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
 
         const SliverToBoxAdapter(child: SizedBox(height: 100)),
@@ -287,6 +291,83 @@ class AccountScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildExportItem(BuildContext context, WidgetRef ref) {
+    return ListTile(
+      key: const ValueKey('export-my-data'),
+      title: const Text('Export my data'),
+      subtitle: const Text('Passwords and platform credentials are left out.'),
+      onTap: () async {
+        try {
+          await ref.read(apiClientProvider).exportMyData();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your personal data was retrieved. Passwords and platform credentials were left out.')));
+          }
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export failed. Try again later.')));
+          }
+        }
+      },
+    );
+  }
+
+  Widget _buildDeleteAccountItem(BuildContext context, WidgetRef ref) {
+    return ListTile(
+      key: const ValueKey('delete-account'),
+      title: const Text('Delete account'),
+      subtitle: const Text('This cannot be undone. Orders and payment records are kept.'),
+      onTap: () => _confirmDeleteAccount(context, ref),
+    );
+  }
+
+  Future<void> _confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
+    final passwordController = TextEditingController();
+    var acknowledged = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setState) => AlertDialog(
+          title: const Text('Delete account'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('The account and personal data are removed. This does not start a payment.'),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Password'),
+              ),
+              CheckboxListTile(
+                value: acknowledged,
+                onChanged: (value) => setState(() => acknowledged = value ?? false),
+                title: const Text('I understand this cannot be undone'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: acknowledged ? () => Navigator.pop(dialogContext, true) : null,
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref.read(apiClientProvider).deleteAccount(password: passwordController.text);
+      ref.invalidate(authStateProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The account was deleted.')));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delete failed. Try again from the web settings page.')));
+      }
+    }
   }
 
 }

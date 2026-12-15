@@ -242,6 +242,26 @@ class ApiClient {
     );
   }
 
+  /// Downloads the personal data this account stores. Passwords and platform credentials are omitted by the server.
+  Future<void> exportMyData() async {
+    await _handle(() => _dio.get('/users/me/export'), (data) => data);
+  }
+
+  /// Deletes the account. A password is required when the account has one.
+  Future<void> deleteAccount({String? password}) async {
+    await _handle(
+      () => _dio.post(
+        '/users/me/delete-account',
+        data: {
+          'confirm': true,
+          if (password != null && password.isNotEmpty) 'password': password,
+        },
+      ),
+      (data) => data,
+    );
+    await clearToken();
+  }
+
   Future<void> persistToken(String token) {
     return _tokenStorage.writeToken(token);
   }

@@ -260,6 +260,11 @@ class ApiClient {
     );
   }
 
+  /// 导出个人信息。后端会去掉密码和平台授权凭据。
+  Future<void> exportMyData() async {
+    await _handle(() => _dio.get('/users/me/export'), (data) => data);
+  }
+
   /// 注销账号：调用后端已有的 POST /users/me/delete-account（不可恢复）。
   /// 有密码的账号必须再输一次密码；手机号注册（无密码）的账号由后端判断。
   Future<void> deleteAccount({String? password}) async {
