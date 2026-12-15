@@ -25,6 +25,10 @@ class AssetsScreen extends ConsumerWidget {
           children: [
             // Header
             _buildHeader(context, ref),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('内容资料标为待审核。审核人留空。未审核的新版不会替换旧版。', key: ValueKey('library-pending')),
+            ),
 
             // Filter Tabs
             _buildFilterTabs(context, ref, selectedType),
