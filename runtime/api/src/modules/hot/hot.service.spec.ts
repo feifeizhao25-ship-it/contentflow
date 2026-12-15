@@ -8,6 +8,11 @@ describe('HotService', () => {
     expect(result.available).toBe(false);
     expect(result.topics).toEqual([]);
     expect(result.message).toMatch(/尚未接入/);
+    process.env.MARKET_REGION = 'global';
+    const english: any = await service.getHotList('xhs');
+    expect(english.message).toMatch(/Nothing is invented/);
+    expect(english.message).not.toMatch(/[\u3400-\u9fff]/);
+    delete process.env.MARKET_REGION;
     expect(JSON.stringify(result)).not.toMatch(/热度上升|爆款率|\d+%/);
   });
 
