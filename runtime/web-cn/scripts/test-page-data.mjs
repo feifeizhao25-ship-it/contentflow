@@ -109,7 +109,7 @@ await check('套餐与用量：用真实的工作区限额与用量，日期来�
   assert.match(plan.renewText, /2026年12月31日/);
   assert.doesNotMatch(plan.renewText, /已到期/);
   assert.deepEqual(plan.usage.map((u) => [u.title, u.current, u.limit]), [
-    ['账号绑定', 2, 5], ['本月发布', 41, 300], ['存储空间', 0.5, 10], ['本月 AI 令牌', 1234, 2500000],
+    ['账号绑定', 2, 5], ['本月发布', 41, 300], ['存储空间', 0.5, 10], ['本月生成额度', 1234, 2500000],
   ]);
   assert.equal(plan.usage[0].text, undefined);
   // 从未累加的 ai_calls_this_month 不再上屏
@@ -125,7 +125,7 @@ await check('商务版未确认额度：页面不展示令牌或平台账号数�
   }, { quotaStatus: 'unconfirmed', monthlyQuota: 40000000, usedQuota: 10 });
   assert.equal(plan.name, '商务版');
   assert.match(plan.renewText, /待确认/);
-  assert.equal(plan.usage.some((u) => u.title === '本月 AI 令牌' || u.title === '账号绑定'), false);
+  assert.equal(plan.usage.some((u) => u.title === '本月生成额度' || u.title === '账号绑定'), false);
   assert.doesNotMatch(JSON.stringify(plan), /40000000|100/);
   const allowance = describeAiAllowance({ aiTokens: { quotaStatus: 'unconfirmed', limit: 40000000, used: 10, remaining: 39999990 } });
   assert.match(allowance.summary, /待确认/);
@@ -149,7 +149,7 @@ await check('套餐到期：账号用量显示已到期和生效上限，不再�
   assert.match(plan.accountNotice, /生效上限 1 个/);
   assert.match(plan.accountNotice, /已绑定 3 个/);
   assert.equal(plan.renewAction, '续费 / 重新开通');
-  assert.match(plan.renewText, /AI 令牌和存储都按免费版额度/);
+  assert.match(plan.renewText, /本月生成额度和存储都按免费版额度/);
   assert.doesNotMatch(JSON.stringify(plan.usage.find((item) => item.title === '账号绑定')), /10/);
   const aligned = describePlan({
     plan: 'pro',
@@ -167,7 +167,7 @@ await check('套餐到期：账号用量显示已到期和生效上限，不再�
   });
   assert.equal(aligned.name, '专业版');
   assert.deepEqual(aligned.usage.map((item) => [item.title, item.limit]), [
-    ['账号绑定', 1], ['本月发布', 5], ['存储空间', 1], ['本月 AI 令牌', 50000],
+    ['账号绑定', 1], ['本月发布', 5], ['存储空间', 1], ['本月生成额度', 50000],
   ]);
   assert.doesNotMatch(JSON.stringify(aligned.usage), /200|5 GB|10/);
   const fromProfile = describePlan({

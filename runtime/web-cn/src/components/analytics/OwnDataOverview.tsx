@@ -79,6 +79,14 @@ export function AiUsage({ period, label }: { period: AnalyticsPeriod; label: str
     );
 }
 
+const PLATFORM_ZH: Record<string, string> = {
+    xhs: '小红书', douyin: '抖音', weixin: '视频号', wechat_mp: '公众号', weibo: '微博', bilibili: 'B站', zhihu: '知乎',
+};
+
+function platformName(value: string): string {
+    return PLATFORM_ZH[value] || value;
+}
+
 export function UserEngagement({ data }: { data: AnalyticsOverview['userEngagement'] }) {
     const rows = data?.rows ?? [];
     return (
@@ -89,7 +97,7 @@ export function UserEngagement({ data }: { data: AnalyticsOverview['userEngageme
                 <ul className="mt-3 space-y-2 text-sm">
                     {rows.map((row, index) => (
                         <li key={`${row.platform}-${index}`} className="break-words text-zinc-700">
-                            {row.platform} · {row.source} · 阅读 {row.views} · 点赞 {row.likes} · 评论 {row.comments} · 收藏 {row.saves} · 转发 {row.shares} · 涨粉 {row.followers}
+                            {platformName(row.platform)} · {row.source === 'user' ? '你填写的' : row.source === 'wechat_mp' ? '公众号接口' : '来源未标明'} · 阅读 {row.views} · 点赞 {row.likes} · 评论 {row.comments} · 收藏 {row.saves} · 转发 {row.shares} · 涨粉 {row.followers}
                             {row.recordedAt ? ` · ${row.recordedAt}` : ''}
                         </li>
                     ))}

@@ -64,23 +64,32 @@ function sheetName(raw: string, used: Set<string>): string {
 }
 
 function worksheetXml(rows: Cell[][]): string {
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  const cols = Array.from({ length: width }, (_, index) => {
+    const header = String(rows[0]?.[index] ?? '');
+    const size = Math.min(40, Math.max(12, [...header].length * 2 + 4));
+    return `<col min="${index + 1}" max="${index + 1}" width="${size}" customWidth="1"/>`;
+  }).join('');
   const body = rows
     .map((row, r) => {
       const cells = row
         .map((cell, c) => {
           if (cell === null || cell === '') return '';
           const ref = `${colName(c)}${r + 1}`;
+          const style = r === 0 ? ' s="1"' : typeof cell === 'number' ? ' s="2"' : '';
           if (typeof cell === 'number' && Number.isFinite(cell)) {
-            return `<c r="${ref}"><v>${cell}</v></c>`;
+            return `<c r="${ref}"${style}><v>${cell}</v></c>`;
           }
-          return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(String(cell))}</t></is></c>`;
+          return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(String(cell))}</t></is></c>`;
         })
         .join('');
       return `<row r="${r + 1}">${cells}</row>`;
     })
     .join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
+    `<cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
 }
 
 function zipStore(files: { name: string; data: Buffer }[]): Buffer {
@@ -159,6 +168,7 @@ export function buildXlsx(sheets: Sheet[]): Buffer {
           `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
           `<Default Extension="xml" ContentType="application/xml"/>` +
           `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+          `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
           overrides +
           `</Types>`,
         'utf8',
@@ -187,7 +197,26 @@ export function buildXlsx(sheets: Sheet[]): Buffer {
       name: 'xl/_rels/workbook.xml.rels',
       data: Buffer.from(
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-          `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`,
+          `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}` +
+          `<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+          `</Relationships>`,
+        'utf8',
+      ),
+    },
+    {
+      name: 'xl/styles.xml',
+      data: Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+          `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+          `<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>` +
+          `<fonts count="2"><font><sz val="11"/></font><font><b/><sz val="11"/></font></fonts>` +
+          `<fills count="1"><fill><patternFill patternType="none"/></fill></fills>` +
+          `<borders count="1"><border/></borders>` +
+          `<cellXfs count="3">` +
+          `<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>` +
+          `<xf numFmtId="0" fontId="1" fillId="0" borderId="0" applyFont="1"/>` +
+          `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/>` +
+          `</cellXfs></styleSheet>`,
         'utf8',
       ),
     },

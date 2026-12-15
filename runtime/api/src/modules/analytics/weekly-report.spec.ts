@@ -250,7 +250,7 @@ describePdf('weekly pdf pages', () => {
     }));
     console.log(`weekly-pdf-bytes zh=${pdf.length}`);
     const text = checkedPdfText(pdf);
-    expect(text).toContain('本周工作区报告');
+    expect(text).toContain('上一完整周工作区报告');
     expect(text).toContain('发布说明');
     expect(text).toContain('linkedin');
     expect(text).toContain('平台接口互动数据：没有');
@@ -457,7 +457,7 @@ describe('GET /analytics/weekly-report.pdf', () => {
     const zhBody = Buffer.isBuffer(chinese.body) ? chinese.body : Buffer.from(chinese.body);
     const zh = checkedPdfText(zhBody);
     console.log(`weekly-pdf-bytes http-en=${enBody.length} http-zh=${zhBody.length}`);
-    expect(zh).toContain('本周工作区报告');
+    expect(zh).toContain('上一完整周工作区报告');
     expect(zh).toContain('A real draft');
     expect(zh).toContain('没有');
     expect(zh).not.toContain('B secret draft');

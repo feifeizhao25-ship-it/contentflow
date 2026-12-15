@@ -134,6 +134,7 @@ export function textCandidates(route: FenfaxiaTextRoute, keys: FenfaxiaKeys, mod
     if (!chain.length && keys.deepseek) chain.push({ provider: 'deepseek', model: id.bulk, key: keys.deepseek, endpoint: FENFAXIA_CHAT_ENDPOINTS.deepseek });
   } else if (route === 'review') {
     if (keys.dashscope) chain.push({ provider: 'qwen', model: id.review, key: keys.dashscope, endpoint: FENFAXIA_CHAT_ENDPOINTS.qwen });
+    else if (keys.deepseek) chain.push({ provider: 'deepseek', model: id.bulk, key: keys.deepseek, endpoint: FENFAXIA_CHAT_ENDPOINTS.deepseek });
   }
   return chain;
 }

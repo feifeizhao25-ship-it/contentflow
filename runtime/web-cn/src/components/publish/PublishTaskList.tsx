@@ -135,7 +135,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                 url: `${window.location.origin}/p/${res.token}`,
             });
         } catch (error) {
-            message.error(safeErrorText(error, '交接包没有生成'));
+            message.error(safeErrorText(error, '发布材料没有生成'));
         }
     };
 
@@ -213,7 +213,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
 
     return (
         <div className="space-y-3">
-            <Modal open={handoff !== null} title="人工发布交接包" footer={null} onCancel={() => setHandoff(null)}>
+            <Modal open={handoff !== null} title="复制到平台的材料" footer={null} onCancel={() => setHandoff(null)}>
                 {handoff && (
                     <div className="space-y-3 text-sm">
                         <div><div className="font-bold">标题</div><p>{handoff.title || '未填写标题'}</p><Button size="small" onClick={() => void copyPiece(handoff.title)}>复制标题</Button></div>
@@ -289,7 +289,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                 {task.status === 'manual_pending' && (
                                     <>
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制素材包</Button>
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>交接包</Button>
+                                        <Button size="small" title="把标题、正文和封面收在一起，你自己到平台粘贴发布" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>发布材料</Button>
                                         {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
                                         <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); setConfirmTask(task); setPostUrl(''); }}>我已手动发布</Button>

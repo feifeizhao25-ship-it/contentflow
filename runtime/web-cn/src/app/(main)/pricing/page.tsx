@@ -142,7 +142,7 @@ function PricingContent() {
         quotaNote: typeof plan.quotaNote === 'string' && plan.quotaNote.trim()
             ? plan.quotaNote.trim()
             : plan.id === 'enterprise'
-                ? 'AI 令牌额度、发布条数与平台账号上限待确认，确认前不构成承诺'
+                ? '生成额度、发布条数与平台账号上限待确认，确认前不构成承诺'
                 : '',
     }));
 
@@ -418,7 +418,7 @@ function PricingContent() {
                     ))}
 
                 </div>
-                <p className="mb-4 text-xs text-zinc-700">套餐到期的当时起，账号数、每月发布条数、AI 令牌和存储按免费版额度。设置页和订阅接口使用同一组数字，不会一边显示付费额度、一边按免费额度拦截。</p>
+                <p className="mb-4 text-xs text-zinc-700">不登录也可以看价格。套餐到期的当时起，账号数、每月发布条数、生成额度和存储按免费版额度。设置页和订阅接口使用同一组数字，不会一边显示付费额度、一边按免费额度拦截。</p>
                 <p className="mb-20 text-xs text-zinc-700">每张卡底部列出尚未开通的卖点，并标成「即将上线」。专业版的 AI 视频就是其中一项。开通前不影响当前价格。</p>
 
                 <Modal

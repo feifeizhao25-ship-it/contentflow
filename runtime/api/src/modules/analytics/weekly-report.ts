@@ -42,7 +42,7 @@ const COPY = {
     content: '内容',
     publishing: '发布任务',
     engagement: '互动',
-    title: '本周工作区报告',
+    title: '上一完整周工作区报告',
     window: '统计窗口（北京时间）',
     basis: '以下数字只来自本工作区已保存的记录。没有记录时写明「没有记录」，不是估算的播放或涨粉。',
     publishTotal: '发布任务数',
@@ -108,6 +108,34 @@ export function shanghaiStamp(value: Date): string {
   return new Date(value.getTime() + SHANGHAI_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ');
 }
 
+const PLATFORM_ZH: Record<string, string> = {
+  xhs: '小红书', douyin: '抖音', weixin: '视频号', wechat_mp: '公众号', weibo: '微博', bilibili: 'B站', zhihu: '知乎',
+};
+
+const STATUS_ZH: Record<string, string> = {
+  draft: '草稿', pending: '待处理', pending_review: '待审核', approved: '已通过', rejected: '已驳回',
+  published: '已发布', failed: '失败', cancelled: '已取消', queued: '排队中', processing: '发布中',
+  manual_pending: '待你自己发布', manual_done: '你已在平台发出',
+};
+const TYPE_ZH: Record<string, string> = { article: '文章', video: '视频', image: '图片' };
+
+export function shownStatus(value: string, lang: OverviewLang): string {
+  if (lang === 'zh' && STATUS_ZH[value]) return STATUS_ZH[value];
+  return value;
+}
+
+export function shownType(value: string, lang: OverviewLang): string {
+  if (lang === 'zh' && TYPE_ZH[value]) return TYPE_ZH[value];
+  return value;
+}
+
+export function platformLabel(id: string | null | undefined, lang: OverviewLang): string {
+  const raw = String(id ?? '').trim();
+  if (!raw) return '';
+  if (lang === 'zh' && PLATFORM_ZH[raw]) return PLATFORM_ZH[raw];
+  return raw;
+}
+
 function stamp(value: Date | null, empty: string): string {
   if (!value) return empty;
   const time = value.getTime();
@@ -149,8 +177,8 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
     for (const row of data.contents) {
       content.push([
         row.title?.trim() || text.untitled,
-        row.content_type,
-        row.status,
+        shownType(row.content_type, data.lang),
+        shownStatus(row.status, data.lang),
         stamp(row.created_at, text.unset),
       ]);
     }
@@ -161,8 +189,8 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
   else {
     for (const row of data.tasks) {
       publishing.push([
-        row.platform?.trim() || text.unset,
-        row.status,
+        platformLabel(row.platform, data.lang) || text.unset,
+        shownStatus(row.status, data.lang),
         stamp(row.scheduled_at, text.unset),
         stamp(row.created_at, text.unset),
       ]);

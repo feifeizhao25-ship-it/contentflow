@@ -213,7 +213,7 @@ export function describeBoundAccounts(count: number, limit: number | null, expir
 
 /**
  * 设置页「套餐与用量」：只用后端返回的工作区限额与用量，缺什么就不显示什么。
- * `subscription` 是 GET /billing/subscription 的结果：AI 令牌按月记在 usage_meters，
+ * `subscription` 是 GET /billing/subscription 的结果：本月生成额度按月记在 usage_meters，
  * 原来这里读的 usage_stats.ai_calls_this_month 从来没人累加，永远显示「本月 AI 调用 0 次」。
  */
 function quotaCaps(tenantLimits: any, subscription: any): any {
@@ -236,14 +236,14 @@ export function describePlan(tenant: any, subscription?: any): PlanView {
     || tenant?.plan_expired === true
     || (!!expires && expires.isValid() && expires.valueOf() <= Date.now());
   const expiredLead = expires && expires.isValid()
-    ? `套餐已于 ${expires.format('YYYY年M月D日')} 到期。到期当时起，账号数、每月发布、AI 令牌和存储都按免费版额度。`
-    : '套餐已到期。到期当时起，账号数、每月发布、AI 令牌和存储都按免费版额度。';
+    ? `套餐已于 ${expires.format('YYYY年M月D日')} 到期。到期当时起，账号数、每月发布、本月生成额度和存储都按免费版额度。`
+    : '套餐已到期。到期当时起，账号数、每月发布、本月生成额度和存储都按免费版额度。';
   const renewText = (expired
     ? expiredLead
     : (plan === 'free' || !expires || !expires.isValid()
       ? '免费版长期有效，不会产生账单'
       : `当前套餐有效期至 ${expires.format('YYYY年M月D日')}`))
-    + (quotaUnconfirmed ? '。商务版的 AI 令牌额度与平台账号上限待确认，页面不展示未确认数字。' : '');
+    + (quotaUnconfirmed ? '。商务版的生成额度与平台账号上限待确认，页面不展示未确认数字。' : '');
   const limits = quotaCaps(tenant?.limits && typeof tenant.limits === 'object' ? tenant.limits : null, subscription);
   const used = tenant?.usage_stats && typeof tenant.usage_stats === 'object' ? tenant.usage_stats : null;
   const usage: PlanView['usage'] = [];
@@ -261,7 +261,7 @@ export function describePlan(tenant: any, subscription?: any): PlanView {
     add('存储空间', used.storage_used_mb, limits.max_storage_gb, 'GB', 1024);
   }
   if (subscription && typeof subscription === 'object' && !quotaUnconfirmed) {
-    add('本月 AI 令牌', subscription.usedQuota, subscription.monthlyQuota, '个');
+    add('本月生成额度', subscription.usedQuota, subscription.monthlyQuota, '个');
   }
   const account = usage.find((item) => item.title === '账号绑定');
   const accountNotice = expired && account

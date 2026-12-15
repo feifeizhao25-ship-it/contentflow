@@ -7,11 +7,13 @@ import {
   engagementUnavailable,
   PublishSummary,
   failureReasonText,
+  lastCompleteChinaWeek,
   overviewWindows,
   summarizePublish,
 } from './own-data-overview';
 import { weeklySheets } from './weekly-report';
 import { buildPdf } from './pdf';
+import { buildDocx } from './docx';
 import { buildXlsx } from './xlsx';
 import { engagementTakeaway, type EngagementSample } from './engagement-takeaways';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -205,7 +207,9 @@ export class AnalyticsService {
    * 套餐里的「导出格式」仍是未执行的权益，所以这里只按登录和工作区隔离，不另加套餐门槛。
    */
   private async weeklySheetsFor(tenantId: string, now: Date | number, lang: OverviewLang) {
-    const windows = overviewWindows(now, process.env.MARKET_REGION === 'global' ? 'global' : 'cn');
+    const region = process.env.MARKET_REGION === 'global' ? 'global' : 'cn';
+    const windows = overviewWindows(now, region);
+    if (region === 'cn') windows.week = lastCompleteChinaWeek(now);
     const overview = await this.getOverview(tenantId, now, lang);
     const taskWindow = {
       tenant_id: tenantId,
@@ -262,6 +266,11 @@ export class AnalyticsService {
   async weeklyWorkbook(tenantId: string, now: Date | number = Date.now(), lang: OverviewLang = 'zh') {
     const report = await this.weeklySheetsFor(tenantId, now, lang);
     return { filename: 'weekly-report.xlsx', body: buildXlsx(report.sheets), truncated: report.truncated };
+  }
+
+  async weeklyDocx(tenantId: string, now: Date | number = Date.now(), lang: OverviewLang = 'zh') {
+    const report = await this.weeklySheetsFor(tenantId, now, lang);
+    return { filename: 'weekly-report.docx', body: buildDocx(report.sheets), truncated: report.truncated };
   }
 
   async weeklyPdf(tenantId: string, now: Date | number = Date.now(), lang: OverviewLang = 'zh') {

@@ -24,7 +24,7 @@ export default function HandoffPage() {
     const token = params?.token;
     if (!token) return;
     apiClient.get<{ pack: Pack }>(`/publish/handoff/${token}`).then((res) => setPack(res.pack)).catch((err) => {
-      setError(safeErrorText(err, '链接已失效，请回到电脑上重新打开交接包'));
+      setError(safeErrorText(err, '链接已失效，请回到电脑上重新打开发布材料'));
     });
   }, [params]);
 
@@ -33,10 +33,10 @@ export default function HandoffPage() {
   };
 
   if (error) return <main className="mx-auto max-w-lg p-6 text-sm">{error}</main>;
-  if (!pack) return <main className="mx-auto max-w-lg p-6 text-sm">正在打开交接包</main>;
+  if (!pack) return <main className="mx-auto max-w-lg p-6 text-sm">正在打开发布材料</main>;
   return (
     <main className="mx-auto max-w-lg space-y-4 p-4">
-      <h1 className="text-xl font-black">{pack.platformName}交接包</h1>
+      <h1 className="text-xl font-black">{pack.platformName}发布材料</h1>
       <p className="text-xs text-zinc-500">只读。链接大约 15 分钟后失效。</p>
       <section><h2 className="text-sm font-bold">标题</h2><p>{pack.title || '未填写标题'}</p><Button onClick={() => void copy(pack.title)}>复制标题</Button></section>
       <section><h2 className="text-sm font-bold">正文</h2><p className="whitespace-pre-wrap">{pack.body}</p><Button onClick={() => void copy(pack.body)}>复制正文</Button></section>

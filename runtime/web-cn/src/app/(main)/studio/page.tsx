@@ -502,12 +502,18 @@ function StudioContent() {
       </div>
 
       {showOnboarding && <OnboardingFlow onClose={() => setShowOnboarding(false)} />}
-      <WeekChecklist />
+      <details className="rounded-2xl border border-zinc-200 bg-white p-4">
+        <summary className="cursor-pointer text-sm font-bold">清单和资料</summary>
+        <div className="mt-3 space-y-4">
+          <WeekChecklist />
+          <LibraryHomeCard />
+        </div>
+      </details>
       <ComplianceReviewNotice highRisk={complianceView?.level === 'violation'} />
 
       <div className={clsx('flex flex-col gap-6', wizardStep !== 0 && 'hidden')}>
         <TodayCard />
-        <LibraryHomeCard />
+        <Button type="primary" onClick={() => document.getElementById('studio-topic')?.scrollIntoView({ block: 'start' })}>开始写一篇</Button>
       </div>
 
       <Card className="rounded-[24px] border-none">
@@ -523,7 +529,7 @@ function StudioContent() {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 items-start gap-6">
-        <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 0 && 'hidden')} data-testid="wizard-step-1">
+        <Card id="studio-topic" className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 0 && 'hidden')} data-testid="wizard-step-1">
           <h3 className="text-lg font-serif mb-4 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
             主题输入

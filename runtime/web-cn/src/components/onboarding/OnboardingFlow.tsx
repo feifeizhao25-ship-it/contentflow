@@ -5,7 +5,7 @@ import { Button, Input } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { trackEvent } from '@/lib/analytics';
 
-const STEPS = ['三问建档', '生成首篇', '完成合规检查', '打开交接包', '记下发布'] as const;
+const STEPS = ['回答三个问题', '生成首篇', '完成合规检查', '打开发布材料', '记下发布'] as const;
 
 export function readWeekSteps(): string[] {
   try { return JSON.parse(localStorage.getItem('cf-week-steps') || '[]'); } catch { return []; }
@@ -39,7 +39,7 @@ export function OnboardingFlow({ onClose }: { onClose: () => void }) {
       });
     } catch { /* 人设保存失败仍允许结束引导 */ }
     localStorage.setItem('cf-onboarding', 'done');
-    markWeekStep('三问建档');
+    markWeekStep('回答三个问题');
     onClose();
   };
 
@@ -62,13 +62,13 @@ export function OnboardingFlow({ onClose }: { onClose: () => void }) {
 export function WeekChecklist() {
   const done = readWeekSteps();
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-4" data-testid="week-checklist">
-      <h2 className="text-sm font-bold">首周 5 步</h2>
+    <details className="rounded-2xl border border-zinc-200 bg-white p-4" data-testid="week-checklist">
+      <summary className="cursor-pointer text-sm font-bold">首周 5 步</summary>
       <p className="text-xs text-zinc-500">完成度 {done.length} / {STEPS.length}</p>
       <ul className="mt-2 space-y-1 text-sm">
         {STEPS.map((step) => <li key={step}>{done.includes(step) ? '已完成' : '未完成'} · {step}</li>)}
       </ul>
-    </section>
+    </details>
   );
 }
 

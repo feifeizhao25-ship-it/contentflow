@@ -128,7 +128,7 @@ describe('分发侠国内模型路由', () => {
     const keys = resolveFenfaxiaKeys({ FENFAXIA_DEEPSEEK_API_KEY: 'product-key', DEEPSEEK_API_KEY: 'legacy' });
     expect(keys.deepseek).toBe('product-key');
     expect(textCandidates('bulk', keys).map((item) => item.model)).toEqual(['deepseek-flash']);
-    expect(textCandidates('review', { ...keys, dashscope: '' })).toEqual([]);
+    expect(textCandidates('review', { ...keys, dashscope: '' }).map((item) => item.provider)).toEqual(['deepseek']);
   });
 
   it('可灵基址只接受 https 且主机在境内后缀内', () => {
