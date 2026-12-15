@@ -242,6 +242,23 @@ class ApiClient {
     );
   }
 
+  /// Permanently deletes the signed-in account via the existing
+  /// POST /users/me/delete-account endpoint. Accounts with a password must
+  /// re-enter it; the server checks it. The local token is cleared afterwards.
+  Future<void> deleteAccount({String? password}) async {
+    await _handle(
+      () => _dio.post(
+        '/users/me/delete-account',
+        data: {
+          'confirm': true,
+          if (password != null && password.isNotEmpty) 'password': password,
+        },
+      ),
+      (data) => data,
+    );
+    await clearToken();
+  }
+
   Future<void> persistToken(String token) {
     return _tokenStorage.writeToken(token);
   }
