@@ -55,7 +55,11 @@ function dayIndex(day?: string): number {
   return Number.isFinite(t) ? Math.floor(t / 86_400_000) : 0;
 }
 
-export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; chosenPlatforms?: string; published7d?: number; day?: string; lastContent?: { title: string; daysAgo: number } | null; bindingAvailable?: boolean }): ContentSuggestion[] {
+const PLAN_LABEL: Record<string, string> = {
+  free: '免费版', starter: '入门版', creator: '创作者', pro: '专业版', team: '团队版', enterprise: '商务版',
+};
+
+export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; chosenPlatforms?: string; published7d?: number; day?: string; lastContent?: { title: string; daysAgo: number } | null; bindingAvailable?: boolean; plan?: string; personaAudience?: string; personaTone?: string }): ContentSuggestion[] {
   const answers = filled(profile);
   const out: ContentSuggestion[] = [];
   if (answers.length) {
@@ -64,7 +68,17 @@ export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms
       id: 'profile',
       title: `按你填的资料写：${own}`,
       href: `/studio?topic=${encodeURIComponent(answers.map(([, value]) => value).join(' ').slice(0, 80))}`,
-      reason: `只用你注册时填写的${answers.map(([label, value]) => `${label}「${value}」`).join('、')}`,
+      reason: `只用你注册时填写的${answers.map(([label, value]) => `${label}「${value}」`).join('、')}${PLAN_LABEL[String(ctx?.plan ?? '')] ? `。当前套餐是「${PLAN_LABEL[String(ctx?.plan ?? '')]}」` : ''}`,
+      library: 'signup-profile',
+    });
+  }
+  const personaBits = [ctx?.personaAudience ? `受众「${ctx.personaAudience}」` : '', ctx?.personaTone ? `语气「${ctx.personaTone}」` : ''].filter(Boolean);
+  if (personaBits.length) {
+    out.push({
+      id: 'persona',
+      title: `依据你的人设：${personaBits.join('，')}`,
+      href: '/studio',
+      reason: '依据你保存的人设。生成时选了这个人设，也会写进提示词',
       library: 'signup-profile',
     });
   }
@@ -149,6 +163,47 @@ export function internationalTodayNotes(input: { jobRole: string; platforms: str
     ? `Saved role on this account: ${input.jobRole.trim()}.`
     : 'No role is saved on this account.';
   return [posts, platforms, role, `The day boundary on this page is ${input.timezone}.`];
+}
+
+const TEAM_ROLE: Record<string, string> = { owner: '所有者', admin: '管理员', editor: '编辑', viewer: '查看者' };
+const TEAM_ACTION: Record<string, string> = {
+  'team.member_removed': '移除了成员',
+  'team.member_added': '变更了成员',
+  submit: '提交了审核',
+  approve: '通过了审核',
+  reject: '驳回了内容',
+  self_confirm: '自行确认可以发布',
+  'content.annotation': '添加了批注',
+};
+
+export interface TeamHome {
+  pending_review: number;
+  pending: PendingReviewItem[];
+  members: Array<{ name: string; role: string }>;
+  activity: Array<{ id: string; text: string }>;
+}
+
+/** 团队版首页：待审核、在职成员、最近操作。名字和动作只来自已保存的记录。 */
+export function buildTeamHome(input: {
+  pendingCount: number;
+  pending: Array<{ id?: unknown; title?: unknown }>;
+  members: Array<{ name?: unknown; role?: unknown }>;
+  activity: Array<{ id?: unknown; action?: unknown; user_name?: unknown }>;
+}): TeamHome {
+  const pending = pendingItems(input.pending);
+  const members = (input.members ?? []).slice(0, 8).map((row) => {
+    const name = typeof row?.name === 'string' && row.name.trim() ? row.name.trim() : '未命名成员';
+    const role = TEAM_ROLE[String(row?.role ?? '')] ?? '';
+    return { name, role };
+  });
+  const activity = (input.activity ?? []).slice(0, 5).flatMap((row) => {
+    const id = typeof row?.id === 'string' ? row.id : '';
+    if (!id) return [];
+    const action = TEAM_ACTION[String(row?.action ?? '')] ?? '记录了一条操作';
+    const name = typeof row?.user_name === 'string' ? row.user_name.trim() : '';
+    return [{ id, text: name ? `${name} ${action}` : action }];
+  });
+  return { pending_review: input.pendingCount, pending, members, activity };
 }
 
 export function pendingItems(rows: Array<{ id?: unknown; title?: unknown }>): PendingReviewItem[] {

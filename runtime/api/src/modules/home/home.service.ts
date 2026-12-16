@@ -3,7 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { chinaDayStart, chinaDaysApart } from '../../common/china-period';
 import { EMPTY_PROFILE, ProfileAnswers } from '../library/feed';
 import { Lang, TodaySignals, bindingHint, nextStep, platformBindingAvailable } from './today';
-import { internationalTodayNotes, pendingItems, suggestionsForProfile } from './suggestions';
+import { buildTeamHome, internationalTodayNotes, pendingItems, suggestionsForProfile, type TeamHome } from './suggestions';
 
 @Injectable()
 export class HomeService {
@@ -65,23 +65,45 @@ export class HomeService {
     return Array.isArray(rows) ? rows : [];
   }
 
-  private async chosenPlatforms(tenantId: string): Promise<string> {
+  private async personaConfig(tenantId: string): Promise<{ platforms: string; audience: string; tone: string }> {
+    const empty = { platforms: '', audience: '', tone: '' };
     const find = (this.prisma as any).persona?.findFirst;
-    if (typeof find !== 'function') return '';
+    if (typeof find !== 'function') return empty;
     const row = await find.call((this.prisma as any).persona, {
       where: { tenant_id: tenantId },
       orderBy: { updated_at: 'desc' },
       select: { config: true },
     });
-    const platforms = row?.config && typeof row.config === 'object' ? (row.config as { platforms?: unknown }).platforms : '';
-    return typeof platforms === 'string' ? platforms.trim() : '';
+    const cfg = row?.config && typeof row.config === 'object' ? row.config as { platforms?: unknown; audience?: unknown; tone?: unknown } : {};
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+    return { platforms: text(cfg.platforms), audience: text(cfg.audience), tone: text(cfg.tone) };
   }
 
-  private async teamView(tenantId: string, pending: number): Promise<{ pending_review: number } | null> {
+  private async tenantPlan(tenantId: string): Promise<string> {
     const find = (this.prisma as any).tenant?.findUnique;
-    if (typeof find !== 'function') return null;
+    if (typeof find !== 'function') return '';
     const tenant = await find.call((this.prisma as any).tenant, { where: { id: tenantId }, select: { plan: true } });
-    return tenant?.plan === 'team' ? { pending_review: pending } : null;
+    return typeof tenant?.plan === 'string' ? tenant.plan : '';
+  }
+
+  private async teamView(tenantId: string, pendingCount: number, pending: Array<{ id?: unknown; title?: unknown }>): Promise<TeamHome | null> {
+    if (await this.tenantPlan(tenantId) !== 'team') return null;
+    const p = this.prisma as any;
+    const members = typeof p.user?.findMany === 'function'
+      ? await p.user.findMany({ where: { tenant_id: tenantId, status: 'active' }, select: { id: true, name: true, role: true }, take: 8 })
+      : [];
+    const logs = typeof p.activityLog?.findMany === 'function'
+      ? await p.activityLog.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, action: true, user_id: true } })
+      : [];
+    const names = new Map<string, string>((Array.isArray(members) ? members : []).map((row: { id?: string; name?: string }) => [String(row.id ?? ''), typeof row.name === 'string' ? row.name : '']));
+    return buildTeamHome({
+      pendingCount,
+      pending,
+      members: Array.isArray(members) ? members : [],
+      activity: (Array.isArray(logs) ? logs : []).map((row: { id?: string; action?: string; user_id?: string }) => ({
+        id: row.id, action: row.action, user_name: names.get(String(row.user_id ?? '')) ?? '',
+      })),
+    });
   }
 
   async weekSteps(tenantId: string) {
@@ -135,8 +157,10 @@ export class HomeService {
     const day = lang === 'zh'
       ? new Date(chinaDayStart(now).getTime() + 8 * 3600_000).toISOString().slice(0, 10)
       : now.toISOString().slice(0, 10);
+    const persona = lang === 'zh' ? await this.personaConfig(user.tenantId) : { platforms: '', audience: '', tone: '' };
+    const plan = lang === 'zh' ? await this.tenantPlan(user.tenantId) : '';
     const extra = lang === 'zh'
-      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, chosenPlatforms: await this.chosenPlatforms(user.tenantId), published7d: signals.published_7d, day, lastContent: last, bindingAvailable }), pending_items: pendingItems(pending), binding_hint: bindingHint(signals, lang, bindingAvailable), team: await this.teamView(user.tenantId, signals.pending_review) }
+      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, chosenPlatforms: persona.platforms, personaAudience: persona.audience, personaTone: persona.tone, plan, published7d: signals.published_7d, day, lastContent: last, bindingAvailable }), pending_items: pendingItems(pending), binding_hint: bindingHint(signals, lang, bindingAvailable), team: await this.teamView(user.tenantId, signals.pending_review, pending) }
       : { notes: internationalTodayNotes({ jobRole: profile.jobRole, platforms: signals.platforms, published7d: signals.published_7d, timezone }) };
     return {
       generated_for: day,
