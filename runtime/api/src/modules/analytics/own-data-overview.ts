@@ -7,6 +7,12 @@
 import { chinaDayStart, chinaMonthStart } from '../../common/china-period';
 
 /** 北京时间本周一 0 点。 */
+/** 上一完整周：本周一 0 点往前 7 天，到本周一 0 点为止。周一导出不会落在刚开始、还没有记录的新一周。 */
+export function lastCompleteChinaWeek(now: Date | number = Date.now()): { start: Date; end: Date } {
+  const end = chinaWeekStart(now);
+  return { start: new Date(end.getTime() - 7 * 86400 * 1000), end };
+}
+
 export function chinaWeekStart(now: Date | number = Date.now()): Date {
   const dayStart = chinaDayStart(now);
   // dayStart 是北京时间 0 点对应的 UTC 时刻；加 8 小时后的 UTC 星期就是北京时间星期

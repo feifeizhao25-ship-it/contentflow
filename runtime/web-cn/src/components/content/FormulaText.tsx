@@ -28,12 +28,22 @@ export function hasFormula(text: string): boolean {
   return splitFormula(text).some((p) => p.kind === 'math');
 }
 
+function markdownText(value: string): React.ReactNode[] {
+  const chunks = value.split(/(\*\*[^*]+\*\*)/g);
+  return chunks.map((chunk, index) => {
+    if (chunk.startsWith('**') && chunk.endsWith('**') && chunk.length > 4) {
+      return <strong key={index}>{chunk.slice(2, -2)}</strong>;
+    }
+    return <React.Fragment key={index}>{chunk}</React.Fragment>;
+  });
+}
+
 export function FormulaText({ text, className }: { text: string; className?: string }) {
   const parts = useMemo(() => splitFormula(text), [text]);
   return (
     <div className={className} data-testid="formula-text" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}>
       {parts.map((p, i) => {
-        if (p.kind === 'text') return <React.Fragment key={i}>{p.value}</React.Fragment>;
+        if (p.kind === 'text') return <React.Fragment key={i}>{markdownText(p.value)}</React.Fragment>;
         const html = katex.renderToString(p.value, { throwOnError: false, displayMode: p.display, trust: false, strict: 'ignore', output: 'htmlAndMathml' });
         return <span key={i} className={p.display ? 'block my-2 text-center' : 'inline'} dangerouslySetInnerHTML={{ __html: html }} />;
       })}

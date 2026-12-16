@@ -49,7 +49,7 @@ export class PublishHandoffController {
     const secret = handoffSecret();
     const read = readHandoff(token, secret);
     if ('error' in read) {
-      throw new BadRequestException(read.error === 'expired' ? '链接已失效，请回到电脑上重新打开交接包' : '链接无效');
+      throw new BadRequestException(read.error === 'expired' ? '链接已失效，请回到电脑上重新打开发布材料' : '链接无效');
     }
     const kit = await this.publishService.getManualKit(read.taskId, read.tenantId);
     return { pack: packFromKit(kit) };

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import registry from '@/lib/entitlements.json';
-import { buildFallbackPlans, type EntitlementsRegistry } from '@/lib/entitlements';
+import { buildFallbackPlans, comingSoonEntitlements, type EntitlementsRegistry, type TierId } from '@/lib/entitlements';
 import { HomePlanCards } from '@/components/home/HomePlanCards';
 import { filingNumber } from '@/lib/filing-slot';
 
@@ -15,9 +15,11 @@ export default async function Home() {
     ['审批后再发布', '草稿、审核、排期、发布和失败重试全程留痕；默认不让 AI 绕过人工确认。'],
     ['数据驱动复盘', '只根据已接入平台的真实数据做归因；数据不足时明确显示“暂无结论”。'],
   ];
-  const plans = buildFallbackPlans(registry as unknown as EntitlementsRegistry).map((plan) => ({
+  const typedRegistry = registry as unknown as EntitlementsRegistry;
+  const plans = buildFallbackPlans(typedRegistry).map((plan) => ({
     ...plan,
     recommended: plan.id === 'team',
+    comingSoon: comingSoonEntitlements(typedRegistry, plan.id as TierId),
   }));
 
   return (
@@ -37,7 +39,7 @@ export default async function Home() {
 
         <section id="workflow" className="px-4 py-20"><div className="mx-auto max-w-6xl"><h2 className="text-3xl font-black sm:text-4xl">三步完成一次可靠分发</h2><div className="mt-10 grid gap-5 md:grid-cols-3">{[['1','建立内容任务','选择受众、目标、平台和截止时间。'],['2','生成并逐项审核','查看平台适配、引用、风险提示和预览。'],['3','排期与复盘','批准后发布，并用真实表现数据更新下次建议。']].map(([n,title,body]) => <article key={n} className="rounded-2xl bg-slate-950 p-6 text-white"><span className="text-sm font-black text-violet-300">步骤 {n}</span><h3 className="mt-4 text-xl font-black">{title}</h3><p className="mt-3 leading-7 text-slate-300">{body}</p></article>)}</div></div></section>
 
-        <section id="plans" className="bg-white px-4 py-20"><div className="mx-auto max-w-6xl"><div className="max-w-2xl"><p className="text-sm font-black tracking-widest text-indigo-600">会员方案</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">从个人创作到团队协作</h2><p className="mt-4 text-slate-600">年付为月价 × 10，相当于送 2 个月。与会员方案页共用同一套配置。comingSoon 权益标「即将上线」。</p></div><HomePlanCards plans={plans} /></div></section>
+        <section id="plans" className="bg-white px-4 py-20"><div className="mx-auto max-w-6xl"><div className="max-w-2xl"><p className="text-sm font-black tracking-widest text-indigo-600">会员方案</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">从个人创作到团队协作</h2><p className="mt-4 text-slate-600">年付为月价 × 10，相当于送 2 个月。与会员方案页共用同一套配置。还没开通的权益会标成「即将上线」。</p></div><HomePlanCards plans={plans} /></div></section>
 
         <section className="bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-16 text-white"><div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 md:flex-row md:items-center"><div><h2 className="text-3xl font-black">今天先减少一次重复发布。</h2><p className="mt-2 text-indigo-100">免费体验基础内容创建与发布检查，按需升级团队协作。</p></div><Link href={signedIn ? '/studio' : '/register'} className="rounded-xl bg-white px-6 py-3 font-black text-indigo-700">{signedIn ? '进入工作台' : '免费注册'}</Link></div></section>
       </main>

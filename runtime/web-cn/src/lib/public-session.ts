@@ -5,7 +5,7 @@
  * 避免访客打开定价页时控制台出现 401。
  */
 
-export const PUBLIC_APP_PATHS = ['/', '/login', '/register', '/pricing', '/privacy', '/terms'] as const;
+export const PUBLIC_APP_PATHS = ['/', '/login', '/register', '/pricing', '/privacy', '/terms', '/help'] as const;
 
 export function isPublicAppPath(pathname: string): boolean {
   const path = (pathname.split('?')[0] || '/').replace(/\/+$/, '') || '/';
