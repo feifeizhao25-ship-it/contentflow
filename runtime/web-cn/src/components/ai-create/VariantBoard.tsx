@@ -6,6 +6,7 @@ import { message } from '@/lib/antd-app';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { countVariantSignals, highlightTerms, textDiff } from '@/lib/variant-board';
+import { titleCharCount, titleLimitFor } from '@/lib/title-limit';
 
 interface VariantCard {
   platform: string;
@@ -15,6 +16,7 @@ interface VariantCard {
   hashtags: string[];
   char_count: number;
   max_chars: number;
+  max_title: number;
   rule_version: string;
   notes: string[];
   hits: number;
@@ -28,10 +30,11 @@ const TONES = [
   { id: 'shorter', label: '更短' },
 ] as const;
 
-export function VariantBoard({ topic, platforms, script, personaId, bannedTerms = [] }: {
+export function VariantBoard({ topic, platforms, script, title = '', personaId, bannedTerms = [] }: {
   topic: string;
   platforms: string[];
   script: string;
+  title?: string;
   personaId?: string;
   bannedTerms?: string[];
 }) {
@@ -66,16 +69,17 @@ export function VariantBoard({ topic, platforms, script, personaId, bannedTerms 
     if (!script.trim()) { message.info('请先准备正文'); return; }
     setBusy('adapt');
     try {
-      const res = await apiClient.post<any>('/content-pack/adapt', { body: script, platforms: names, topic, personaId });
+      const res = await apiClient.post<any>('/content-pack/adapt', { body: script, platforms: names, topic, title, personaId });
       const variants = Array.isArray(res?.variants) ? res.variants : [];
       setCards(variants.map((item: any) => ({
         platform: String(item.platform),
-        title: String(item.title ?? ''),
+        title: String(item.title ?? title ?? ''),
         body: String(item.body ?? ''),
         baseline: String(item.body ?? ''),
         hashtags: Array.isArray(item.hashtags) ? item.hashtags.map(String) : [],
         char_count: Number(item.char_count) || String(item.body ?? '').length,
         max_chars: Number(item.max_chars) || 0,
+        max_title: Number(item.max_title) || titleLimitFor(String(item.platform)),
         rule_version: String(item.rule_version ?? ''),
         notes: Array.isArray(item.notes) ? item.notes.map(String) : [],
         hits: 0,
@@ -119,9 +123,14 @@ export function VariantBoard({ topic, platforms, script, personaId, bannedTerms 
             const signals = countVariantSignals(card.body);
             const parts = highlightTerms(card.body, bannedTerms);
             const diff = textDiff(script, card.body);
+            const titleCount = titleCharCount(card.title);
+            const titleLimit = card.max_title || titleLimitFor(card.platform);
+            const titleOver = titleLimit > 0 && titleCount > titleLimit;
             return (
               <article key={card.platform} className="w-72 shrink-0 rounded-2xl border border-zinc-200 bg-white p-3" data-testid={`variant-card-${card.platform}`}>
                 <h4 className="m-0 text-sm font-bold">{PLATFORM_NAME[card.platform] || '平台'}</h4>
+                <Input className="mt-2" aria-label={`${PLATFORM_NAME[card.platform] || '平台'}标题`} value={card.title} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, title: e.target.value } : item))} />
+                {titleLimit > 0 && <p data-testid={`title-count-${card.platform}`} className={titleOver ? 'mt-1 text-xs text-red-700' : 'mt-1 text-xs text-zinc-600'}>标题 {titleCount} / {titleLimit}{titleOver ? '，超出上限' : ''}</p>}
                 <Input.TextArea className="mt-2" rows={8} value={card.body} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, body: e.target.value } : item))} />
                 <p className="mt-2 text-xs text-zinc-600">字数 {signals.charCount}{card.max_chars ? ` / ${card.max_chars}` : ''} · 话题 {signals.hashtagCount} · 合规命中 {card.hits} · 标识 {signals.labelKept ? '保留' : '未保留'}</p>
                 <p className="text-xs text-zinc-500">规则版本 {card.rule_version || '未返回'} · 非平台官方规则</p>

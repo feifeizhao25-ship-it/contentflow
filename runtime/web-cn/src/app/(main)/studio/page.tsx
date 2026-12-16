@@ -21,6 +21,7 @@ import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReview
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
 import { PlatformPreviewBoard } from '@/components/preview/PlatformPreview';
 import { VariantBoard } from '@/components/ai-create/VariantBoard';
+import { titleCharCount, titleLimitNote } from '@/lib/title-limit';
 import { OnboardingFlow, WeekChecklist, onboardingShouldOpen } from '@/components/onboarding/OnboardingFlow';
 import { highlightTerms } from '@/lib/variant-board';
 import { parseCompliance, type ComplianceView } from '@/lib/compliance-view';
@@ -95,6 +96,7 @@ function StudioContent() {
   const [style, setStyle] = useState<'professional' | 'humorous' | 'xhs_influencer' | 'cinematic' | 'storytelling'>('professional');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['xhs']);
   const [personaId, setPersonaId] = useState<string>('');
+  const [skillId, setSkillId] = useState('');
   const [personas, setPersonas] = useState<Array<{ id: string; name: string; banned_terms?: string }>>([]);
   const [brandCitations, setBrandCitations] = useState<Array<{ chunkId: string; heading: string; excerpt: string }>>([]);
   const [personaFields, setPersonaFields] = useState<string[]>([]);
@@ -250,6 +252,7 @@ function StudioContent() {
         style,
         platform: selectedPlatforms[0] || 'xhs',
         ...(personaId ? { personaId } : {}),
+        ...(skillId ? { skillId } : {}),
       });
 
       const articleData = articleRes?.data || articleRes;
@@ -585,6 +588,26 @@ function StudioContent() {
                 ]}
               />
             </div>
+            <div>
+              <div className="text-xs text-zinc-700 mb-2">写作方法</div>
+              <Select
+                aria-label="写作方法"
+                allowClear
+                placeholder="不使用技能"
+                value={skillId || undefined}
+                onChange={(value) => setSkillId(value || '')}
+                className="w-full"
+                options={[
+                  { value: 'topic-selection', label: '选题' },
+                  { value: 'platform-copy', label: '分平台文案' },
+                  { value: 'title-cover', label: '标题与封面' },
+                  { value: 'schedule', label: '排期建议' },
+                  { value: 'cn-fenfaxia-mp-article-draft', label: '公众号长文' },
+                  { value: 'cn-fenfaxia-video-script', label: '短视频脚本' },
+                ]}
+              />
+              <p className="mt-1 text-xs text-zinc-500">选中后会把该技能的方法写进本次生成。技能里的平台限额仍是待审核。</p>
+            </div>
           </div>
           <CoverTemplate />
           <Button
@@ -645,9 +668,18 @@ function StudioContent() {
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="text-xs text-zinc-500">标题推荐</div>
-                  <Button aria-label="给标题评分" onClick={() => void apiClient.post('/content-pack/title-scores', { titles }).then((res: any) => message.info(res?.disclaimer || '这是规则评分，不承诺流量')).catch((error) => message.error(safeErrorText(error, '请先准备 5 个标题')))}>给标题评分</Button>
+                  <Button aria-label="给标题评分" onClick={() => void apiClient.post('/content-pack/title-scores', { titles, platform: selectedPlatforms.includes('xhs') ? 'xhs' : (selectedPlatforms[0] || '') }).then((res: any) => {
+                    const over = Array.isArray(res?.scores) ? res.scores.filter((row: { overLimit?: boolean }) => row.overLimit).length : 0;
+                    const extra = over > 0 ? `有 ${over} 个标题超出小红书 20 字上限。` : '';
+                    message.info(`${extra}${res?.disclaimer || '这是规则评分，不承诺流量'}`);
+                  }).catch((error) => message.error(safeErrorText(error, '请先准备 5 个标题')))}>给标题评分</Button>
                 </div>
                 <Input className="mb-2" aria-label="选用标题" placeholder="选用或改一个标题" value={selectedTitle} onChange={(event) => setSelectedTitle(event.target.value)} />
+                {selectedPlatforms.includes('xhs') && (
+                  <p data-testid="xhs-title-limit" className={titleLimitNote(selectedTitle, 'xhs') ? 'mb-2 text-xs text-red-700' : 'mb-2 text-xs text-zinc-500'}>
+                    {titleLimitNote(selectedTitle, 'xhs') || `小红书标题 ${titleCharCount(selectedTitle)} / 20`}
+                  </p>
+                )}
                 <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
                   {titles.length > 0 ? titles.map((t, idx) => {
                     const status = titleStatuses[idx] || '检查中';
@@ -756,7 +788,7 @@ function StudioContent() {
                   </div>
                 </div>
               </div>
-              <VariantBoard topic={topic} platforms={selectedPlatforms} script={script} personaId={personaId || undefined} bannedTerms={(personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)} />
+              <VariantBoard topic={topic} platforms={selectedPlatforms} script={script} title={selectedTitle} personaId={personaId || undefined} bannedTerms={(personas.find((item) => item.id === personaId)?.banned_terms || '').split(/[\s、,，]+/)} />
               <PlatformPreviewBoard
                 platforms={selectedPlatforms}
                 content={script}

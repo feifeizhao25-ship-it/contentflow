@@ -1,4 +1,4 @@
-import { isTitlePackagingLine, parseGeneratedTitles, resolveRequestedTitleCount } from './title-parser';
+import { isTitlePackagingLine, parseGeneratedTitles, resolveRequestedTitleCount, titleLimitFor } from './title-parser';
 
 describe('parseGeneratedTitles', () => {
   it('strips explanatory prefix lines like "以下是……"', () => {
@@ -57,6 +57,17 @@ describe('parseGeneratedTitles', () => {
 
   it('keeps titles that merely start with digits or a year', () => {
     expect(parseGeneratedTitles('2026年新品清单\n10个技巧', 5)).toEqual(['2026年新品清单', '10个技巧']);
+  });
+
+  it('小红书丢掉超过 20 字的新标题，其他平台仍保留 50 字以内的标题', () => {
+    const long = '一二三四五六七八九十'.repeat(2) + '额外';
+    expect(titleLimitFor('xhs')).toBe(20);
+    expect(titleLimitFor('douyin')).toBe(50);
+    expect([...long].length).toBeGreaterThan(20);
+    expect(long.length).toBeLessThanOrEqual(50);
+    expect(parseGeneratedTitles(`${long}\n短标题`, 5, 'xhs')).toEqual(['短标题']);
+    expect(parseGeneratedTitles(`${long}\n短标题`, 5, 'douyin')).toEqual([long, '短标题']);
+    expect(parseGeneratedTitles(`${long}\n短标题`, 5)).toEqual([long, '短标题']);
   });
 
   it('drops packaging lines like "6个小红书爆款标题" and still keeps real titles', () => {

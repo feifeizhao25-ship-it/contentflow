@@ -15,6 +15,7 @@ import { safeErrorText } from '@/lib/api-error';
 import { SpeakButton } from '@/components/voice/VoiceControls';
 
 import { parsePlatformVariants, platformNameZh, type PlatformVariantView } from '@/lib/platform-variants';
+import { titleLimitNote } from '@/lib/title-limit';
 
 export function PlatformVariantsCard({ topic, platforms, disabled }: { topic: string; platforms: string[]; disabled?: boolean }) {
   const [loading, setLoading] = useState(false);
@@ -52,7 +53,7 @@ export function PlatformVariantsCard({ topic, platforms, disabled }: { topic: st
           {result.titles.length > 0 && (
             <div className="mt-4 text-sm">
               <div className="font-medium mb-1">标题候选（{result.titles.length} 个）</div>
-              <ol className="list-decimal pl-5 space-y-0.5">{result.titles.map((t) => <li key={t}>{t}</li>)}</ol>
+              <ol className="list-decimal pl-5 space-y-0.5">{result.titles.map((t) => <li key={t}>{t}{result.variants.some((item) => item.platform === 'xhs') && titleLimitNote(t, 'xhs') ? `（${titleLimitNote(t, 'xhs')}）` : ''}</li>)}</ol>
             </div>
           )}
           <Tabs
@@ -62,7 +63,7 @@ export function PlatformVariantsCard({ topic, platforms, disabled }: { topic: st
               label: platformNameZh(v.platform),
               children: (
                 <div className="space-y-2 text-sm" data-testid={`variant-${v.platform}`}>
-                  {v.title && <div className="font-semibold">{v.title}</div>}
+                  {v.title && <div className="font-semibold">{v.title}{titleLimitNote(v.title, v.platform) ? <span className="ml-2 text-xs font-normal text-red-700">{titleLimitNote(v.title, v.platform)}</span> : null}</div>}
                   <div className="whitespace-pre-wrap break-words bg-zinc-50 rounded-lg p-3">{v.body}</div>
                   <div className="flex flex-wrap gap-1">{v.hashtags.map((h) => <Tag key={h}>{h}</Tag>)}</div>
                   <div className="text-xs text-zinc-700">字数 {v.char_count}{v.rule_version ? ` · 平台规则版本 ${v.rule_version}` : ''}</div>

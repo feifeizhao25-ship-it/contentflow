@@ -35,20 +35,21 @@ export class ContentPackController {
 
     @Post('title-scores')
     @ApiOperation({ summary: '按规则给最多 5 个标题评分，不承诺流量' })
-    titleScores(@Body() body: { titles?: string[] }) {
+    titleScores(@Body() body: { titles?: string[]; platform?: string }) {
         const titles = (body?.titles ?? []).map((title) => String(title)).filter((title) => title.trim());
         if (titles.length < 5) throw new BadRequestException('请一次提供 5 个标题');
-        return scoreTitles(titles);
+        return scoreTitles(titles, typeof body?.platform === 'string' ? body.platform : undefined);
     }
 
     @Post('adapt')
     @ApiOperation({ summary: '按平台规则改写正文（不调用模型，不扣额度）' })
-    adapt(@Body() body: { body?: string; platforms?: string[]; topic?: string }) {
+    adapt(@Body() body: { body?: string; platforms?: string[]; topic?: string; title?: string }) {
         const text = String(body?.body ?? '').slice(0, 20000);
         if (!text.trim()) throw new BadRequestException('请先准备正文');
         const platforms = Array.isArray(body?.platforms) && body.platforms.length ? body.platforms.map(String).slice(0, 7) : ['xhs'];
+        const title = String(body?.title ?? '');
         return {
-            variants: [...new Set(platforms)].map((platform) => adaptOnePlatform(text, platform, String(body?.topic ?? ''))),
+            variants: [...new Set(platforms)].map((platform) => adaptOnePlatform(text, platform, String(body?.topic ?? ''), undefined, title)),
             chargedTokens: 0,
             notice: '改写规则不是平台官方规则',
         };

@@ -1,5 +1,5 @@
 import { screenClaim } from '../../ai/compliance/claims';
-import { aiTextLabel } from '../../../common/ai-content-label';
+import { suggestPublishHour } from '../../analytics/publish-time';
 import { detectLabelTamperingRequest } from '../../ai/compliance/rules/aigc-label';
 import { detectFalsePersonaRequest } from '../../ai/compliance/rules/false-persona';
 import { checkCompliance } from '../self-improve/compliance';
@@ -61,7 +61,7 @@ function topicOf(input: Record<string, unknown>): string {
 function bodyFor(skillId: string, input: Record<string, unknown>): { status: SkillDraft['status']; body: string } {
   const topic = topicOf(input);
   const platform = PLATFORM_NAMES[String(input.platform ?? 'xhs')] ?? '该平台';
-  const lead = `${aiTextLabel()}\n`;
+  const lead = '这是规则草稿，没有调用模型。\n';
   switch (skillId) {
     case 'platform-copy':
       return {
@@ -73,11 +73,17 @@ function bodyFor(skillId: string, input: Record<string, unknown>): { status: Ski
         status: 'manual_pending',
         body: `${lead}选题：${topic}\n标题候选：\n1. ${topic}，只记三件可核对的事\n2. 发布前先人工确认的${topic}\n封面：实拍或已授权图片，避免绝对化用语。请人工确认后使用。`,
       };
-    case 'schedule':
+    case 'schedule': {
+      const samples = Array.isArray(input.samples) ? input.samples as { hour: number; views: number; saves: number }[] : [];
+      const suggestion = suggestPublishHour(samples);
+      const when = suggestion.available
+        ? `依据你自己的 ${suggestion.sampleSize} 条记录，北京时间 ${suggestion.hour} 点附近收藏率较高。${suggestion.basis}`
+        : '你自己的已发布样本不足 20 条，这里不给具体钟点，也不使用写死的时段。';
       return {
         status: 'manual_pending',
-        body: `${lead}选题：${topic}\n建议时段：工作日 12:15、20:30。这只是建议，请人工确认后自己到平台发布。`,
+        body: `${lead}选题：${topic}\n建议时段：${when}\n请人工确认后自己到平台发布。`,
       };
+    }
     case 'seo-aso-keywords':
       return {
         status: 'draft',
