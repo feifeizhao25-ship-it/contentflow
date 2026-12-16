@@ -19,7 +19,7 @@ export class SupportController {
   contact() {
     return {
       email: configuredContact('SUPPORT_CONTACT_EMAIL', /^[^\s@]+@[^\s@]+\.[^\s@]+$/),
-      phone: configuredContact('SUPPORT_CONTACT_PHONE', /^[0-9+\-]{5,20}$/),
+      phone: configuredContact('SUPPORT_CONTACT_PHONE', /^[0-9+-]{5,20}$/),
     };
   }
 

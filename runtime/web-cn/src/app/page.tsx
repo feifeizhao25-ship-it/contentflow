@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import registry from '@/lib/entitlements.json';
-import { buildFallbackPlans, type EntitlementsRegistry } from '@/lib/entitlements';
+import { buildFallbackPlans, comingSoonEntitlements, type EntitlementsRegistry, type TierId } from '@/lib/entitlements';
 import { HomePlanCards } from '@/components/home/HomePlanCards';
 import { filingNumber } from '@/lib/filing-slot';
 
@@ -15,9 +15,11 @@ export default async function Home() {
     ['审批后再发布', '草稿、审核、排期、发布和失败重试全程留痕；默认不让 AI 绕过人工确认。'],
     ['数据驱动复盘', '只根据已接入平台的真实数据做归因；数据不足时明确显示“暂无结论”。'],
   ];
-  const plans = buildFallbackPlans(registry as unknown as EntitlementsRegistry).map((plan) => ({
+  const typedRegistry = registry as unknown as EntitlementsRegistry;
+  const plans = buildFallbackPlans(typedRegistry).map((plan) => ({
     ...plan,
     recommended: plan.id === 'team',
+    comingSoon: comingSoonEntitlements(typedRegistry, plan.id as TierId),
   }));
 
   return (
