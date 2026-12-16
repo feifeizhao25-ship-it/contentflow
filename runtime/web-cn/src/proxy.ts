@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/', '/login', '/register', '/pricing', '/privacy', '/terms', '/help'];
+const PUBLIC_PATHS = ['/', '/login', '/register', '/pricing', '/privacy', '/terms', '/help', '/report'];
 
 // (main) 路由组下需要登录的首段路径。只有这些路径在未登录时重定向到登录页；
 // 其余未知路径直接放行，由 Next.js 渲染中文 404 页（src/app/not-found.tsx）。

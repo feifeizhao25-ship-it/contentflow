@@ -19,11 +19,12 @@ export default function ReportPage() {
 
   const submit = async () => {
     try {
-      await apiClient.post('/support/reports', { category, text });
+      await apiClient.post('/support/reports', { category, text }, { redirectOn401: false });
       setText('');
       message.success('已记下这条投诉');
     } catch (error) {
-      message.error(safeErrorText(error, '没有保存'));
+      const status = (error as { status?: number })?.status;
+      message.error(status === 401 ? '请先登录后再提交' : safeErrorText(error, '没有保存'));
     }
   };
 

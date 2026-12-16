@@ -35,23 +35,6 @@ function faceFor(doc: PDFKit.PDFDocument, code: number): Face | null {
   return null;
 }
 
-function sheetLines(sheets: Sheet[]): string[] {
-  const lines: string[] = [];
-  for (const sheet of sheets) {
-    lines.push(sheet.name);
-    for (const row of sheet.rows) {
-      const text = row
-        .map((cell: Cell) => (cell === null || cell === undefined ? '' : String(cell)))
-        .join('  ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (text) lines.push(text);
-    }
-    lines.push('');
-  }
-  return lines;
-}
-
 function measure(doc: PDFKit.PDFDocument, text: string): number {
   let w = 0;
   for (const c of text) {
@@ -93,8 +76,8 @@ export function wrap(doc: PDFKit.PDFDocument, line: string, maxWidth: number): s
   return out;
 }
 
-function drawLine(doc: PDFKit.PDFDocument, line: string, y: number) {
-  let x = MARGIN;
+function drawLine(doc: PDFKit.PDFDocument, line: string, y: number, startX = MARGIN) {
+  let x = startX;
   let runFace: Face | null = null;
   let run = '';
   const flush = () => {
@@ -127,15 +110,39 @@ export function buildPdf(sheets: Sheet[]): Promise<Buffer> {
     doc.registerFont('Cjk', fontFile('DroidSansFallbackFull.ttf'));
     const maxWidth = doc.page.width - MARGIN * 2;
     let y = MARGIN;
-    for (const line of sheetLines(sheets)) {
-      for (const part of wrap(doc, line, maxWidth)) {
-        if (y + LINE > doc.page.height - MARGIN) {
-          doc.addPage();
-          y = MARGIN;
-        }
-        if (part) drawLine(doc, part, y);
-        y += LINE;
+    const room = () => {
+      if (y + LINE > doc.page.height - MARGIN) {
+        doc.addPage();
+        y = MARGIN;
       }
+    };
+    for (const sheet of sheets) {
+      room();
+      doc.save();
+      doc.rect(MARGIN, y - 2, maxWidth, 18).fill('#1f4d4f');
+      doc.fillColor('#ffffff');
+      doc.font('Cjk').fontSize(12).text(sheet.name, MARGIN + 6, y, { lineBreak: false, width: maxWidth - 12 });
+      doc.restore();
+      y += 22;
+      for (const row of sheet.rows) {
+        const cells = row.map((cell: Cell) => (cell === null || cell === undefined ? '' : String(cell)));
+        if (cells.filter(Boolean).length === 0) continue;
+        if (cells.length >= 2) {
+          room();
+          const width = maxWidth / cells.length;
+          cells.forEach((cell, index) => {
+            drawLine(doc, cell, y, MARGIN + index * width);
+          });
+          y += LINE;
+          continue;
+        }
+        for (const part of wrap(doc, cells.join(''), maxWidth)) {
+          room();
+          if (part) drawLine(doc, part, y);
+          y += LINE;
+        }
+      }
+      y += 8;
     }
     doc.end();
   });

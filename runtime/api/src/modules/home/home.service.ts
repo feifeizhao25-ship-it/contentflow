@@ -92,17 +92,43 @@ export class HomeService {
     const members = typeof p.user?.findMany === 'function'
       ? await p.user.findMany({ where: { tenant_id: tenantId, status: 'active' }, select: { id: true, name: true, role: true }, take: 8 })
       : [];
-    const logs = typeof p.activityLog?.findMany === 'function'
-      ? await p.activityLog.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, action: true, user_id: true } })
-      : [];
     const names = new Map<string, string>((Array.isArray(members) ? members : []).map((row: { id?: string; name?: string }) => [String(row.id ?? ''), typeof row.name === 'string' ? row.name : '']));
+    const nameOf = (userId: unknown) => names.get(String(userId ?? '')) ?? '';
+    const logs = typeof p.activityLog?.findMany === 'function'
+      ? await p.activityLog.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 8, select: { id: true, action: true, user_id: true, created_at: true } })
+      : [];
+    const contents = typeof p.content?.findMany === 'function'
+      ? await p.content.findMany({ where: { tenant_id: tenantId, status: { not: 'deleted' } }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, title: true, created_by: true, created_at: true } })
+      : [];
+    const reviews = typeof p.reviewLog?.findMany === 'function'
+      ? await p.reviewLog.findMany({ where: { content: { tenant_id: tenantId } }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, action: true, reviewer_id: true, created_at: true, content: { select: { title: true } } } })
+      : [];
+    const tasks = typeof p.publishTask?.findMany === 'function'
+      ? await p.publishTask.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, created_by: true, created_at: true, content: { select: { title: true } } } })
+      : [];
+    const stamped = (value: unknown) => {
+      const time = value instanceof Date ? value.getTime() : Date.parse(String(value ?? ''));
+      return Number.isFinite(time) ? time : 0;
+    };
+    const activity = [
+      ...(Array.isArray(logs) ? logs : []).map((row: { id?: string; action?: string; user_id?: string; created_at?: unknown }) => ({
+        id: String(row.id ?? ''), action: row.action, user_name: nameOf(row.user_id), at: stamped(row.created_at),
+      })),
+      ...(Array.isArray(contents) ? contents : []).map((row: { id?: string; title?: string; created_by?: string; created_at?: unknown }) => ({
+        id: `content:${row.id}`, action: 'content.created', user_name: nameOf(row.created_by), detail: row.title, at: stamped(row.created_at),
+      })),
+      ...(Array.isArray(reviews) ? reviews : []).map((row: { id?: string; action?: string; reviewer_id?: string; created_at?: unknown; content?: { title?: string } }) => ({
+        id: `review:${row.id}`, action: row.action, user_name: nameOf(row.reviewer_id), detail: row.content?.title, at: stamped(row.created_at),
+      })),
+      ...(Array.isArray(tasks) ? tasks : []).map((row: { id?: string; created_by?: string; created_at?: unknown; content?: { title?: string } }) => ({
+        id: `task:${row.id}`, action: 'publish.created', user_name: nameOf(row.created_by), detail: row.content?.title, at: stamped(row.created_at),
+      })),
+    ].filter((row) => row.id).sort((a, b) => b.at - a.at).slice(0, 5);
     return buildTeamHome({
       pendingCount,
       pending,
       members: Array.isArray(members) ? members : [],
-      activity: (Array.isArray(logs) ? logs : []).map((row: { id?: string; action?: string; user_id?: string }) => ({
-        id: row.id, action: row.action, user_name: names.get(String(row.user_id ?? '')) ?? '',
-      })),
+      activity,
     });
   }
 
@@ -112,13 +138,19 @@ export class HomeService {
     const persona = typeof p.persona?.findFirst === 'function'
       ? await p.persona.findFirst({ where: { tenant_id: tenantId }, select: { audience: true, config: true } })
       : null;
-    const [contents, checks, tasks, notes, goals] = await Promise.all([
+    const members = typeof p.user?.findMany === 'function'
+      ? await p.user.findMany({ where: { tenant_id: tenantId }, select: { id: true } })
+      : [];
+    const memberIds = (Array.isArray(members) ? members : []).map((row: { id?: string }) => row.id).filter((id: unknown): id is string => typeof id === 'string' && id.length > 0);
+    const [contents, activityChecks, reviewChecks, tasks, notes, goals] = await Promise.all([
       count(p.content, { tenant_id: tenantId, status: { not: 'deleted' } }),
-      count(p.activityLog, { tenant_id: tenantId, action: 'compliance.recheck' }),
+      count(p.activityLog, { tenant_id: tenantId, action: { in: ['compliance.recheck', 'compliance.check'] } }),
+      count(p.reviewLog, { action: { in: ['submit', 'approve', 'reject', 'self_confirm', 'compliance_recheck'] }, content: { tenant_id: tenantId } }),
       count(p.publishTask, { tenant_id: tenantId }),
-      count(p.contentStats, { source: 'user' }),
-      count(p.growthGoal, { status: 'active' }),
+      count(p.contentStats, { source: 'user', publish_task: { tenant_id: tenantId } }),
+      memberIds.length ? count(p.growthGoal, { status: 'active', user_id: { in: memberIds } }) : 0,
     ]);
+    const checks = activityChecks + reviewChecks;
     const answered = Boolean(persona?.audience || (persona?.config && typeof persona.config === 'object' && (persona.config as { platforms?: string }).platforms));
     const done = [
       answered ? '回答三个问题' : '',

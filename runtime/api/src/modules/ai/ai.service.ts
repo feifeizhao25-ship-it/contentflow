@@ -902,8 +902,8 @@ ${content}
       prompt: isGlobalMarket()
         ? `Write ${titleCount} catchy headlines for "${topic}" for ${platform}. Each headline must be under 80 characters. English only. One per line, no numbering or commentary.${currentDatePromptLine(true)}${extraContext ?? ''}`
         : titleLimitFor(platform) === 20
-          ? `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过20字，用换行分隔${currentDatePromptLine(false)}${extraContext ?? ''}`
-          : `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题20字以内，用换行分隔${currentDatePromptLine(false)}${extraContext ?? ''}`,
+          ? `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过20字，不要使用「爆款」「最火」，用换行分隔${currentDatePromptLine(false)}${extraContext ?? ''}`
+          : `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过50字，不要使用「爆款」「最火」，用换行分隔${currentDatePromptLine(false)}${extraContext ?? ''}`,
       maxTokens: 500,
       route: 'title',
       userText: `${topic} ${platform}`,

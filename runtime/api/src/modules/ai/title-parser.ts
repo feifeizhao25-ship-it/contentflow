@@ -124,6 +124,7 @@ export function parseGeneratedTitles(raw: string, count: number, platform?: stri
   for (const rawLine of (raw || '').split(/\r?\n/)) {
     const stripped = cleanTitleLine(rawLine);
     if (isMetaLine(stripped) || isTitlePackagingLine(stripped)) continue;
+    if (/爆款|最火/.test(stripped)) continue;
     const limit = xhs ? XHS_TITLE_LIMIT : (/[\u3400-\u9fff]/.test(stripped) ? MAX_TITLE_LENGTH : MAX_TITLE_LENGTH_LATIN);
     const size = xhs ? titleCharCount(stripped) : stripped.length;
     if (size > limit) continue;

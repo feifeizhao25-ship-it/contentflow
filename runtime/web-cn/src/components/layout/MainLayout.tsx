@@ -37,9 +37,23 @@ const { Content } = Layout;
 function NoticeBell() {
     const pathname = usePathname();
     const [unread, setUnread] = React.useState(0);
+    const [visible, setVisible] = React.useState(false);
     React.useEffect(() => {
-        apiClient.get<{ unread?: number }>('/notifications').then((res) => setUnread(Number(res?.unread) || 0)).catch(() => setUnread(0));
+        let alive = true;
+        void authedChromeAllowed(pathname).then((allowed) => {
+            if (!alive) return;
+            setVisible(allowed);
+            if (!allowed) {
+                setUnread(0);
+                return;
+            }
+            apiClient.get<{ unread?: number }>('/notifications', { redirectOn401: false })
+                .then((res) => { if (alive) setUnread(Number(res?.unread) || 0); })
+                .catch(() => { if (alive) setUnread(0); });
+        });
+        return () => { alive = false; };
     }, [pathname]);
+    if (!visible) return null;
     return (
         <Link href="/notifications" aria-label="通知" className="text-sm text-zinc-700">
             通知{unread > 0 ? ` ${unread}` : ''}

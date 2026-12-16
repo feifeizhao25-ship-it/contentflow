@@ -206,10 +206,54 @@ export class AnalyticsService {
    * xlsx 与 PDF 用同一份字段。互动数据没有平台授权时只写说明，不填播放、点赞或涨粉。
    * 套餐里的「导出格式」仍是未执行的权益，所以这里只按登录和工作区隔离，不另加套餐门槛。
    */
+  /** 周报导出用的发布和生成计数。必须和明细用同一个窗口，不能再读「本周」概览。 */
+  private async weeklyCounts(tenantId: string, range: { start: Date; end: Date }, lang: OverviewLang) {
+    const taskWindow = {
+      tenant_id: tenantId,
+      OR: [
+        { scheduled_at: { gte: range.start, lt: range.end } },
+        { scheduled_at: null, created_at: { gte: range.start, lt: range.end } },
+      ],
+    };
+    const rows = await this.prisma.publishTask.groupBy({
+      by: ['status'],
+      where: taskWindow,
+      _count: { _all: true },
+    });
+    const publish = summarizePublish(rows.map((row: { status: string; _count: { _all: number } }) => ({ status: row.status, n: row._count._all })));
+    const generated = await this.prisma.aIGeneration.groupBy({
+      by: ['generation_type'],
+      where: { tenant_id: tenantId, status: 'success', created_at: { gte: range.start, lt: range.end } },
+      _count: { _all: true },
+    });
+    const byType = generated
+      .map((row: { generation_type: string; _count: { _all: number } }) => ({
+        type: row.generation_type,
+        label: (lang === 'en' ? AI_TYPE_TEXT_EN : AI_TYPE_TEXT)[row.generation_type] ?? (lang === 'en' ? 'Other' : '其他'),
+        count: row._count._all,
+      }))
+      .sort((a, b) => b.count - a.count);
+    const contentWhere = { tenant_id: tenantId, source: 'ai', created_at: { gte: range.start, lt: range.end } };
+    const [savedAsContent, approvedOrPublished] = await Promise.all([
+      this.prisma.content.count({ where: contentWhere }),
+      this.prisma.content.count({ where: { ...contentWhere, status: { in: ['approved', 'published'] } } }),
+    ]);
+    return {
+      publish,
+      ai: {
+        generations: byType.reduce((sum, row) => sum + row.count, 0),
+        byType,
+        savedAsContent,
+        approvedOrPublished,
+      },
+    };
+  }
+
   private async weeklySheetsFor(tenantId: string, now: Date | number, lang: OverviewLang) {
     const region = process.env.MARKET_REGION === 'global' ? 'global' : 'cn';
     const windows = overviewWindows(now, region);
     if (region === 'cn') windows.week = lastCompleteChinaWeek(now);
+    const counted = await this.weeklyCounts(tenantId, windows.week, lang);
     const overview = await this.getOverview(tenantId, now, lang);
     const taskWindow = {
       tenant_id: tenantId,
@@ -247,8 +291,8 @@ export class AnalyticsService {
       lang,
       windowStart: windows.week.start,
       windowEnd: windows.week.end,
-      publish: overview.week.publish,
-      ai: overview.week.ai,
+      publish: counted.publish,
+      ai: counted.ai,
       contents: contents.slice(0, 500),
       tasks: tasks.slice(0, 500).map((row) => ({
         platform: row.platform_content?.platform ?? row.platform_account?.platform ?? null,

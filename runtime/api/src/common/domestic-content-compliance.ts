@@ -148,7 +148,7 @@ const RULES: readonly GateRule[] = [
     sourceUrl: 'https://sjfg.samr.gov.cn/law/file/pdf/3235243/1663323599406.pdf',
     sourceRetrievedAt: '2026-08-30',
     reason: '疑似包含需要专项资质与证据复核的行业承诺',
-    terms: ['治愈', '根治', '保本保收益', '保收益', '包就业', '包拿证'],
+    terms: ['治愈', '根治', '保本保收益', '保收益', '包就业', '包拿证', '七天美白', '7天美白', '三天美白', '一天美白', '速效美白'],
     humanOverrideAllowed: true,
   },
   {

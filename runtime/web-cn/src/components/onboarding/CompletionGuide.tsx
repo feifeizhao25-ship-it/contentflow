@@ -12,11 +12,13 @@ import {
   ShareAltOutlined
 } from '@ant-design/icons';
 import { motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 import { useOnboardingStore, DOMAIN_NAMES, PLATFORM_NAMES } from '@/store/onboardingStore';
 import confetti from 'canvas-confetti';
 import clsx from 'clsx';
 
 export default function CompletionGuide() {
+  const router = useRouter();
   const { progress, completeOnboarding, closeOnboarding } = useOnboardingStore();
 
   // 播放完成动画
@@ -44,7 +46,7 @@ export default function CompletionGuide() {
   // 前往创作
   const handleStartCreating = () => {
     closeOnboarding();
-    window.location.href = '/ai-create';
+    router.push('/studio');
   };
 
   // 分享

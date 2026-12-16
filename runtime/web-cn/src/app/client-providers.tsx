@@ -7,6 +7,7 @@ import { AntdAppBridge } from '@/lib/antd-app';
 import zhCN from 'antd/locale/zh_CN';
 import { useEffect, useState } from 'react';
 import { ErrorBoundary, OfflineIndicator, SlowNetworkIndicator } from '@/components/error/ErrorBoundary';
+import { AuthNavigator } from '@/components/layout/AuthNavigator';
 import { useThemeStore } from '@/store/themeStore';
 
 export function ClientProviders({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -19,6 +20,8 @@ export function ClientProviders({ children }: Readonly<{ children: React.ReactNo
   }, [storedDark]);
 
   return (
+    <>
+    <AuthNavigator />
     <ErrorBoundary>
       <AntdRegistry>
         <ConfigProvider
@@ -54,5 +57,6 @@ export function ClientProviders({ children }: Readonly<{ children: React.ReactNo
         </ConfigProvider>
       </AntdRegistry>
     </ErrorBoundary>
+    </>
   );
 }

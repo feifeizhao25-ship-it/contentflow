@@ -139,7 +139,9 @@ test('国内版主要流程', async ({ page }, info) => {
 
   await run('home-pricing', async () => {
     await openPage(page, '/');
-    await expect(page.getByRole('heading', { name: '创作者' })).toBeVisible();
+    await page.locator('#plans').scrollIntoViewIfNeeded();
+    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByRole('heading', { name: '创作者', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '专业版' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '团队版' })).toBeVisible();
     await expect(page.getByRole('button', { name: '月付' })).toBeVisible();
@@ -147,7 +149,8 @@ test('国内版主要流程', async ({ page }, info) => {
     await expect(page.getByText('即将上线').first()).toBeVisible();
     await shot(page, info, 'home-plans');
     await openPage(page, '/pricing');
-    await expect(page.getByRole('heading', { name: '创作者' })).toBeVisible();
+    await expect(page).toHaveURL(/\/pricing/);
+    await expect(page.getByRole('heading', { name: '创作者', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '专业版' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '团队版' })).toBeVisible();
     await expect(page.getByText('送 2 个月').first()).toBeVisible();
@@ -162,7 +165,7 @@ test('国内版主要流程', async ({ page }, info) => {
     await pane.getByPlaceholder('邮箱地址').fill('nobody@example.com');
     await pane.getByPlaceholder('密码').fill('wrong-pass');
     await pane.getByRole('button', { name: /^登\s*录$/ }).click();
-    await expect(page.getByText('邮箱或密码错误')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: '邮箱或密码错误' }).first()).toBeVisible();
     await shot(page, info, 'login-error');
   });
 
@@ -186,6 +189,7 @@ test('国内版主要流程', async ({ page }, info) => {
     await page.getByRole('button', { name: /规则资料：待人工复核/ }).click();
     await expect(page.getByText('合规规则资料需要人工复核', { exact: true })).toBeVisible();
     await shot(page, info, 'admin-compliance-banner');
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '一键生成文案包' }).click();
     await expect(page.getByText('请输入主题或一句话灵感')).toBeVisible();
     await shot(page, info, 'generate-empty');

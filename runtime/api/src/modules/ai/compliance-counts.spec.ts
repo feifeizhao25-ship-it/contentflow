@@ -16,6 +16,7 @@ describe('compliance rule counts and unchecked items', () => {
 
   it('a clear domestic result still lists what was not checked (clear is not "approved")', () => {
     const r = evaluateDomesticContent('今天记录一下做饭的步骤。');
+    expect(evaluateDomesticContent('这款面膜七天美白').hits.some((hit) => hit.matchedTerms.includes('七天美白'))).toBe(true);
     expect(r.level).toBe('clear');
     expect(r.hitCounts).toEqual({ block: 0, review: 0, total: 0 });
     expect(r.notChecked.length).toBeGreaterThan(3);

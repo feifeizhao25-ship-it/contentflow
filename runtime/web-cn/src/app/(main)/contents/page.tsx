@@ -59,10 +59,13 @@ function ContentsContent() {
     // 预览：原来「预览」打开的是封面地址，没有封面时打开一张示例图；现在在弹窗里看标题、正文与封面
     const [previewFor, setPreviewFor] = useState<any>(null);
 
-    const fetchContents = async (kw: string = keyword) => {
+    const keywordRef = React.useRef(keyword);
+    React.useEffect(() => { keywordRef.current = keyword; }, [keyword]);
+    const fetchContents = React.useCallback(async (kw?: string) => {
+        const queryText = (kw ?? keywordRef.current).trim();
         setLoading(true);
         try {
-            const query = kw.trim() ? `&keyword=${encodeURIComponent(kw.trim())}` : '';
+            const query = queryText ? `&keyword=${encodeURIComponent(queryText)}` : '';
             const result: any = await apiClient.get(`/contents?pageSize=100${query}`);
             // apiClient 已解开 { success, data } 信封，拿到的就是 { contents, pagination }
             setData(parseContentList(result) as any);
@@ -71,14 +74,14 @@ function ContentsContent() {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     // 审核权限：能否审核、能否自行确认（单人工作区）。读不到就不给审核按钮（只少给，不多给）。
     const [policy, setPolicy] = useState<ReviewPolicy | null>(null);
     React.useEffect(() => {
-        fetchContents();
+        void fetchContents();
         apiClient.get('/contents/review-policy').then((r) => setPolicy(parseReviewPolicy(r))).catch(() => setPolicy(null));
-    }, []);
+    }, [fetchContents]);
 
     // ── 新建 / 编辑（只有草稿和已驳回的内容能改，后端同样限制）──
     const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; record?: any } | null>(null);
