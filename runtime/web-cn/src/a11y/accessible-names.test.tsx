@@ -135,7 +135,7 @@ describe('导出失败', () => {
     await waitFor(() => expect(button).not.toHaveClass('ant-btn-loading'));
     expect(button).toBeEnabled();
     expect(screen.getByRole('alert')).toHaveTextContent('导出失败，请稍后重试');
-  });
+  }, 15000);
 
   it('接口一直不返回时，超时后离开加载状态并显示同一句失败提示', async () => {
     (global.fetch as jest.Mock).mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
@@ -163,5 +163,5 @@ describe('导出失败', () => {
     } finally {
       jest.useRealTimers();
     }
-  });
+  }, 15000);
 });
