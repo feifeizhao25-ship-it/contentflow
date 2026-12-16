@@ -20,6 +20,7 @@ import { safeErrorText } from '@/lib/api-error';
 import { buildCopyText, downloadLabelledCover, isManualPlatform, manualPlatformName, manualPublishUrl, type ManualKit } from '@/lib/manual-publish';
 import { displayFailureReason, isFilterActive, publishFilterQuery, type PublishFilter } from '@/lib/publish-filter';
 import { formatCnDate, platformDisplay } from '@/lib/cn-display';
+import { titleLimitNote } from '@/lib/title-limit';
 
 type PublishTask = {
     id: string;
@@ -267,6 +268,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                 </div>
                                 <div className="min-w-0">
                                     <div className="font-bold text-sm text-zinc-900 break-words">{task.title}</div>
+                                    {titleLimitNote(task.title, task.platform) && <div className="text-xs text-red-700">{titleLimitNote(task.title, task.platform)}</div>}
                                     <div className="text-xs text-zinc-500">{task.account}</div>
                                     {isFailed && (
                                         <div className="mt-1 text-xs text-red-600 break-words">失败原因：{displayFailureReason(task.error)}</div>

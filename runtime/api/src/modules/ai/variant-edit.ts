@@ -2,7 +2,7 @@
  * 单平台改写。语气调整只改已有用词，不新增事实。
  * 模型未配置时走本地规则，额度为 0。
  */
-import { adaptBodyForPlatform, platformRule, type PlatformVariant } from './platform-adaptation';
+import { adaptBodyForPlatform, platformRule, platformTitleLimit, type PlatformVariant } from './platform-adaptation';
 
 export type VariantTone = 'colloquial' | 'professional' | 'shorter';
 
@@ -19,11 +19,11 @@ export function retoneText(text: string, tone: VariantTone): string {
   return pairs.reduce((current, [pattern, next]) => current.replace(pattern, next), text);
 }
 
-export function adaptOnePlatform(body: string, platform: string, topic = '', tone?: VariantTone): PlatformVariant & { max_chars: number; tag_limit: number; unofficial: true } {
+export function adaptOnePlatform(body: string, platform: string, topic = '', tone?: VariantTone, title = ''): PlatformVariant & { max_chars: number; max_title: number; tag_limit: number; unofficial: true } {
   const source = tone ? retoneText(body, tone) : body;
   const variant = adaptBodyForPlatform(source, platform, topic);
   const rule = platformRule(platform);
-  return { ...variant, max_chars: rule.maxChars, tag_limit: rule.tags, unofficial: true };
+  return { ...variant, title, max_chars: rule.maxChars, max_title: platformTitleLimit(platform), tag_limit: rule.tags, unofficial: true };
 }
 
 export function countVariantSignals(body: string) {

@@ -22,10 +22,23 @@ const META_LINE_PATTERNS: RegExp[] = [
   /^(here (are|is)|sure|certainly|of course|absolutely|these (are|headlines|titles)|i hope|hope (this|these)|feel free|let me know|note\b)/i,
 ];
 
-/** 标题的合理长度上限（提示词要求 20 字以内，留出余量） */
-const MAX_TITLE_LENGTH = 50;
+/** 小红书标题上限（2026-12-16 主人决定）。只用于小红书。 */
+export const XHS_TITLE_LIMIT = 20;
+/** 其他中文平台的标题解析上限。不要改成 20。 */
+export const MAX_TITLE_LENGTH = 50;
 /** English headlines run longer than Chinese ones; the international prompt asks for under 80 characters. */
 const MAX_TITLE_LENGTH_LATIN = 90;
+
+/** 按平台取标题上限。只有小红书（含与小红书一起生成）是 20 字，其余仍是 50 字。 */
+export function titleLimitFor(platform?: string): number {
+  const ids = String(platform ?? '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
+  if (ids.includes('xhs') || ids.includes('xiaohongshu')) return XHS_TITLE_LIMIT;
+  return MAX_TITLE_LENGTH;
+}
+
+export function titleCharCount(value: string): number {
+  return [...value].length;
+}
 
 /** 去掉行首的序号、项目符号和「标题N：」式前缀 */
 function stripListMarker(line: string): string {
@@ -103,14 +116,17 @@ export function resolveRequestedTitleCount(topic: string, requested: number): nu
  * 把模型原始输出解析为干净标题数组。
  * @throws Error 当解析后没有任何有效标题时
  */
-export function parseGeneratedTitles(raw: string, count: number): string[] {
+export function parseGeneratedTitles(raw: string, count: number, platform?: string): string[] {
   const seen = new Set<string>();
   const titles: string[] = [];
+  const xhs = titleLimitFor(platform) === XHS_TITLE_LIMIT;
 
   for (const rawLine of (raw || '').split(/\r?\n/)) {
     const stripped = cleanTitleLine(rawLine);
     if (isMetaLine(stripped) || isTitlePackagingLine(stripped)) continue;
-    if (stripped.length > (/[\u3400-\u9fff]/.test(stripped) ? MAX_TITLE_LENGTH : MAX_TITLE_LENGTH_LATIN)) continue;
+    const limit = xhs ? XHS_TITLE_LIMIT : (/[\u3400-\u9fff]/.test(stripped) ? MAX_TITLE_LENGTH : MAX_TITLE_LENGTH_LATIN);
+    const size = xhs ? titleCharCount(stripped) : stripped.length;
+    if (size > limit) continue;
     if (seen.has(stripped)) continue;
     seen.add(stripped);
     titles.push(stripped);
