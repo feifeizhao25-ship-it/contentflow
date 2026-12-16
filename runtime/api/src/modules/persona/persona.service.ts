@@ -19,6 +19,7 @@ function personaWrite(body: any) {
   const audience = clip(body?.audience, 80);
   const tone = toneOf(body?.tone);
   const preferred = clip(body?.preferredTerms ?? body?.preferred_terms, 200);
+  const platforms = clip(body?.platforms, 120);
   const banned = clip(body?.bannedTerms ?? body?.banned_terms, 200);
   const sample = typeof (body?.sampleParagraph ?? body?.sample_paragraph) === 'string'
     ? String(body.sampleParagraph ?? body.sample_paragraph).trim().slice(0, 800)
@@ -38,6 +39,7 @@ function personaWrite(body: any) {
       tone: toneLabel,
       avoid: banned,
       topics: preferred,
+      platforms,
       positioning: [address ? `称呼：${address}` : '', sample ? `示例：${sample}` : ''].filter(Boolean).join('；'),
     },
   };

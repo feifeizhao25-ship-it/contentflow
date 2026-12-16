@@ -30,7 +30,7 @@ export interface NextStep {
 }
 
 const HREF: Record<Lang, Record<string, string>> = {
-  zh: { accounts: '/accounts', publish: '/publish', contents: '/contents', create: '/create', growth: '/growth' },
+  zh: { accounts: '/accounts', publish: '/publish', contents: '/contents', create: '/studio', growth: '/analytics#growth-goal' },
   en: { accounts: '/accounts', publish: '/publishing', contents: '/library', create: '/create', growth: '/create' },
 };
 

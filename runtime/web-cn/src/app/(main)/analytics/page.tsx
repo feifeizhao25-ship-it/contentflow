@@ -12,6 +12,36 @@ import { AiUsage, EngagementPlaceholder, FailureReasons, PublishStats, UserEngag
  * 数据分析：只用自有数据（发布任务、内容、AI 生成记录），时间按北京时间。
  * 原来整页是写死的假数据（爆款结论、互动率、涨粉、播放曲线）。
  */
+function GrowthGoalForm() {
+    const [value, setValue] = React.useState('');
+    const [saved, setSaved] = React.useState('');
+    React.useEffect(() => {
+        apiClient.get<any>('/growth/plan', { redirectOn401: false }).then((res) => {
+            const goal = Array.isArray(res?.goals) ? res.goals[0] : null;
+            if (goal) setSaved(`目标 ${goal.targetValue}，当前 ${goal.currentValue}`);
+        }).catch(() => undefined);
+    }, []);
+    return (
+        <section id="growth-goal" className="rounded-2xl border border-zinc-200 bg-white p-5 text-sm">
+            <h2 className="font-black">设一个增长目标</h2>
+            <p className="mt-1 text-zinc-600">写下你这个月想达到的阅读次数。进度按你自己填过的数字计算，没有填就是 0。</p>
+            {saved && <p className="mt-2">{saved}</p>}
+            <div className="mt-3 flex gap-2">
+                <input aria-label="目标阅读次数" className="rounded border border-zinc-300 px-2 py-1" value={value} onChange={(event) => setValue(event.target.value)} />
+                <Button onClick={() => {
+                    const target = Number(value);
+                    if (!Number.isInteger(target) || target <= 0) return;
+                    const start = new Date();
+                    const end = new Date(start.getTime() + 30 * 86400000);
+                    void apiClient.put('/growth/plan', { targetType: 'views', targetValue: target, startDate: start.toISOString(), endDate: end.toISOString() })
+                        .then(() => setSaved(`目标 ${target}，当前 0`))
+                        .catch(() => setSaved('没有保存'));
+                }}>保存目标</Button>
+            </div>
+        </section>
+    );
+}
+
 function PublishTimeHint() {
     const [text, setText] = React.useState('样本不足');
     React.useEffect(() => {
@@ -100,6 +130,7 @@ export default function AnalyticsPage() {
                     </div>
                     <EngagementPlaceholder engagement={overview.engagement} />
                     <UserEngagement data={overview.userEngagement} />
+                    <GrowthGoalForm />
                     <PublishTimeHint />
                 </>
             )}

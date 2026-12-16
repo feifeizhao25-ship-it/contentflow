@@ -15,4 +15,10 @@ export class HomeController {
   today(@Request() req: any) {
     return this.home.today(req.user);
   }
+
+  @Get('week-steps')
+  @ApiOperation({ summary: '首周步骤按真实记录计算，不靠浏览器本地记忆' })
+  weekSteps(@Request() req: any) {
+    return this.home.weekSteps(req.user.tenantId);
+  }
 }

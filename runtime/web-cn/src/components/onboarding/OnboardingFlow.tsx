@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Input } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { trackEvent } from '@/lib/analytics';
@@ -33,7 +33,7 @@ export function OnboardingFlow({ onClose }: { onClose: () => void }) {
       await apiClient.post('/persona', {
         name: '默认人设',
         audience,
-        preferredTerms: platforms,
+        platforms,
         sampleParagraph: action,
         description: [audience, platforms, action].filter(Boolean).join('；'),
       });
@@ -60,7 +60,12 @@ export function OnboardingFlow({ onClose }: { onClose: () => void }) {
 }
 
 export function WeekChecklist() {
-  const done = readWeekSteps();
+  const [done, setDone] = useState<string[]>(readWeekSteps());
+  useEffect(() => {
+    apiClient.get<{ done?: string[] }>('/home/week-steps', { redirectOn401: false })
+      .then((res) => { if (Array.isArray(res?.done)) setDone(res.done); })
+      .catch(() => undefined);
+  }, []);
   return (
     <details className="rounded-2xl border border-zinc-200 bg-white p-4" data-testid="week-checklist">
       <summary className="cursor-pointer text-sm font-bold">首周 5 步</summary>

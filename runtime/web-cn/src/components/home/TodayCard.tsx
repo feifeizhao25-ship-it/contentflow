@@ -26,6 +26,7 @@ export interface TodayData {
     pending_items?: TodayPending[];
     /** 平台授权未开通时的常驻小提示（降级显示，不占主卡片） */
     binding_hint?: { title: string; href: string } | null;
+    team?: { pending_review: number; pending?: TodayPending[]; members?: Array<{ name: string; role: string }>; activity?: Array<{ id: string; text: string }> } | null;
 }
 
 /** 工作台首页「今天先做什么」：下一步来自你自己的活动；没绑账号时仍展示注册资料能对上的选题，并列出待审核正文。 */
@@ -65,6 +66,23 @@ export function TodayCard() {
                         </Link>
                     ))}
                 </div>
+            )}
+            {data.team && (
+                <section data-testid="today-team" className="border-t border-emerald-100 pt-3 space-y-2">
+                    <p className="text-xs font-bold text-emerald-700">团队</p>
+                    <p className="text-sm text-zinc-800">待审核 {data.team.pending_review} 条</p>
+                    {(data.team.pending ?? []).map((item) => (
+                        <Link key={item.id} href={item.href} className="block text-sm text-zinc-800">{item.title}</Link>
+                    ))}
+                    <p className="text-xs font-bold text-emerald-700">成员</p>
+                    {(data.team.members ?? []).length === 0 ? <p className="text-sm text-zinc-600">还没有在职成员记录</p> : (data.team.members ?? []).map((member) => (
+                        <p key={`${member.name}-${member.role}`} className="text-sm text-zinc-800">{member.name}{member.role ? ` · ${member.role}` : ''}</p>
+                    ))}
+                    <p className="text-xs font-bold text-emerald-700">最近操作</p>
+                    {(data.team.activity ?? []).length === 0 ? <p className="text-sm text-zinc-600">还没有操作记录</p> : (data.team.activity ?? []).map((item) => (
+                        <p key={item.id} className="text-sm text-zinc-800">{item.text}</p>
+                    ))}
+                </section>
             )}
             {pending.length > 0 && (
                 <div data-testid="today-pending" className="border-t border-emerald-100 pt-3 space-y-1">

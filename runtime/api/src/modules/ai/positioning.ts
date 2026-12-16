@@ -17,7 +17,7 @@ export interface PositioningResult {
   referencedFields: string[];
 }
 
-const CONFIG_KEYS = ['positioning', 'niche', 'audience', 'tone', 'style', 'topics', 'avoid'] as const;
+const CONFIG_KEYS = ['positioning', 'niche', 'audience', 'tone', 'style', 'topics', 'platforms', 'avoid'] as const;
 
 function clean(value: unknown, max: number): string {
   const text = Array.isArray(value) ? value.filter((v) => typeof v === 'string').join(', ') : typeof value === 'string' ? value : '';
