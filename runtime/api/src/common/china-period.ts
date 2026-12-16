@@ -19,6 +19,13 @@ export function chinaDayStart(now: Date | number = Date.now()): Date {
   return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - CHINA_OFFSET_MS);
 }
 
+/** 两个时刻相差的北京时间整天数。同一天是 0，不会把跨过 0 点前的几小时四舍五入成多一天。 */
+export function chinaDaysApart(later: Date | number, earlier: Date | number): number {
+  const diff = chinaDayStart(later).getTime() - chinaDayStart(earlier).getTime();
+  if (!Number.isFinite(diff)) return 0;
+  return Math.max(0, Math.floor(diff / 86_400_000));
+}
+
 /** 北京时间本月 1 日 0 点对应的 UTC 时刻。 */
 export function chinaMonthStart(now: Date | number = Date.now()): Date {
   const shifted = new Date(new Date(now).getTime() + CHINA_OFFSET_MS);

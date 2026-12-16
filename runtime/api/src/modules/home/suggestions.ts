@@ -55,7 +55,7 @@ function dayIndex(day?: string): number {
   return Number.isFinite(t) ? Math.floor(t / 86_400_000) : 0;
 }
 
-export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; published7d?: number; day?: string; lastContent?: { title: string; daysAgo: number } | null; bindingAvailable?: boolean }): ContentSuggestion[] {
+export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms?: string[]; chosenPlatforms?: string; published7d?: number; day?: string; lastContent?: { title: string; daysAgo: number } | null; bindingAvailable?: boolean }): ContentSuggestion[] {
   const answers = filled(profile);
   const out: ContentSuggestion[] = [];
   if (answers.length) {
@@ -106,6 +106,15 @@ export function suggestionsForProfile(profile: ProfileAnswers, ctx?: { platforms
     });
   }
   const extras: ContentSuggestion[] = [];
+  if (ctx?.chosenPlatforms) {
+    extras.push({
+      id: 'chosen-platforms',
+      title: `依据你填写的平台：${ctx.chosenPlatforms}`,
+      href: '/studio',
+      reason: '依据你在三个问题里填写的发布平台，不是已经绑定的账号',
+      library: 'signup-profile',
+    });
+  }
   if (ctx?.platforms) {
     const names = ctx.platforms.map((platform) => CN_PLATFORM[platform] ?? platform);
     extras.push({

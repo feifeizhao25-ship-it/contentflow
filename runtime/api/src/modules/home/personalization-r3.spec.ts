@@ -1,3 +1,4 @@
+import { chinaDaysApart } from '../../common/china-period';
 import { nextStep, bindingHint, TodaySignals } from './today';
 import { suggestionsForProfile } from './suggestions';
 
@@ -21,11 +22,22 @@ describe('第3轮：首页个性化随天数、历史变化，绑定提示降级
     expect(new Set(titles).size).toBe(7);
     expect(titles[0]).toContain('咖啡');
   });
+  it('接着写按北京时间整天计算，不会把同一天四舍五入成昨天', () => {
+    const now = new Date('2026-12-14T17:30:00.000Z');
+    expect(chinaDaysApart(now, new Date('2026-12-14T16:30:00.000Z'))).toBe(0);
+    expect(chinaDaysApart(now, new Date('2026-12-13T16:30:00.000Z'))).toBe(1);
+  });
   it('有历史内容时给续写卡片，离开 3 天以上提示回访', () => {
     const list = suggestionsForProfile(profile, { day: '2026-12-18', lastContent: { title: '云南小粒咖啡怎么冲', daysAgo: 4 }, bindingAvailable: false });
     const c = list.find((s) => s.id === 'continue')!;
     expect(c.title).toContain('云南小粒咖啡怎么冲');
     expect(c.reason).toContain('离开几天');
+  });
+  it('三个问题里的平台会单独说明依据，不写进常用词', () => {
+    const list = suggestionsForProfile(profile, { chosenPlatforms: '小红书、公众号', bindingAvailable: false });
+    const card = list.find((item) => item.id === 'chosen-platforms');
+    expect(card?.title).toContain('依据你填写的平台');
+    expect(card?.reason).toContain('不是已经绑定的账号');
   });
   it('首条仍是按注册资料的选题；不出现热点或数据承诺', () => {
     const list = suggestionsForProfile(profile, { day: '2026-12-14', bindingAvailable: false });

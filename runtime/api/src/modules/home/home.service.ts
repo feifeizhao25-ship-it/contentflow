@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { chinaDayStart } from '../../common/china-period';
+import { chinaDayStart, chinaDaysApart } from '../../common/china-period';
 import { EMPTY_PROFILE, ProfileAnswers } from '../library/feed';
 import { Lang, TodaySignals, bindingHint, nextStep, platformBindingAvailable } from './today';
 import { internationalTodayNotes, pendingItems, suggestionsForProfile } from './suggestions';
@@ -65,6 +65,49 @@ export class HomeService {
     return Array.isArray(rows) ? rows : [];
   }
 
+  private async chosenPlatforms(tenantId: string): Promise<string> {
+    const find = (this.prisma as any).persona?.findFirst;
+    if (typeof find !== 'function') return '';
+    const row = await find.call((this.prisma as any).persona, {
+      where: { tenant_id: tenantId },
+      orderBy: { updated_at: 'desc' },
+      select: { config: true },
+    });
+    const platforms = row?.config && typeof row.config === 'object' ? (row.config as { platforms?: unknown }).platforms : '';
+    return typeof platforms === 'string' ? platforms.trim() : '';
+  }
+
+  private async teamView(tenantId: string, pending: number): Promise<{ pending_review: number } | null> {
+    const find = (this.prisma as any).tenant?.findUnique;
+    if (typeof find !== 'function') return null;
+    const tenant = await find.call((this.prisma as any).tenant, { where: { id: tenantId }, select: { plan: true } });
+    return tenant?.plan === 'team' ? { pending_review: pending } : null;
+  }
+
+  async weekSteps(tenantId: string) {
+    const p = this.prisma as any;
+    const count = async (delegate: any, where: object) => (typeof delegate?.count === 'function' ? delegate.count({ where }) : 0);
+    const persona = typeof p.persona?.findFirst === 'function'
+      ? await p.persona.findFirst({ where: { tenant_id: tenantId }, select: { audience: true, config: true } })
+      : null;
+    const [contents, checks, tasks, notes, goals] = await Promise.all([
+      count(p.content, { tenant_id: tenantId, status: { not: 'deleted' } }),
+      count(p.activityLog, { tenant_id: tenantId, action: 'compliance.recheck' }),
+      count(p.publishTask, { tenant_id: tenantId }),
+      count(p.contentStats, { source: 'user' }),
+      count(p.growthGoal, { status: 'active' }),
+    ]);
+    const answered = Boolean(persona?.audience || (persona?.config && typeof persona.config === 'object' && (persona.config as { platforms?: string }).platforms));
+    const done = [
+      answered ? '回答三个问题' : '',
+      contents > 0 ? '生成首篇' : '',
+      checks > 0 ? '完成合规检查' : '',
+      tasks > 0 ? '打开发布材料' : '',
+      notes > 0 || goals > 0 ? '记下发布' : '',
+    ].filter(Boolean);
+    return { done };
+  }
+
   private async lastContent(tenantId: string, now: Date): Promise<{ title: string; daysAgo: number } | null> {
     const findFirst = (this.prisma as any).content?.findFirst;
     if (typeof findFirst !== 'function') return null;
@@ -75,7 +118,7 @@ export class HomeService {
     });
     if (!row || typeof row.title !== 'string' || !row.title.trim()) return null;
     const created = row.created_at instanceof Date ? row.created_at.getTime() : Date.parse(String(row.created_at));
-    const daysAgo = Number.isFinite(created) ? Math.max(0, Math.round((chinaDayStart(now).getTime() - chinaDayStart(new Date(created)).getTime()) / 86_400_000)) : 0;
+    const daysAgo = Number.isFinite(created) ? chinaDaysApart(now, new Date(created)) : 0;
     return { title: row.title.trim(), daysAgo };
   }
 
@@ -93,7 +136,7 @@ export class HomeService {
       ? new Date(chinaDayStart(now).getTime() + 8 * 3600_000).toISOString().slice(0, 10)
       : now.toISOString().slice(0, 10);
     const extra = lang === 'zh'
-      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, published7d: signals.published_7d, day, lastContent: last, bindingAvailable }), pending_items: pendingItems(pending), binding_hint: bindingHint(signals, lang, bindingAvailable) }
+      ? { suggestions: suggestionsForProfile(profile, { platforms: signals.platforms, chosenPlatforms: await this.chosenPlatforms(user.tenantId), published7d: signals.published_7d, day, lastContent: last, bindingAvailable }), pending_items: pendingItems(pending), binding_hint: bindingHint(signals, lang, bindingAvailable), team: await this.teamView(user.tenantId, signals.pending_review) }
       : { notes: internationalTodayNotes({ jobRole: profile.jobRole, platforms: signals.platforms, published7d: signals.published_7d, timezone }) };
     return {
       generated_for: day,

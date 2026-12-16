@@ -26,6 +26,7 @@ export interface TodayData {
     pending_items?: TodayPending[];
     /** 平台授权未开通时的常驻小提示（降级显示，不占主卡片） */
     binding_hint?: { title: string; href: string } | null;
+    team?: { pending_review: number } | null;
 }
 
 /** 工作台首页「今天先做什么」：下一步来自你自己的活动；没绑账号时仍展示注册资料能对上的选题，并列出待审核正文。 */
@@ -65,6 +66,9 @@ export function TodayCard() {
                         </Link>
                     ))}
                 </div>
+            )}
+            {data.team && (
+                <p className="text-xs text-zinc-700">团队里还有 {data.team.pending_review} 条待审核。</p>
             )}
             {pending.length > 0 && (
                 <div data-testid="today-pending" className="border-t border-emerald-100 pt-3 space-y-1">
