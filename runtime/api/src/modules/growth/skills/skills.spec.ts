@@ -22,10 +22,24 @@ describe('流量技能库', () => {
   it('用户文案停在人工确认，并带 AIGC 标识', () => {
     const draft = renderSkillDraft('platform-copy', { topic: '秋天的读书笔记', platform: 'zhihu' });
     expect(draft).toMatchObject({ refused: false, status: 'manual_pending' });
-    expect(draft.body.startsWith('【本内容由 AI 生成】')).toBe(true);
+    expect(draft.body.startsWith('【本内容由 AI 生成】')).toBe(false);
+    expect(draft.body).toContain('没有调用模型');
     expect(draft.body).toContain('知乎');
     expect(draft.body).toContain('人工确认后发布');
     expect(draft.body).not.toContain('全自动发布');
+  });
+
+  it('排期没有写死钟点；样本够了才用你自己的数据', () => {
+    const few = renderSkillDraft('schedule', { topic: '读书', samples: [{ hour: 9, views: 10, saves: 1 }] });
+    expect(few.body).toContain('样本不足');
+    expect(few.body).not.toContain('12:15');
+    expect(few.body).not.toContain('20:30');
+    const many = renderSkillDraft('schedule', {
+      topic: '读书',
+      samples: Array.from({ length: 20 }, () => ({ hour: 21, views: 10, saves: 4 })),
+    });
+    expect(many.body).toContain('21');
+    expect(many.body).toContain('不保证下一次发布的结果');
   });
 
   it('拒绝自动发布、拉踩、未标广告的软文和养号教程', () => {

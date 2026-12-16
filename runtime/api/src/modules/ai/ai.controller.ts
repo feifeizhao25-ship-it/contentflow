@@ -12,6 +12,7 @@ import { ComplianceService, globalReviewHint } from './compliance.service';
 import { ProvenanceService } from '../../common/provenance/provenance.service';
 import { planCoverCarousel } from './cover-carousel';
 import { ContentPackService } from './content-pack.service';
+import { skillGuidanceForPrompt } from '../growth/skills/skill-guidance';
 
 @ApiTags('ai')
 @UseInterceptors(AiConcurrencyInterceptor)
@@ -57,6 +58,8 @@ export class AIController {
         const refs = !global && this.contentPack
           ? await this.contentPack.generationReferences(req.user.tenantId, typeof body?.personaId === 'string' ? body.personaId : undefined, String(topic ?? ''))
           : { referencedFields: [] as string[], brandCitations: [] as Array<{ chunkId: string; heading: string; excerpt: string }>, promptExtra: '' };
+        const skillGuide = !global ? skillGuidanceForPrompt(typeof body?.skillId === 'string' ? body.skillId : undefined) : '';
+        const referenceBlock = [refs.promptExtra, skillGuide].filter(Boolean).join('\n');
         const result = await this.aiService.generateArticle({
           topic,
           style: style || 'professional',
@@ -64,7 +67,7 @@ export class AIController {
           keywords,
           material,
           ...(brief ? { complianceHint: globalReviewHint(brief.hits) } : {}),
-          ...(refs.promptExtra ? { referenceBlock: refs.promptExtra } : {}),
+          ...(referenceBlock ? { referenceBlock } : {}),
         });
         // International: post-check the draft (block withholds it; review flags it for a person).
         const compliance = brief ? this.compliance.postcheckGlobalDraft(result.content, brief) : undefined;
@@ -81,6 +84,7 @@ export class AIController {
             aiLabel: aiTextLabel(),
             referenced_fields: refs.referencedFields,
             brand_citations: refs.brandCitations,
+            ...(skillGuide ? { skill_notice: '已按所选技能的方法起草。技能里的平台限额仍是待审核，不是已核验。' } : {}),
             ...(compliance ? { compliance } : {}),
           },
           generation: {

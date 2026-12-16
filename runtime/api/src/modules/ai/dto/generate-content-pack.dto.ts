@@ -21,6 +21,12 @@ export class GenerateContentPackDto {
     @IsOptional()
     personaId?: string;
 
+    @ApiProperty({ required: false, description: '技能编号。待审核的技能不会进入提示词' })
+    @IsOptional()
+    @IsString()
+    @MaxLength(80)
+    skillId?: string;
+
     @ApiProperty({ required: false, enum: ACCEPTED_TARGET_MARKETS, description: 'International edition only: where the audience is (US, UK, IN, SG, or OTHER for any other country: general guidance only). Chooses the ad-disclosure wording hint.' })
     @IsOptional()
     // 大小写/空白不敏感：'uk'、' us ' 与 'UK'、'US' 等价（复测 B15：小写曾被 400 拒绝）。空串视为未选。

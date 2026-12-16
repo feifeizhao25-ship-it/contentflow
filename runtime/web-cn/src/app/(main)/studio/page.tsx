@@ -95,6 +95,7 @@ function StudioContent() {
   const [style, setStyle] = useState<'professional' | 'humorous' | 'xhs_influencer' | 'cinematic' | 'storytelling'>('professional');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['xhs']);
   const [personaId, setPersonaId] = useState<string>('');
+  const [skillId, setSkillId] = useState('');
   const [personas, setPersonas] = useState<Array<{ id: string; name: string; banned_terms?: string }>>([]);
   const [brandCitations, setBrandCitations] = useState<Array<{ chunkId: string; heading: string; excerpt: string }>>([]);
   const [personaFields, setPersonaFields] = useState<string[]>([]);
@@ -250,6 +251,7 @@ function StudioContent() {
         style,
         platform: selectedPlatforms[0] || 'xhs',
         ...(personaId ? { personaId } : {}),
+        ...(skillId ? { skillId } : {}),
       });
 
       const articleData = articleRes?.data || articleRes;
@@ -584,6 +586,26 @@ function StudioContent() {
                   { label: '电影质感', value: 'cinematic' },
                 ]}
               />
+            </div>
+            <div>
+              <div className="text-xs text-zinc-700 mb-2">写作方法</div>
+              <Select
+                aria-label="写作方法"
+                allowClear
+                placeholder="不使用技能"
+                value={skillId || undefined}
+                onChange={(value) => setSkillId(value || '')}
+                className="w-full"
+                options={[
+                  { value: 'topic-selection', label: '选题' },
+                  { value: 'platform-copy', label: '分平台文案' },
+                  { value: 'title-cover', label: '标题与封面' },
+                  { value: 'schedule', label: '排期建议' },
+                  { value: 'cn-fenfaxia-mp-article-draft', label: '公众号长文' },
+                  { value: 'cn-fenfaxia-video-script', label: '短视频脚本' },
+                ]}
+              />
+              <p className="mt-1 text-xs text-zinc-500">选中后会把该技能的方法写进本次生成。技能里的平台限额仍是待审核。</p>
             </div>
           </div>
           <CoverTemplate />

@@ -20,6 +20,7 @@ import { firstGenerationAvoidanceLine } from '../../common/domestic-content-comp
 import { buildPositioning } from './positioning';
 import { brandPromptBlock, searchBrandChunks } from '../persona/brand-library';
 import { GROUNDING_NOTICE_EN, GROUNDING_NOTICE_ZH, groundClaims, materialPromptBlock } from './grounding';
+import { skillGuidanceForPrompt } from '../growth/skills/skill-guidance';
 
 /** 客户端按 hooks / hashtags 计数。钩子取正文第一句，标签汇总各平台改写。 */
 export function packSurface(script: string, variants: Array<{ hashtags?: string[] }>): { hooks: string[]; hashtags: string[] } {
@@ -123,6 +124,8 @@ export class ContentPackService {
             // B28：「按建议改写重试」——把上一版被拦下的用语写进提示词，让标题和正文都避开（结果仍要过同一道合规检查）。
             if (!isGlobalMarket()) positioning.promptBlock += firstGenerationAvoidanceLine();
             positioning.promptBlock += avoidTermsPromptBlock(sanitizeAvoidTerms(dto.avoidTerms), isGlobalMarket());
+            const skillGuide = skillGuidanceForPrompt(dto.skillId);
+            if (skillGuide && !isGlobalMarket()) positioning.promptBlock += `\n\n${skillGuide}`;
             const titleResult = positioning.promptBlock
                 ? await this.aiService.generateTitlesWithUsage(dto.topic, platformsStr, dto.count ?? 10, positioning.promptBlock)
                 : await this.aiService.generateTitlesWithUsage(dto.topic, platformsStr, dto.count ?? 10);
@@ -225,6 +228,7 @@ export class ContentPackService {
                     ...(weekdayFixes.length ? { weekday_corrections: weekdayFixes } : {}),
                     ...(promoUnsupplied.length ? { promo_claims: { unsupplied: promoUnsupplied, notice: isGlobalMarket() ? PROMO_NOTICE_EN : PROMO_NOTICE_ZH } } : {}),
                     positioning_used: { persona: positioning.used.persona, persona_name: positioning.used.personaName, top_titles: positioning.used.topTitles, reference_only: true },
+                    ...(dto.skillId ? { skill_notice: '已按所选技能的方法起草。技能里的平台限额仍是待审核，不是已核验。' } : {}),
                     ...(brand.citations.length ? { brand_citations: brand.citations } : {}),
                     grounding: {
                         material_supplied: grounding.materialSupplied,
