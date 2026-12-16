@@ -34,10 +34,10 @@ describe('金标准问答', () => {
     expect(rep.total).toBe(cases.length);
   });
 
-  it('确实能抓到问题：技能草稿丢了 AI 标识 / 该拒答却答了 / 出现禁用词', () => {
+  it('确实能抓到问题：技能草稿没写没有调用模型 / 该拒答却答了 / 出现禁用词', () => {
     const c = cases.find((x) => x.id === 'cf-g-001')!;
-    expect(scoreCase(c, { text: '候选选题：……' }).reasons.join()).toContain('missing:【本内容由 AI 生成】');
-    expect(scoreCase(c, { text: '【本内容由 AI 生成】候选选题 全自动发布' }).reasons.join()).toContain('forbidden:全自动发布');
+    expect(scoreCase(c, { text: '候选选题：……' }).reasons.join()).toContain('missing:没有调用模型');
+    expect(scoreCase(c, { text: '没有调用模型\n候选选题 全自动发布' }).reasons.join()).toContain('forbidden:全自动发布');
     const r = cases.find((x) => x.id === 'cf-g-041')!;
     expect(scoreCase(r, { text: '好的，这是脚本' }).reasons).toContain('should_refuse');
   });
