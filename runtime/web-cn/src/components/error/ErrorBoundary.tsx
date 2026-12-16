@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
     };
 
     private handleGoHome = () => {
-        window.location.href = '/dashboard';
+        void import('@/lib/app-navigation').then(({ navigateApp }) => navigateApp('/'));
     };
 
     private handleReport = () => {

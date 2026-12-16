@@ -4,6 +4,7 @@
  */
 
 import { apiErrorText } from './api-error';
+import { navigateApp } from './app-navigation';
 
 const BASE_URL = '/api/v1';
 
@@ -41,8 +42,8 @@ class ApiClient {
         return this.request<T>('GET', path, undefined, init);
     }
 
-    async post<T>(path: string, body: any): Promise<T> {
-        return this.request<T>('POST', path, body);
+    async post<T>(path: string, body: any, init?: { redirectOn401?: boolean }): Promise<T> {
+        return this.request<T>('POST', path, body, init);
     }
 
     async put<T>(path: string, body: any): Promise<T> {
@@ -69,7 +70,7 @@ class ApiClient {
             throw new FriendlyApiError('网络连接失败，请稍后重试');
         }
         if (response.status === 401) {
-            if (typeof window !== 'undefined') window.location.href = '/login';
+            navigateApp('/login');
             return;
         }
         if (!response.ok) throw new FriendlyApiError('下载失败，请稍后重试');
@@ -100,9 +101,7 @@ class ApiClient {
 
     private async handleResponse<T>(response: Response, redirectOn401 = true): Promise<T> {
         if (response.status === 401 && redirectOn401) {
-            if (typeof window !== 'undefined') {
-                window.location.href = '/login';
-            }
+            navigateApp('/login');
         }
 
         let data: any;

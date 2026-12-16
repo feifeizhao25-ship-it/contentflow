@@ -170,10 +170,14 @@ const TEAM_ACTION: Record<string, string> = {
   'team.member_removed': '移除了成员',
   'team.member_added': '变更了成员',
   submit: '提交了审核',
+  'content.submit': '提交了审核',
   approve: '通过了审核',
   reject: '驳回了内容',
   self_confirm: '自行确认可以发布',
   'content.annotation': '添加了批注',
+  'content.created': '写了一篇内容',
+  'publish.created': '创建了发布任务',
+  'compliance.check': '做了合规检查',
 };
 
 export interface TeamHome {
@@ -188,7 +192,7 @@ export function buildTeamHome(input: {
   pendingCount: number;
   pending: Array<{ id?: unknown; title?: unknown }>;
   members: Array<{ name?: unknown; role?: unknown }>;
-  activity: Array<{ id?: unknown; action?: unknown; user_name?: unknown }>;
+  activity: Array<{ id?: unknown; action?: unknown; user_name?: unknown; detail?: unknown }>;
 }): TeamHome {
   const pending = pendingItems(input.pending);
   const members = (input.members ?? []).slice(0, 8).map((row) => {
@@ -201,7 +205,9 @@ export function buildTeamHome(input: {
     if (!id) return [];
     const action = TEAM_ACTION[String(row?.action ?? '')] ?? '记录了一条操作';
     const name = typeof row?.user_name === 'string' ? row.user_name.trim() : '';
-    return [{ id, text: name ? `${name} ${action}` : action }];
+    const detail = typeof row?.detail === 'string' ? row.detail.trim().slice(0, 40) : '';
+    const who = name ? `${name} ${action}` : action;
+    return [{ id, text: detail ? `${who}：${detail}` : who }];
   });
   return { pending_review: input.pendingCount, pending, members, activity };
 }

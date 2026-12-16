@@ -208,7 +208,7 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
   if (!filled.length) engagement.push([data.engagementNote]);
   if (filled.length && data.lang === 'zh') {
     engagement.push(['来源', '平台', '阅读或播放', '点赞', '评论', '收藏', '转发', '涨粉']);
-    for (const row of filled) engagement.push([sourceLabel(row.source), row.platform, row.views, row.likes, row.comments, row.saves, row.shares, row.followers]);
+    for (const row of filled) engagement.push([sourceLabel(row.source), platformLabel(row.platform, data.lang) || text.unset, row.views, row.likes, row.comments, row.saves, row.shares, row.followers]);
     engagement.push([engagementTakeaway(filled, 'zh').message]);
   }
 

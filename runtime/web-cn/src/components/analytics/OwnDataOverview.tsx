@@ -11,6 +11,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { AnalyticsOverview, AnalyticsPeriod } from '@/lib/page-data';
+import { formatCnDate } from '@/lib/cn-display';
 
 function StatCard({ label, value, hint, tone = 'default' }: { label: string; value: number; hint?: string; tone?: 'default' | 'good' | 'bad' | 'warn' }) {
     const color = tone === 'good' ? 'text-emerald-600' : tone === 'bad' ? 'text-rose-600' : tone === 'warn' ? 'text-amber-600' : 'text-zinc-900';
@@ -98,7 +99,7 @@ export function UserEngagement({ data }: { data: AnalyticsOverview['userEngageme
                     {rows.map((row, index) => (
                         <li key={`${row.platform}-${index}`} className="break-words text-zinc-700">
                             {platformName(row.platform)} · {row.source === 'user' ? '你填写的' : row.source === 'wechat_mp' ? '公众号接口' : '来源未标明'} · 阅读 {row.views} · 点赞 {row.likes} · 评论 {row.comments} · 收藏 {row.saves} · 转发 {row.shares} · 涨粉 {row.followers}
-                            {row.recordedAt ? ` · ${row.recordedAt}` : ''}
+                            {row.recordedAt ? ` · ${formatCnDate(row.recordedAt, true) || '时间未知'}（北京时间）` : ''}
                         </li>
                     ))}
                 </ul>

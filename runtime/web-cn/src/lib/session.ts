@@ -76,6 +76,7 @@ export async function logout(): Promise<void> {
     try {
         await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } finally {
-        if (typeof window !== 'undefined') window.location.href = '/login';
+        const { navigateApp } = await import('./app-navigation');
+        navigateApp('/login');
     }
 }

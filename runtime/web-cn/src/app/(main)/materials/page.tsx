@@ -39,9 +39,9 @@ const EXTERNAL_RESOURCES: Array<{ name: string; description: string; url: string
 
 // 格式化文件大小
 function formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 B';
+    if (bytes === 0) return '0 字节';
     const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const sizes = ['字节', '千字节', '兆字节', '吉字节'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
@@ -426,7 +426,7 @@ export default function MaterialsPage() {
                                     <div>
                                         <Text strong className="text-blue-900 text-sm">使用提示：</Text>
                                         <div className="text-xs text-blue-700 mt-1">
-                                            虽然这些资源大部分支持免费商用，但建议在使用时仍核对具体的版权声明（如 CC0 或 Attribution 4.0）。
+                                            这些素材多是可免费使用的公共领域作品，或需要注明出处的共享许可。使用前请再看一遍该素材自己的版权说明。
                                         </div>
                                     </div>
                                 </div>

@@ -38,7 +38,7 @@ export class ComplianceCheckController {
 
   @Post('check')
   @ApiOperation({ summary: '检查正文的合规级别（不发布）' })
-  async check(@Body() body: { text?: string; targetMarket?: string; commercialRelationship?: string }) {
+  async check(@Body() body: { text?: string; targetMarket?: string; commercialRelationship?: string }, @Request() req?: { user?: { tenantId?: string; id?: string; sub?: string } }) {
     const text = String(body?.text ?? '').trim().slice(0, 20000);
     const isGlobal = this.compliance.isGlobal();
     if (!text) throw new BadRequestException(isGlobal ? 'Please enter the text to check' : '请输入要检查的正文');
@@ -59,6 +59,19 @@ export class ComplianceCheckController {
     }
     // The market and the declared relationship decide which disclosure labels count (and where they must sit).
     const result = await this.compliance.checkContent(text, { conservative, targetMarket: market, commercial: isCommercialRelationship(relationship) });
+    if (!isGlobal && this.prisma && req?.user?.tenantId) {
+      try {
+        await this.prisma.activityLog.create({
+          data: {
+            tenant_id: req.user.tenantId,
+            user_id: req.user.id || req.user.sub || null,
+            action: 'compliance.check',
+            resource_type: 'compliance',
+            details: { level: result.level },
+          },
+        });
+      } catch { /* 记下检查失败时，检查结果仍然返回 */ }
+    }
     // 候选规则默认不改变 passed，也不拦截生成。界面必须把命中标成「待审核」，不能当成已经检查通过。
     const candidateHits = isGlobal ? [] : matchCandidateRuleHits(text);
     // 规则命中数与未检查项一并返回：「clear」只代表这批规则没发现，不代表可以发布。

@@ -70,6 +70,10 @@ describe('parseGeneratedTitles', () => {
     expect(parseGeneratedTitles(`${long}\n短标题`, 5)).toEqual([long, '短标题']);
   });
 
+  it('丢掉带「爆款」或「最火」的标题，其余标题保留', () => {
+    expect(parseGeneratedTitles('冬至包饺子必看爆款馅\n短标题\n2026最火写法', 5, 'douyin')).toEqual(['短标题']);
+  });
+
   it('drops packaging lines like "6个小红书爆款标题" and still keeps real titles', () => {
     const raw = [
       '6个小红书爆款标题',

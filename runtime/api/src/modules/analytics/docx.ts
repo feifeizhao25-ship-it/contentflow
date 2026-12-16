@@ -1,15 +1,38 @@
 import type { Cell, Sheet } from './xlsx';
 
 /** 与周报同一份表格结构的 docx。 */
+function tableXml(rows: Cell[][]): string {
+  const body = rows.map((row) => {
+    const cells = row.map((cell) => `<w:tc><w:p><w:r><w:t xml:space="preserve">${escapeXml(cellText(cell))}</w:t></w:r></w:p></w:tc>`).join('');
+    return `<w:tr>${cells}</w:tr>`;
+  }).join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr>${body}</w:tbl>`;
+}
+
 export function buildDocx(sheets: Sheet[]): Buffer {
   const paragraphs = sheets.flatMap((sheet) => {
     const blocks = [`<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>${escapeXml(sheet.name)}</w:t></w:r></w:p>`];
+    let table: Cell[][] = [];
+    const flush = () => {
+      if (!table.length) return;
+      blocks.push(tableXml(table));
+      table = [];
+    };
     for (const [index, row] of sheet.rows.entries()) {
       const text = row.map((cell) => cellText(cell)).filter(Boolean).join('　');
-      if (!text) continue;
+      if (!text) {
+        flush();
+        continue;
+      }
+      if (row.length >= 2) {
+        table.push(row);
+        continue;
+      }
+      flush();
       const heading = index === 0 ? '<w:pPr><w:pStyle w:val="Heading2"/></w:pPr>' : '';
       blocks.push(`<w:p>${heading}<w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`);
     }
+    flush();
     return blocks;
   });
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +

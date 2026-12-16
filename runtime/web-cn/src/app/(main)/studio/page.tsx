@@ -97,6 +97,7 @@ function StudioContent() {
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(['xhs']);
   const [personaId, setPersonaId] = useState<string>('');
   const [skillId, setSkillId] = useState('');
+  const [skillNotice, setSkillNotice] = useState('');
   const [personas, setPersonas] = useState<Array<{ id: string; name: string; banned_terms?: string }>>([]);
   const [brandCitations, setBrandCitations] = useState<Array<{ chunkId: string; heading: string; excerpt: string }>>([]);
   const [personaFields, setPersonaFields] = useState<string[]>([]);
@@ -131,7 +132,7 @@ function StudioContent() {
     apiClient.get<Array<{ id: string; name: string; banned_terms?: string }>>('/persona').then((rows) => {
       if (Array.isArray(rows)) setPersonas(rows);
     }).catch(() => setPersonas([]));
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     setScheduledDate(dayjs());
@@ -264,6 +265,7 @@ function StudioContent() {
       setPersonaFields(Array.isArray(articleData.referenced_fields) ? articleData.referenced_fields.map(String) : []);
       setPackReady(true);
       setScriptIsAi(true);
+      setSkillNotice(typeof articleData?.skill_notice === 'string' ? articleData.skill_notice : '');
       try {
         setComplianceView(parseCompliance(await apiClient.post('/ai/compliance/check', { text: articleData.content })));
       } catch {
@@ -602,8 +604,15 @@ function StudioContent() {
                   { value: 'platform-copy', label: '分平台文案' },
                   { value: 'title-cover', label: '标题与封面' },
                   { value: 'schedule', label: '排期建议' },
+                  { value: 'seo-aso-keywords', label: '搜索与应用商店关键词' },
+                  { value: 'geo-cn-search', label: '中文搜索可核对事实' },
+                  { value: 'cn-fenfaxia-template-seo', label: '模板页草稿' },
+                  { value: 'cn-fenfaxia-geo-monitor', label: '引用监测记录' },
+                  { value: 'cn-fenfaxia-newterm-radar', label: '新词雷达' },
                   { value: 'cn-fenfaxia-mp-article-draft', label: '公众号长文' },
                   { value: 'cn-fenfaxia-video-script', label: '短视频脚本' },
+                  { value: 'cn-fenfaxia-aso', label: '应用商店文案' },
+                  { value: 'cn-growth-compliance-gate', label: '增长合规闸' },
                 ]}
               />
               <p className="mt-1 text-xs text-zinc-500">选中后会把该技能的方法写进本次生成。技能里的平台限额仍是待审核。</p>
@@ -650,6 +659,7 @@ function StudioContent() {
           </div>
           <Divider className="my-4" />
           {generationError && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{generationError}</div>}
+          {skillNotice && <p data-testid="skill-notice" className="mb-4 text-sm text-zinc-700">{skillNotice}</p>}
           {complianceView && (
             <ComplianceResultView
               view={complianceView}

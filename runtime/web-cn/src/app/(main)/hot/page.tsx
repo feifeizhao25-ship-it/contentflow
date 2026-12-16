@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { FireFilled, ThunderboltFilled, ArrowRightOutlined, SearchOutlined, ClockCircleOutlined, RiseOutlined, LoadingOutlined, AreaChartOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Input, Button, Tag, Empty, Card, Modal, Row, Col, Space, Typography, List, Divider, Alert } from 'antd';
 import { message } from '@/lib/antd-app';
@@ -39,13 +39,9 @@ export default function HotPage() {
     const [analysisResult, setAnalysisResult] = useState<any>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-    useEffect(() => {
-        fetchHotTopics();
-    }, [activeTab]);
-
     const [notice, setNotice] = useState('');
 
-    const fetchHotTopics = async () => {
+    const fetchHotTopics = useCallback(async () => {
         setIsLoading(true);
         try {
             // 真实路由是 GET /hot/list。没有数据源就如实显示原因，不再用写死的「热点」兜底。
@@ -60,7 +56,11 @@ export default function HotPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [activeTab]);
+
+    useEffect(() => {
+        void fetchHotTopics();
+    }, [fetchHotTopics]);
 
     // 拆解失败的原因常驻在弹窗里（原来只有一闪而过的提示，生产构建里还显示不出来）
     const [analysisError, setAnalysisError] = useState('');

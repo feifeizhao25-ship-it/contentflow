@@ -17,6 +17,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from './analytics.service';
 import { buildPdf } from './pdf';
+import { buildDocx } from './docx';
 import { weeklySheets } from './weekly-report';
 import { buildXlsx } from './xlsx';
 
@@ -161,6 +162,10 @@ describe('weekly report times (2026-11-22)', () => {
     expect(zh[1].rows[1][3]).toBe('2026-11-09 10:00');
     expect(zh[2].rows[1][2]).toBe('2026-11-14 23:30');
     expect(zh[2].rows[0]).toEqual(['平台', '状态', '计划时间（北京时间）', '创建时间（北京时间）']);
+    expect(zh[2].rows[1][0]).toBe('小红书');
+    const docx = buildDocx(zh).toString('utf8');
+    expect(docx).toContain('<w:tbl>');
+    expect(docx).toContain('小红书');
   });
 
   it('the English report names the offset', () => {

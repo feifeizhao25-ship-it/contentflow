@@ -255,7 +255,7 @@ await check('数据分析页：读 /analytics/overview，不再引用写死的�
   assert.match(client, /async download\(path: string, filename: string\)/);
   assert.match(client, /credentials: 'include'/);
   assert.match(client, /response\.status === 401/);
-  assert.match(client, /window\.location\.href = '\/login'/);
+  assert.match(client, /navigateApp\('\/login'\)/);
 });
 
 await check('创作工作室：AI 额度来自 /billing/subscription 的 aiTokens（与接口额度闸同一来源）', () => {
