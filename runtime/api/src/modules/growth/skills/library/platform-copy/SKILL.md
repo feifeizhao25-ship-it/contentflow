@@ -15,7 +15,7 @@
 ## 来源
 
 - 《中华人民共和国广告法》https://www.gov.cn/guoqing/2021-10/29/content_5647620.htm 查阅日期 2026-12-16。绝对化用语以该页文本为准，本文件未逐条摘录，状态待审核。
-- 小红书创作服务平台 https://creator.xiaohongshu.com/ 查阅日期 2026-12-16。标题 20 字是产品规则（2026-12-16 主人决定），不是把该首页当成已核验的字数条文。
+- 小红书创作服务平台 https://creator.xiaohongshu.com/ 查阅日期 2026-12-17。无登录打开该首页可以得到创作者入口。同一天打开 https://www.xiaohongshu.com/protocols/community-guidelines 显示页面不见了，https://agree.xiaohongshu.com/h5/terms/ZXXY20221213003/-1 的页面源码没有公约正文，因此不把这些地址写成规范出处。没有读到可公开引用的具体社区公约页。标题 20 字是产品规则（2026-12-16 主人决定），不把首页当成字数条文。状态仍是待审核。
 
 ## 状态
 

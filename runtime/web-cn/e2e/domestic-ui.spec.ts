@@ -195,7 +195,9 @@ test('国内版主要流程', async ({ page }, info) => {
     await shot(page, info, 'generate-empty');
     await page.getByPlaceholder('一句话描述你想做的内容').fill('秋天的读书笔记');
     await page.getByRole('button', { name: '一键生成文案包' }).click();
-    await expect(page.getByText('本地联调正文：秋天的读书笔记')).toBeVisible();
+    const generated = '本地联调正文：秋天的读书笔记';
+    await expect(page.locator('textarea').filter({ hasText: generated })).toBeVisible();
+    await expect(page.getByRole('region', { name: '平台示意预览' }).getByText(generated)).toBeVisible();
     await expect(page.getByTestId('compliance-disclaimer')).toContainText('这不是法律意见');
     await expect(page.getByTestId('ai-allowance')).toContainText('预占');
     await expect(page.getByTestId('ai-allowance')).toContainText('已用');
@@ -212,16 +214,15 @@ test('国内版主要流程', async ({ page }, info) => {
     await expect(dialog.getByTestId('compliance-result')).toHaveAttribute('data-level', 'clear');
     await expect(dialog.getByTestId('compliance-disclaimer')).toContainText('这不是法律意见');
     await shot(page, info, 'compliance-clear');
-    for (const name of ['视频号', '公众号', '抖音（手动发布）', 'B站（手动发布）']) {
-      await dialog.getByRole('checkbox', { name: new RegExp(name) }).check();
+    await expect(dialog.getByRole('checkbox', { name: '视频号' })).toBeVisible();
+    for (const name of ['视频号', '抖音', 'B站', '微博']) {
+      await dialog.getByRole('checkbox', { name }).check();
     }
     await dialog.getByRole('button', { name: '创建人工发布任务' }).click();
     await page.waitForURL('**/publish**');
-    await expect(page.getByText('小红书').first()).toBeVisible();
-    await expect(page.getByText('抖音（手动发布）').first()).toBeVisible();
-    await expect(page.getByText('B站（手动发布）').first()).toBeVisible();
-    await expect(page.getByText('视频号').first()).toBeVisible();
-    await expect(page.getByText('公众号').first()).toBeVisible();
+    for (const name of ['小红书', '抖音', 'B站', '视频号', '微博']) {
+      await expect(page.getByText(name).first()).toBeVisible();
+    }
     await shot(page, info, 'manual-publish-five');
     await page.getByRole('button', { name: '复制文案' }).first().click();
     await page.getByRole('button', { name: '我已手动发布' }).first().click();

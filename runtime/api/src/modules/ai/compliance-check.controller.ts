@@ -38,7 +38,7 @@ export class ComplianceCheckController {
 
   @Post('check')
   @ApiOperation({ summary: '检查正文的合规级别（不发布）' })
-  async check(@Body() body: { text?: string; targetMarket?: string; commercialRelationship?: string }, @Request() req?: { user?: { tenantId?: string; id?: string; sub?: string } }) {
+  async check(@Body() body: { text?: string; targetMarket?: string; commercialRelationship?: string; automatic?: boolean }, @Request() req?: { user?: { tenantId?: string; id?: string; sub?: string } }) {
     const text = String(body?.text ?? '').trim().slice(0, 20000);
     const isGlobal = this.compliance.isGlobal();
     if (!text) throw new BadRequestException(isGlobal ? 'Please enter the text to check' : '请输入要检查的正文');
@@ -59,7 +59,8 @@ export class ComplianceCheckController {
     }
     // The market and the declared relationship decide which disclosure labels count (and where they must sit).
     const result = await this.compliance.checkContent(text, { conservative, targetMarket: market, commercial: isCommercialRelationship(relationship) });
-    if (!isGlobal && this.prisma && req?.user?.tenantId) {
+    // 创作页生成后的标题/正文预检、编辑框防抖、多平台改写都会连打这个接口。这些自动预检不写入团队操作流。
+    if (!isGlobal && body?.automatic !== true && this.prisma && req?.user?.tenantId) {
       try {
         await this.prisma.activityLog.create({
           data: {

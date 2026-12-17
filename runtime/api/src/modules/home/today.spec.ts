@@ -32,6 +32,20 @@ describe('今天先做什么（I-10）', () => {
     }
   });
 
+  it('第 1 天还没保存内容时，不同画像的下一步不同；生成了没保存会单独提示', () => {
+    const coffee = nextStep({ ...base, content_7d: 0, published_7d: 0, accounts: 0 }, 'zh', true, { bindingAvailable: false, profile: { industry: '咖啡', jobRole: '店主', platforms: '小红书', planLabel: '免费版' } });
+    const clinic = nextStep({ ...base, content_7d: 0, published_7d: 0, accounts: 0 }, 'zh', true, { bindingAvailable: false, profile: { industry: '口腔', jobRole: '咨询', platforms: '视频号', planLabel: '专业版' } });
+    expect(coffee.id).toBe('create_content');
+    expect(coffee.title).toContain('咖啡');
+    expect(clinic.title).toContain('口腔');
+    expect(coffee.title).not.toBe(clinic.title);
+    expect(coffee.reason).toContain('免费版');
+    expect(clinic.reason).toContain('专业版');
+    const unsaved = nextStep({ ...base, content_7d: 0, published_7d: 0, accounts: 0, generated_unsaved: 1 }, 'zh', true, { bindingAvailable: false, profile: { industry: '咖啡' } });
+    expect(unsaved.title).toContain('保存');
+    expect(unsaved.description).toContain('还没写进内容库');
+  });
+
   it('理由写明用了哪条真实数据，数字来自信号', () => {
     expect(nextStep({ ...base, failed_7d: 3 }, 'en', false).reason).toContain('3');
     expect(nextStep({ ...base, published_7d: 5 }, 'zh', true).reason).toContain('5');

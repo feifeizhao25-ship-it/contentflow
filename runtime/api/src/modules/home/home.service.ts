@@ -5,6 +5,10 @@ import { EMPTY_PROFILE, ProfileAnswers } from '../library/feed';
 import { Lang, TodaySignals, bindingHint, nextStep, platformBindingAvailable } from './today';
 import { buildTeamHome, internationalTodayNotes, pendingItems, suggestionsForProfile, type TeamHome } from './suggestions';
 
+const PLAN_ZH: Record<string, string> = {
+  free: '免费版', starter: '入门版', creator: '创作者', pro: '专业版', team: '团队版', enterprise: '商务版',
+};
+
 @Injectable()
 export class HomeService {
   constructor(private readonly prisma: PrismaService) {}
@@ -12,7 +16,7 @@ export class HomeService {
   async signals(tenantId: string, userId: string, now: Date): Promise<TodaySignals> {
     const since = new Date(now.getTime() - 7 * 86_400_000);
     const p = this.prisma as any;
-    const [accounts, content7, drafts, pending, approved, published7, failed7, scheduled, materials, goals] = await Promise.all([
+    const [accounts, content7, drafts, pending, approved, published7, failed7, scheduled, materials, goals, generations] = await Promise.all([
       p.platformAccount.findMany({ where: { tenant_id: tenantId, status: 'active' }, select: { platform: true } }),
       p.content.count({ where: { tenant_id: tenantId, status: { not: 'deleted' }, created_at: { gte: since } } }),
       p.content.count({ where: { tenant_id: tenantId, status: 'draft' } }),
@@ -23,11 +27,13 @@ export class HomeService {
       p.publishTask.count({ where: { tenant_id: tenantId, status: { in: ['pending', 'queued', 'manual_pending'] }, scheduled_at: { gt: now } } }),
       p.material.count({ where: { tenant_id: tenantId } }),
       p.growthGoal ? p.growthGoal.count({ where: { user_id: userId, status: 'active' } }) : 0,
+      p.aIGeneration ? p.aIGeneration.count({ where: { tenant_id: tenantId, status: 'success', created_at: { gte: since } } }) : 0,
     ]);
     const platforms = [...new Set<string>(accounts.map((a: { platform: string }) => a.platform).filter(Boolean))].sort();
     return {
       accounts: accounts.length, platforms, content_7d: content7, drafts, pending_review: pending, approved_unpublished: approved,
       published_7d: published7, failed_7d: failed7, scheduled_upcoming: scheduled, materials, active_goals: goals,
+      generated_unsaved: content7 > 0 ? 0 : generations,
     };
   }
 
@@ -95,7 +101,7 @@ export class HomeService {
     const names = new Map<string, string>((Array.isArray(members) ? members : []).map((row: { id?: string; name?: string }) => [String(row.id ?? ''), typeof row.name === 'string' ? row.name : '']));
     const nameOf = (userId: unknown) => names.get(String(userId ?? '')) ?? '';
     const logs = typeof p.activityLog?.findMany === 'function'
-      ? await p.activityLog.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 8, select: { id: true, action: true, user_id: true, created_at: true } })
+      ? await p.activityLog.findMany({ where: { tenant_id: tenantId, action: { not: 'compliance.check' } }, orderBy: { created_at: 'desc' }, take: 8, select: { id: true, action: true, user_id: true, created_at: true } })
       : [];
     const contents = typeof p.content?.findMany === 'function'
       ? await p.content.findMany({ where: { tenant_id: tenantId, status: { not: 'deleted' } }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, title: true, created_by: true, created_at: true } })
@@ -111,7 +117,7 @@ export class HomeService {
       return Number.isFinite(time) ? time : 0;
     };
     const activity = [
-      ...(Array.isArray(logs) ? logs : []).map((row: { id?: string; action?: string; user_id?: string; created_at?: unknown }) => ({
+      ...(Array.isArray(logs) ? logs : []).filter((row: { action?: string }) => row.action !== 'compliance.check').map((row: { id?: string; action?: string; user_id?: string; created_at?: unknown }) => ({
         id: String(row.id ?? ''), action: row.action, user_name: nameOf(row.user_id), at: stamped(row.created_at),
       })),
       ...(Array.isArray(contents) ? contents : []).map((row: { id?: string; title?: string; created_by?: string; created_at?: unknown }) => ({
@@ -138,17 +144,12 @@ export class HomeService {
     const persona = typeof p.persona?.findFirst === 'function'
       ? await p.persona.findFirst({ where: { tenant_id: tenantId }, select: { audience: true, config: true } })
       : null;
-    const members = typeof p.user?.findMany === 'function'
-      ? await p.user.findMany({ where: { tenant_id: tenantId }, select: { id: true } })
-      : [];
-    const memberIds = (Array.isArray(members) ? members : []).map((row: { id?: string }) => row.id).filter((id: unknown): id is string => typeof id === 'string' && id.length > 0);
-    const [contents, activityChecks, reviewChecks, tasks, notes, goals] = await Promise.all([
+    const [contents, activityChecks, reviewChecks, tasks, notes] = await Promise.all([
       count(p.content, { tenant_id: tenantId, status: { not: 'deleted' } }),
       count(p.activityLog, { tenant_id: tenantId, action: { in: ['compliance.recheck', 'compliance.check'] } }),
       count(p.reviewLog, { action: { in: ['submit', 'approve', 'reject', 'self_confirm', 'compliance_recheck'] }, content: { tenant_id: tenantId } }),
       count(p.publishTask, { tenant_id: tenantId }),
       count(p.contentStats, { source: 'user', publish_task: { tenant_id: tenantId } }),
-      memberIds.length ? count(p.growthGoal, { status: 'active', user_id: { in: memberIds } }) : 0,
     ]);
     const checks = activityChecks + reviewChecks;
     const answered = Boolean(persona?.audience || (persona?.config && typeof persona.config === 'object' && (persona.config as { platforms?: string }).platforms));
@@ -157,7 +158,7 @@ export class HomeService {
       contents > 0 ? '生成首篇' : '',
       checks > 0 ? '完成合规检查' : '',
       tasks > 0 ? '打开发布材料' : '',
-      notes > 0 || goals > 0 ? '记下发布' : '',
+      notes > 0 ? '记下发布' : '',
     ].filter(Boolean);
     return { done };
   }
@@ -199,7 +200,15 @@ export class HomeService {
       timezone,
       language: lang,
       signals,
-      next_step: nextStep(signals, lang, lang === 'zh', { bindingAvailable }),
+      next_step: nextStep(signals, lang, lang === 'zh', {
+        bindingAvailable,
+        profile: lang === 'zh' ? {
+          industry: profile.industry,
+          jobRole: profile.jobRole,
+          platforms: persona.platforms,
+          planLabel: PLAN_ZH[plan] || '',
+        } : undefined,
+      }),
       ...extra,
       data_source: 'your_workspace_activity',
     };

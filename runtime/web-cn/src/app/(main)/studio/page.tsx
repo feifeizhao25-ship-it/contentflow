@@ -151,7 +151,7 @@ function StudioContent() {
     setTitleStatuses(titles.map(() => '检查中'));
     Promise.all(titles.map(async (title) => {
       try {
-        return titleStatusLabel(parseCompliance(await apiClient.post('/ai/compliance/check', { text: title })));
+        return titleStatusLabel(parseCompliance(await apiClient.post('/ai/compliance/check', { text: title, automatic: true })));
       } catch {
         return '未能检查' as const;
       }
@@ -267,7 +267,7 @@ function StudioContent() {
       setScriptIsAi(true);
       setSkillNotice(typeof articleData?.skill_notice === 'string' ? articleData.skill_notice : '');
       try {
-        setComplianceView(parseCompliance(await apiClient.post('/ai/compliance/check', { text: articleData.content })));
+        setComplianceView(parseCompliance(await apiClient.post('/ai/compliance/check', { text: articleData.content, automatic: true })));
       } catch {
         setComplianceView(null);
       }

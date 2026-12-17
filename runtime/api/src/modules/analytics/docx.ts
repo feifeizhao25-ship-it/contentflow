@@ -1,12 +1,30 @@
 import type { Cell, Sheet } from './xlsx';
 
-/** 与周报同一份表格结构的 docx。 */
+const TABLE_WIDTH = 9360;
+
+function border(tag: string): string {
+  return `<w:${tag} w:val="single" w:sz="4" w:space="0" w:color="1F4D4F"/>`;
+}
+
+/** 与周报同一份表格结构的 docx。首行作表头：浅底、加粗；单元格有边框和内边距。 */
 function tableXml(rows: Cell[][]): string {
-  const body = rows.map((row) => {
-    const cells = row.map((cell) => `<w:tc><w:p><w:r><w:t xml:space="preserve">${escapeXml(cellText(cell))}</w:t></w:r></w:p></w:tc>`).join('');
+  const columns = Math.max(1, ...rows.map((row) => row.length));
+  const width = Math.floor(TABLE_WIDTH / columns);
+  const grid = Array.from({ length: columns }, () => `<w:gridCol w:w="${width}"/>`).join('');
+  const body = rows.map((row, rowIndex) => {
+    const header = rowIndex === 0;
+    const cells = Array.from({ length: columns }, (_, index) => {
+      const text = escapeXml(cellText(row[index]));
+      const shade = header ? '<w:shd w:val="clear" w:color="auto" w:fill="E6F4F1"/>' : '';
+      const bold = header ? '<w:rPr><w:b/></w:rPr>' : '';
+      return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${shade}</w:tcPr><w:p><w:r>${bold}<w:t xml:space="preserve">${text}</w:t></w:r></w:p></w:tc>`;
+    }).join('');
     return `<w:tr>${cells}</w:tr>`;
   }).join('');
-  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/></w:tblPr>${body}</w:tbl>`;
+  const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${borders}</w:tblBorders>` +
+    `<w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+    `<w:tblGrid>${grid}</w:tblGrid>${body}</w:tbl>`;
 }
 
 export function buildDocx(sheets: Sheet[]): Buffer {
