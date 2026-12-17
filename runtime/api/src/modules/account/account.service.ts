@@ -12,6 +12,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { writeOperationAudit } from '../../common/operation-audit';
 import { TenantService } from '../tenant/tenant.service';
 
+/** 列表和详情不返回授权密文。解绑时也会把密文清掉。 */
+export function publicPlatformAccount(row: object) {
+  const copy: Record<string, unknown> = { ...(row as Record<string, unknown>) };
+  delete copy.auth_data_encrypted;
+  delete copy.auth_refresh_token_encrypted;
+  return copy;
+}
+
 @Injectable()
 export class AccountService {
   constructor(
@@ -32,7 +40,7 @@ export class AccountService {
     const allowance = await this.tenantService.accountAllowance(tenantId);
     const allowed = allowance.allowedIds;
     return rows.map((row: { id: string }) => ({
-      ...row,
+      ...publicPlatformAccount(row),
       within_plan: allowed == null || allowed.has(row.id),
     }));
   }
@@ -42,13 +50,18 @@ export class AccountService {
       where: { id, tenant_id: tenantId },
     });
     if (!account) throw new NotFoundException('账号不存在');
-    return account;
+    return publicPlatformAccount(account);
   }
 
   async delete(id: string, tenantId: string, actorId?: string) {
     const account = await this.prisma.platformAccount.update({
       where: { id, tenant_id: tenantId },
-      data: { status: 'deleted' },
+      data: {
+        status: 'deleted',
+        auth_data_encrypted: null,
+        auth_refresh_token_encrypted: null,
+        auth_expires_at: null,
+      },
     });
     await writeOperationAudit(this.prisma, {
       tenantId,
@@ -59,7 +72,7 @@ export class AccountService {
       result: 'ok',
       detail: { platform: account.platform },
     });
-    return account;
+    return publicPlatformAccount(account);
   }
 
   /**

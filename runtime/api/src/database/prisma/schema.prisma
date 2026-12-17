@@ -211,6 +211,15 @@ model PlatformAccount {
   @@index([status])
 }
 
+/// 微信开放平台第三方平台推送的 component_verify_ticket。全站一份，AES-256-GCM 密文，不明文落库。
+model WechatOpenComponentTicket {
+  id                      String   @id
+  verify_ticket_encrypted String
+  updated_at              DateTime @updatedAt
+
+  @@map("wechat_open_component_ticket")
+}
+
 model AccountStatsHistory {
   id         String          @id @default(uuid())
   account_id String

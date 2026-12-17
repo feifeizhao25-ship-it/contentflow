@@ -134,6 +134,11 @@ api_runtime = (
     "ALIYUN_COSYVOICE_API_KEY",
     "ALIYUN_BAILIAN_API_KEY",
     "CN_SLIDE_VIDEO",
+    "WECHAT_OPEN_COMPONENT_APPID",
+    "WECHAT_OPEN_COMPONENT_SECRET",
+    "WECHAT_OPEN_VERIFY_TOKEN",
+    "WECHAT_OPEN_ENCODING_AES_KEY",
+    "WECHAT_OPEN_REDIRECT_URI",
 )
 web_env = services["web-cn"]["environment"]
 api_env = services["api-cn"]["environment"]

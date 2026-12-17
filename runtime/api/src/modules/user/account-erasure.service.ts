@@ -170,6 +170,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, { kind: 'user' | 'ten
   compliance_rules: { kind: 'global', note: '合规规则版本与人工签署字段，不含用户个人数据；注销账号不删除' },
   catalog_human_reviews: { kind: 'global', note: '国内版技能与规则的人工审核状态，全站共用，没有账号列；注销账号不删除，也不改审核状态' },
   catalog_human_review_logs: { kind: 'global', note: '人工审核审计日志，只追加。actor_user_id 只记录提交时的账号编号；注销账号不删除日志，避免抹掉已发生的审核记录' },
+  wechat_open_component_ticket: { kind: 'global', note: '微信开放平台验证票据密文，全站一份，不含用户个人数据；注销账号不删除。用户公众号令牌在 PlatformAccount，随工作区删除' },
   AccountStatsHistory: { kind: 'cascade', note: 'PlatformAccount' },
   PlatformContent: { kind: 'cascade', note: 'Content' },
   PublishTask: { kind: 'cascade', note: 'Content' },

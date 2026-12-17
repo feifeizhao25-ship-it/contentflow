@@ -29,6 +29,7 @@ import { ContentModule } from './modules/content/content.module';
 
 // Account Module
 import { AccountModule } from './modules/account/account.module';
+import { WechatOpenModule } from './modules/wechat-open/wechat-open.module';
 
 // Publish Module
 import { PublishModule } from './modules/publish/publish.module';
@@ -169,6 +170,7 @@ export function marketModulesFor(region: string | undefined) {
     TenantModule,
     ContentModule,
     AccountModule,
+    WechatOpenModule,
     PublishModule,
     BillingModule,
     AIModule,

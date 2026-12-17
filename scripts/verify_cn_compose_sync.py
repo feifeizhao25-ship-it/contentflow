@@ -33,6 +33,11 @@ API_RUNTIME = [
     'ALIYUN_COSYVOICE_API_KEY',
     'ALIYUN_BAILIAN_API_KEY',
     'CN_SLIDE_VIDEO',
+    'WECHAT_OPEN_COMPONENT_APPID',
+    'WECHAT_OPEN_COMPONENT_SECRET',
+    'WECHAT_OPEN_VERIFY_TOKEN',
+    'WECHAT_OPEN_ENCODING_AES_KEY',
+    'WECHAT_OPEN_REDIRECT_URI',
 ]
 dockerfile = (root / 'web-cn' / 'Dockerfile').read_text()
 example = (root / '.env.production.example').read_text()
@@ -55,6 +60,17 @@ for key in API_RUNTIME:
         bad.append(f'api-cn environment missing {key}')
     if f'{key}=' not in example:
         bad.append(f'.env.production.example missing {key}')
+cn_env_example = root / 'deploy-cn' / 'cn.env.example'
+cn_env = cn_env_example.read_text() if cn_env_example.exists() else ''
+for key in (
+    'WECHAT_OPEN_COMPONENT_APPID',
+    'WECHAT_OPEN_COMPONENT_SECRET',
+    'WECHAT_OPEN_VERIFY_TOKEN',
+    'WECHAT_OPEN_ENCODING_AES_KEY',
+    'WECHAT_OPEN_REDIRECT_URI',
+):
+    if not re.search(rf'^{key}=$', cn_env, re.M):
+        bad.append(f'cn.env.example missing empty {key}')
 for key in PUBLIC:
     host = 'CN_ICP_FILING=' if key == 'NEXT_PUBLIC_ICP_FILING' else f'{key}='
     if host not in example and f'{key}=' not in example:
