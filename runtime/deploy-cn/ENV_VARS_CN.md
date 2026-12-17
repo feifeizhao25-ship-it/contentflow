@@ -84,6 +84,25 @@
 
 `CN_AIGC_PROVIDER_CODE` 的含义见上表。它不是模型密钥。具体编号待确认，不要在仓库里填统一社会信用代码或其他备案号。
 
+### 2026-12-17 方案 A 的空配置位
+
+这些名字留空。页面显示「待填入」，不要在仓库里填真实号码或链接。
+
+| 变量 | 说明 |
+| --- | --- |
+| `NEXT_PUBLIC_PSB_FILING` | 公安联网备案号 |
+| `NEXT_PUBLIC_ICP_LICENSE` | ICP 经营许可证号 |
+| `NEXT_PUBLIC_MODEL_FILING_LIST` | 已备案大模型清单与备案号 |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | 客服邮箱 |
+| `NEXT_PUBLIC_SUPPORT_WECOM_URL` | 企业微信客服链接，须为 https |
+| `NEXT_PUBLIC_SUPPORT_HOTLINE` | 客服热线。400 热线待付费用户超过一万后再填 |
+| `CN_TTS_PROVIDER` | 默认 `minimax`。设为 `aliyun-cosyvoice` 只表示预留阿里云 CosyVoice |
+| `ALIYUN_COSYVOICE_API_KEY` | CosyVoice 密钥。留空则不调用 |
+| `CN_TTS_VOICE_FEMALE` | 中性女声的 MiniMax 音色编号。留空则用 `female-shaonv` |
+| `CN_TTS_VOICE_MALE` | 中性男声的 MiniMax 音色编号。留空则用预设 `male-qn-qingse` |
+| `ALIYUN_BAILIAN_API_KEY` | 阿里云百炼。留空时语音输入用浏览器识别 |
+| `CN_SLIDE_VIDEO` | 设为 `on` 才尝试图文配音合成，并且本机要有 FFmpeg |
+
 ### 本轮补进 compose 与示例的变量
 
 「读取」是容器内变量名。cn.env 与下表「变量」列相同，除非注明了宿主名。

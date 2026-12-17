@@ -26,7 +26,7 @@ describe('流量漏斗', () => {
 
   it('免费版仍是每月 5 条，在售目录不再包含商务版', () => {
     expect(CN_PLANS.find((plan) => plan.id === 'free')?.monthlyPostQuota).toBe(5);
-    expect(CN_PLANS.find((plan) => plan.id === 'enterprise')).toBeUndefined();
+    expect(CN_PLANS.find((plan) => plan.id === 'enterprise')?.custom).toBe(true);
     expect(CN_PLANS.find((plan) => plan.id === 'creator')?.priceMonthlyCny).toBe(59);
   });
 });

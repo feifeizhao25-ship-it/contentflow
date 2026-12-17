@@ -42,7 +42,7 @@ check('注册表 schema 校验通过', () => {
     assert.deepEqual(validateEntitlements(registry), []);
 });
 
-check('注册表包含 product/version 与全部四档套餐', () => {
+check('注册表包含 product/version 与全部五档套餐', () => {
     assert.equal(registry.product, 'contentflow-cn');
     assert.ok(registry.version);
     assert.deepEqual(Object.keys(registry.tiers).sort(), [...TIER_IDS].sort());
@@ -108,7 +108,7 @@ check('门禁负例：删掉一条权益的状态、或把执行点指向不存�
 
 check('即将上线的权益会出现在套餐卡上（专业版：AI 视频、去水印、批量导出、人设数）', () => {
     const pro = comingSoonEntitlements(registry, 'pro').join('|');
-    assert.match(pro, /每月 AI 视频：每月 10 条（即将上线）/);
+    assert.match(pro, /每月创作点：每月 30 点/);
     assert.match(pro, /去水印/);
     assert.match(pro, /批量导出/);
     assert.match(pro, /人设数量：5 个/);
@@ -116,7 +116,7 @@ check('即将上线的权益会出现在套餐卡上（专业版：AI 视频、�
     assert.doesNotMatch(free, /去水印|批量导出/, '免费版没有的权益不该列出');
     const team = buildFallbackPlans(registry).find((p) => p.id === 'team');
     const proPlan = buildFallbackPlans(registry).find((p) => p.id === 'pro');
-    assert.ok(proPlan.comingSoonFeatures.includes('AI 视频 10 条/月（即将上线）'));
+    assert.ok(proPlan.comingSoonFeatures.includes('30 创作点/月（5 秒 AI 视频即将上线）'));
     assert.ok(!team.comingSoonFeatures.some((feature) => feature.includes('平台账号') || feature === '团队协作与审批'));
     assert.ok(team.features.includes('团队协作与审批'));
     assert.ok(team.features.includes('每月1000万AI令牌'));
@@ -183,9 +183,9 @@ check('注册表价格/配额与后端 CN_PLANS 一致', () => {
 });
 
 // ---------- 定价页静态兜底 ----------
-check('兜底套餐覆盖全部四档且字段与注册表一致', () => {
+check('兜底套餐覆盖全部五档且字段与注册表一致', () => {
     const plans = buildFallbackPlans(registry);
-    assert.equal(plans.length, 4);
+    assert.equal(plans.length, 5);
     for (const p of plans) {
         const tier = registry.tiers[p.id];
         assert.equal(p.name, tier.name);

@@ -10,6 +10,7 @@ describe('国内会员媒体额度', () => {
       ['creator', 59, 590],
       ['pro', 99, 990],
       ['team', 299, 2990],
+      ['enterprise', null, 29990],
     ]);
     for (const plan of CN_PLANS) {
       if (plan.priceMonthlyCny) expect(plan.priceYearlyCny).toBe(yearlyPriceCny(plan.priceMonthlyCny));
@@ -19,15 +20,15 @@ describe('国内会员媒体额度', () => {
 
   it('创作者、专业版、团队版的图片和朗读额度按批准数字执行', () => {
     expect(planMediaCaps('creator')).toMatchObject({ images: 60, ttsChars: 30000, videos: 0, videoLaunch: 'none' });
-    expect(planMediaCaps('pro')).toMatchObject({ images: 100, ttsChars: 50000, videos: 10, videoLaunch: 'coming_soon' });
-    expect(planMediaCaps('team')).toMatchObject({ images: 500, ttsChars: 200000, videos: 0 });
+    expect(planMediaCaps('pro')).toMatchObject({ images: 120, ttsChars: 60000, videos: 0, creationPoints: 30, videoLaunch: 'coming_soon' });
+    expect(planMediaCaps('team')).toMatchObject({ images: 500, ttsChars: 200000, videos: 0, creationPoints: 100 });
     expect(planMediaCaps('free').images).toBe(0);
   });
 
   it('超出月度张数会拦住，视频接口固定返回即将上线', () => {
     expect(() => assertMonthlyCount(60, 1, 60, IMAGE_QUOTA_MESSAGE)).toThrow(BadRequestException);
     expect(() => assertMonthlyCount(59, 1, 60, IMAGE_QUOTA_MESSAGE)).not.toThrow();
-    expect(videoLaunchBlocked().message).toBe('AI 视频即将上线，当前不能生成');
+    expect(videoLaunchBlocked().message).toContain('创作点');
   });
 
   it('朗读汉字按月计入工作区，超出创作者的 3 万字会被拒绝', async () => {
@@ -49,7 +50,7 @@ describe('国内会员媒体额度', () => {
 
   it('团队版打开审批，专业版视频配额字段存在但不开放生成', () => {
     expect(CN_PLANS.find((plan) => plan.id === 'team')?.approvalWorkflow).toBe(true);
-    expect(CN_PLANS.find((plan) => plan.id === 'pro')?.monthlyVideoQuota).toBe(10);
+    expect(CN_PLANS.find((plan) => plan.id === 'pro')?.monthlyCreationPoints).toBe(30);
     expect(CN_PLANS.find((plan) => plan.id === 'pro')?.videoLaunch).toBe('coming_soon');
   });
 });

@@ -645,7 +645,7 @@ function StudioContent() {
             <span className="flex items-center gap-2"><PlayCircle className="w-4 h-4" />视频生成</span>
             <Tag className="m-0">暂未开放</Tag>
           </div>
-          <p className="text-[11px] text-zinc-700 mt-1">视频生成服务尚未开通（服务商待定），开通后这里会变为可用；现在可以先用文案包和封面完成发布。</p>
+          <p className="text-[11px] text-zinc-700 mt-1">图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。5 秒 AI 视频按创作点计费，模型尚未配置。数字人口播为企业定制版专属，尚未开通。</p>
         </Card>
 
         <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">

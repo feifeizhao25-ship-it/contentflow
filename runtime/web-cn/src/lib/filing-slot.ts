@@ -4,6 +4,11 @@
  */
 export const NO_AUTO_RENEW_NOTE = '当前没有自动续费，不会按周期扣款，也没有扣费前提醒。价格和周期以定价页展示的档位为准。到期后回到免费版。可以在本页注销账号，在账号管理里撤销平台授权。';
 
+/** 配置了就显示号码；没配置就显示待填入，不写假编号。 */
+export function filingSlot(raw: string | null | undefined, label: string): string {
+  return filingNumber(raw) ?? `待填入：${label}`;
+}
+
 export function filingNumber(raw: string | null | undefined): string | null {
   const text = String(raw ?? '').trim();
   if (!text || text.length > 40) return null;

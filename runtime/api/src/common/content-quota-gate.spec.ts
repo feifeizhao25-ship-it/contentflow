@@ -223,7 +223,7 @@ describe('内容生成与导出的套餐额度闸', () => {
     it('AI 视频接口不接服务商，只返回即将上线', async () => {
       const res = await request(app.getHttpServer()).post('/api/v1/ai/generate/video').send({ prompt: '一段视频' });
       expect(res.status).toBe(403);
-      expect(res.body.error.message).toContain('即将上线');
+      expect(res.body.error.message).toContain('创作点');
     });
 
     it.each(cases)('%s 付费档在免费额度之上仍可生成', async (url, body, method) => {
