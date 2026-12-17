@@ -168,6 +168,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, { kind: 'user' | 'ten
   GrowthPublishReceiveAudit: { kind: 'global', note: '模板页接收口审计，只追加，无用户列' },
   GeoCitationObservation: { kind: 'global', note: '中文 AI 搜索引用观测，公开查询，无用户列' },
   compliance_rules: { kind: 'global', note: '合规规则版本与人工签署字段，不含用户个人数据；注销账号不删除' },
+  wechat_open_component_ticket: { kind: 'global', note: '微信开放平台验证票据密文，全站一份，不含用户个人数据；注销账号不删除。用户公众号令牌在 PlatformAccount，随工作区删除' },
   AccountStatsHistory: { kind: 'cascade', note: 'PlatformAccount' },
   PlatformContent: { kind: 'cascade', note: 'Content' },
   PublishTask: { kind: 'cascade', note: 'Content' },

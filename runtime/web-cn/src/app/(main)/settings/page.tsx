@@ -55,6 +55,7 @@ import { SettingsTabBar } from '@/components/a11y/settings-tab-bar';
 import { tabLabel } from '@/components/a11y/tab-label';
 import { PhoneBinding } from '@/components/auth/PhoneBinding';
 import { NO_AUTO_RENEW_NOTE } from '@/lib/filing-slot';
+import { WechatAccountPanel } from '@/components/wechat/WechatAccountPanel';
 
 // antd 错误色 #ff4d4f 在白底上是 3.26:1。#cf1322 是 5.57:1。
 const dangerTextColor = '#cf1322';
@@ -250,6 +251,9 @@ export default function SettingsPage() {
                                 </Button>
                             </Form.Item>
                         </Form>
+                    </Card>
+                    <Card bordered={false} title="公众号授权" style={{ marginTop: 16 }}>
+                        <WechatAccountPanel />
                     </Card>
                     <Card bordered={false} title="手机号与实名" style={{ marginTop: 16 }}>
                         <PhoneBinding

@@ -20,6 +20,7 @@ import { platformDisplay } from '@/lib/cn-display';
 import { describeBoundAccounts } from '@/lib/page-data';
 import { accountConnectionLabel, accountDisplayName, accountInitial, accountRunLabel } from '@/lib/account-label';
 import { CN_PLATFORM_CATALOG, findCnPlatform, platformCapability } from '@/lib/cn-platform-catalog';
+import { WechatAccountPanel } from '@/components/wechat/WechatAccountPanel';
 
 interface PlatformAccount {
     id: string;
@@ -100,6 +101,10 @@ export default function AccountsPage() {
      * 那是模拟登录，违反平台规则，也等于把用户的登录凭证交给我们保管。
      */
     const handleAuthorize = async (platformKey: string) => {
+        if (platformKey === 'wechat_mp') {
+            document.getElementById('wechat-mp-bind')?.scrollIntoView({ behavior: 'smooth' });
+            return;
+        }
         setAuthorizing(platformKey);
         try {
             const response = await fetch(`/api/v1/accounts/${encodeURIComponent(platformKey)}/auth-url`);
@@ -163,6 +168,10 @@ export default function AccountsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Left: Account List */}
                 <div className="lg:col-span-2 space-y-6">
+                    <section className="glass-card rounded-2xl border border-zinc-200 bg-white/70 p-5">
+                        <h2 className="mb-3 text-lg font-bold text-zinc-900">微信公众号</h2>
+                        <WechatAccountPanel />
+                    </section>
                     <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
                         <SafetyCertificateOutlined aria-hidden className="text-emerald-500" />
                         已授权账号
@@ -268,7 +277,7 @@ export default function AccountsPage() {
                                     >
                                         {platform.icon || platform.name[0]}
                                     </div>
-                                    <span className="text-zinc-700 font-medium group-hover:text-zinc-900 transition-colors">{platform.name}<span className="ml-2 text-xs text-zinc-500">{platform.capability}，自动发布未开通</span></span>
+                                    <span className="text-zinc-700 font-medium group-hover:text-zinc-900 transition-colors">{platform.name}<span className="ml-2 text-xs text-zinc-500">{platform.key === 'wechat_mp' ? '官方接口发布，扫码授权' : `${platform.capability}，自动发布未开通`}</span></span>
                                 </div>
                                 {authorizing === platform.key
                                     ? <ReloadOutlined aria-hidden spin className="text-zinc-400" />
