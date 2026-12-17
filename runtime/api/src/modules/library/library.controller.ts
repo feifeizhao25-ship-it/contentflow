@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Put, Request, UnprocessableEntityException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Optional, Param, Post, Put, Request, UnprocessableEntityException, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { IsArray, IsBoolean, IsOptional, IsString } from 'class-validator';
+import { CatalogReviewService } from '../catalog-review/catalog-review.service';
 import { DomesticOnlyGuard } from './domestic-only.guard';
 import { LibraryService } from './library.service';
 
@@ -15,25 +16,53 @@ class PrefsBody {
 
 const ids = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 20) : undefined);
 
+function mergeHumanReview<T extends { id: string; display?: { state?: string; visible?: boolean; feed_eligible?: boolean; current?: boolean; banner?: string | null } }>(
+  entry: T,
+  reviewedAt: string | undefined,
+): T & { human_review_status: '待审核' | '已通过人工审核'; human_reviewed_at: string | null } {
+  if (!reviewedAt) return { ...entry, human_review_status: '待审核', human_reviewed_at: null };
+  const display = entry.display?.state === 'pending'
+    ? { ...entry.display, visible: true, feed_eligible: false, current: false, banner: null }
+    : entry.display;
+  return { ...entry, human_review_status: '已通过人工审核', human_reviewed_at: reviewedAt, display };
+}
+
 @ApiTags('library')
 @Controller('library')
 @UseGuards(DomesticOnlyGuard, JwtAuthGuard)
 @ApiBearerAuth()
 export class LibraryController {
-  constructor(private readonly service: LibraryService) {}
+  constructor(
+    private readonly service: LibraryService,
+    @Optional() private readonly reviews?: CatalogReviewService,
+  ) {}
 
   @Get('entries')
   @ApiOperation({ summary: '规则库条目（已审核、来源未异常的；带展示结论，登录用户另带「相对上次来访」标记）' })
-  entries(@Request() req: any) {
-    return this.service.entriesFor(req.user.id);
+  async entries(@Request() req: any) {
+    const base = await this.service.entriesFor(req.user.id);
+    if (!this.reviews) return base;
+    const dates = await this.reviews.approvedReviewDates('rule');
+    const summary = await this.reviews.adminSummary('rule');
+    const entries = base.entries.map((entry) => mergeHumanReview(entry, dates.get(entry.id)));
+    const seen = new Set(entries.map((entry) => entry.id));
+    for (const [id, reviewedAt] of dates) {
+      if (seen.has(id)) continue;
+      const raw = this.service.rawEntry(id);
+      if (!raw) continue;
+      entries.push(mergeHumanReview(raw, reviewedAt));
+    }
+    return { ...base, entries, human_review_summary: summary };
   }
 
   @Get('entries/:id')
   @ApiOperation({ summary: '单条规则；已废止的只显示废止提示' })
-  entry(@Param('id') id: string) {
-    const e = this.service.entry(id);
-    if (!e) throw new NotFoundException('规则不存在或尚未上线');
-    return e;
+  async entry(@Param('id') id: string) {
+    const reviewedAt = this.reviews ? (await this.reviews.approvedReviewDates('rule')).get(id) : undefined;
+    let found = this.service.entry(id);
+    if (!found && reviewedAt) found = this.service.rawEntry(id);
+    if (!found) throw new NotFoundException('规则不存在或尚未上线');
+    return mergeHumanReview(found, reviewedAt);
   }
 
   @Get('feed')

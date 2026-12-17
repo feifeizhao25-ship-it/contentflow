@@ -58,6 +58,11 @@ export class LibraryService {
     return annotate(this.store.loadDoc(), this.store.loadState(), shanghaiToday(now), { preview: showPending(), includeHidden: true }).find((e) => e.id === id && (e.display.visible || e.display.state === 'repealed' || e.display.state === 'repeal_hold')) ?? null;
   }
 
+  /** 含尚未在旧门禁里上线的条目，供人工通过后单独挂审核状态。不改资料文件。 */
+  rawEntry(id: string, now = new Date()) {
+    return annotate(this.store.loadDoc(), this.store.loadState(), shanghaiToday(now), { includeHidden: true }).find((e) => e.id === id) ?? null;
+  }
+
   async preferences(userId: string): Promise<Prefs & { topics: { id: string; name: string }[] }> {
     const s = ((await this.readUser(userId))[KEY] ?? {}) as Stored;
     return { enabled: s.enabled !== false, followed: s.followed ?? [], muted: s.muted ?? [], topics: TOPICS.map((t) => ({ id: t.id, name: t.name })) };

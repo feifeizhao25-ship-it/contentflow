@@ -6,6 +6,7 @@ const PUBLIC_PATHS = ['/', '/login', '/register', '/pricing', '/privacy', '/term
 // 其余未知路径直接放行，由 Next.js 渲染中文 404 页（src/app/not-found.tsx）。
 const PROTECTED_SEGMENTS = new Set([
     'accounts',
+    'admin',
     'achievements',
     'ai-create',
     'analytics',

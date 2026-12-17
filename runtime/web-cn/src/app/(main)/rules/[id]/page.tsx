@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Tag } from 'antd';
 import data from '@/data/rule-library.json';
+import { formatReviewDate, humanReviewView } from '@/lib/catalog-review';
 import { OFFLINE_NOTE, libraryApi, tryLoad, type LiveEntry } from '@/lib/library-live';
 import {
     SHOW_PENDING_LIBRARY,
@@ -67,6 +68,7 @@ export default function RuleDetailPage() {
     const href = safeHref(entry.source.url);
     // 已废止、或来源出现废止迹象时：不再当现行规定展示（去掉「现行」标签，正文弱化并说明只供查阅）
     const inactive = entry.display?.state === 'repealed' || entry.display?.state === 'repeal_hold';
+    const review = humanReviewView(entry);
 
     return (
         <main className="p-6 md:p-8 max-w-3xl mx-auto">
@@ -77,7 +79,8 @@ export default function RuleDetailPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Tag color="geekblue">{entry.category}</Tag>
                 {inactive ? <Tag color="red" data-testid="rule-inactive-tag">不作为现行规定</Tag> : <Tag color={STATUS_COLOR[entry.status]}>{entry.status}</Tag>}
-                {entry.review_status === '待审核' && <Tag color="gold">待审核</Tag>}
+                <Tag color={review.label === '已通过人工审核' ? 'green' : 'gold'} data-testid="human-review-tag">{review.label}</Tag>
+                {review.date ? <span className="text-xs text-zinc-500">复核日期 {formatReviewDate(review.date)}</span> : null}
             </div>
             <h1 className="text-2xl md:text-3xl font-black mt-3 leading-snug">{entry.title}</h1>
             <p className="mt-3 text-zinc-600 leading-7">{entry.summary}</p>

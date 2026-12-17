@@ -7,9 +7,10 @@ import { TemplatePageReceiverController } from './publish-receiver/template-page
 import { TemplatePageReceiverService } from './publish-receiver/template-page-receiver.service';
 import { SiteFunnelController } from './site-funnel/site-funnel.controller';
 import { SiteFunnelService } from './site-funnel/weekly-funnel';
+import { CatalogReviewModule } from '../catalog-review/catalog-review.module';
 
 @Module({
-  imports: [HomeModule],
+  imports: [HomeModule, CatalogReviewModule],
   providers: [GrowthService, GrowthTrafficService, TemplatePageReceiverService, SiteFunnelService],
   controllers: [GrowthController, GrowthPublicController, TemplatePageReceiverController, SiteFunnelController],
   exports: [GrowthService, GrowthTrafficService],

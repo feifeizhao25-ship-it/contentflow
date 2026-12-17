@@ -1459,3 +1459,35 @@ model ComplianceRule {
   @@unique([market, rule_id])
   @@map("compliance_rules")
 }
+
+// 国内版技能与规则库的人工审核。status 默认 pending（待审核）。
+// reviewer_name 不设默认值：只有管理员在接口里提交的姓名才会写入，迁移不填任何人名。
+model CatalogHumanReview {
+  id            String   @id @default(uuid())
+  kind          String
+  item_id       String
+  status        String   @default("pending")
+  reviewer_name String?
+  reviewed_at   DateTime?
+  note          String?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+  logs          CatalogHumanReviewLog[]
+
+  @@unique([kind, item_id])
+  @@map("catalog_human_reviews")
+}
+
+model CatalogHumanReviewLog {
+  id            String             @id @default(uuid())
+  review_id     String
+  review        CatalogHumanReview @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  reviewer_name String
+  decision      String
+  note          String?
+  actor_user_id String?
+  created_at    DateTime           @default(now())
+
+  @@index([review_id])
+  @@map("catalog_human_review_logs")
+}

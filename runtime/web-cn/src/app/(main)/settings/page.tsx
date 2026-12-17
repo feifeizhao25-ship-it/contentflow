@@ -55,6 +55,7 @@ import { SettingsTabBar } from '@/components/a11y/settings-tab-bar';
 import { tabLabel } from '@/components/a11y/tab-label';
 import { PhoneBinding } from '@/components/auth/PhoneBinding';
 import { NO_AUTO_RENEW_NOTE } from '@/lib/filing-slot';
+import { isWorkspaceAdmin } from '@/lib/catalog-review';
 import { WechatAccountPanel } from '@/components/wechat/WechatAccountPanel';
 
 // antd 错误色 #ff4d4f 在白底上是 3.26:1。#cf1322 是 5.57:1。
@@ -523,6 +524,9 @@ export default function SettingsPage() {
                 <h1 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>管理设置</h1>
                 <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
                 <p style={{ marginTop: 8 }}><Link href="/persona">品牌人设与品牌资料</Link></p>
+                {isWorkspaceAdmin(user?.role) ? (
+                    <p style={{ marginTop: 8 }}><Link href="/admin/review">技能与规则人工审核</Link></p>
+                ) : null}
                 <p style={{ marginTop: 8 }}><Link href="/studio?onboarding=1">重新打开新手引导</Link></p>
                 <NotifySwitches />
             </div>
