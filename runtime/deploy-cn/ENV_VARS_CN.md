@@ -52,7 +52,8 @@
 | `WECHAT_PAY_PLATFORM_SERIAL_NO` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_PRIVATE_KEY` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_SERIAL_NO` | 否 | 待主人定 / 运维生成 |
-| `CN_ICP_FILING` | 否 | ICP 备案号，构建时写进页脚；主人提供 |
+| `CN_ICP_FILING` | 否 | ICP 备案号，构建 web-cn 时写入页脚。`NEXT_PUBLIC_ICP_FILING` 是别名，`CN_ICP_FILING` 优先。留空显示「待填入」 |
+| `DATABASE_URL` | 否 | 留空则 api-cn 连容器内 `postgres-cn`。填写后整段覆盖，例如阿里云 RDS PostgreSQL。不要把真实密码写进仓库。本地 `postgres-cn` 仍会启动，所以 `CN_POSTGRES_PASSWORD` 仍然必填 |
 
 
 ## 2026-12-12 新增（修复轮）
@@ -88,6 +89,8 @@
 
 这些名字留空。页面显示「待填入」，不要在仓库里填真实号码或链接。
 
+国内 compose 已经把下面的页脚、客服变量传给 web-cn 的构建参数和运行环境，把朗读相关变量传给 api-cn。cn.env 填上真实值后，重新构建对应服务就会生效。页脚是 `NEXT_PUBLIC_`，只重启 web-cn、不重新构建，页面仍是构建时的字。留空时继续显示「待填入」。
+
 | 变量 | 说明 |
 | --- | --- |
 | `NEXT_PUBLIC_PSB_FILING` | 公安联网备案号 |
@@ -102,6 +105,9 @@
 | `CN_TTS_VOICE_MALE` | 中性男声的 MiniMax 音色编号。留空则用预设 `male-qn-qingse` |
 | `ALIYUN_BAILIAN_API_KEY` | 阿里云百炼。留空时语音输入用浏览器识别 |
 | `CN_SLIDE_VIDEO` | 设为 `on` 才尝试图文配音合成，并且本机要有 FFmpeg |
+| `NEXT_PUBLIC_ICP_FILING` | ICP 备案号的页面变量名。cn.env 用 `CN_ICP_FILING` 即可，这个名字是别名 |
+| `NEXT_PUBLIC_ALGORITHM_FILING` | 算法备案号 |
+| `NEXT_PUBLIC_GENERATIVE_AI_FILING` | 生成式人工智能备案号 |
 
 ### 本轮补进 compose 与示例的变量
 
@@ -124,7 +130,14 @@
 | `DEVELOPER_API_KEYS_ENABLED` | `api-key.service.ts` | api-cn | 只有字面值 `true` 才允许创建密钥 |
 | `SENTRY_DSN` / `SENTRY_URL` | `runtime/web-cn` `instrumentation.ts`、`sentry-dsn.ts` | web-cn 运行时 | 两把都空则不上报。拒绝 sentry.io。`SENTRY_URL` 同时是构建参数 |
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | `next.config.mjs`（仅构建） | web-cn 的 build args | 令牌留空则不上传 source map。不要写进运行环境 |
-| `NEXT_PUBLIC_SHOW_PENDING_LIBRARY` | `rule-library.ts`（构建时写入） | web-cn 的 build args | 只有 `true` 才显示待审核规则。留空 = 关闭 |
+| `NEXT_PUBLIC_SHOW_PENDING_LIBRARY` | `rule-library.ts`（构建时写入） | web-cn 的 build args 与 environment | 只有 `true` 才显示待审核规则。留空 = 关闭 |
+| `CN_ICP_FILING` | 容器名 `NEXT_PUBLIC_ICP_FILING` | web-cn 的 build args 与 environment | ICP 备案号。留空则页脚显示「待填入」。`NEXT_PUBLIC_ICP_FILING` 是别名 |
+| `NEXT_PUBLIC_ALGORITHM_FILING` / `NEXT_PUBLIC_GENERATIVE_AI_FILING` / `NEXT_PUBLIC_PSB_FILING` / `NEXT_PUBLIC_ICP_LICENSE` / `NEXT_PUBLIC_MODEL_FILING_LIST` | `FilingFooter.tsx`（构建时写入） | web-cn 的 build args 与 environment | 其余五个备案位。留空显示「待填入」 |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` / `NEXT_PUBLIC_SUPPORT_WECOM_URL` / `NEXT_PUBLIC_SUPPORT_HOTLINE` | `help/page.tsx`（构建时写入） | web-cn 的 build args 与 environment | 三个客服渠道。留空显示「待填入」 |
+| `DATABASE_URL` | `prisma.service.ts` | api-cn | 留空则连容器内 `postgres-cn`。设置后覆盖为外部 PostgreSQL，例如阿里云 RDS |
+| `CN_TTS_VOICE_FEMALE` / `CN_TTS_VOICE_MALE` | `media-plan.ts` | api-cn | 留空则用代码预设音色，不在 compose 里写音色编号 |
+| `ALIYUN_COSYVOICE_API_KEY` / `ALIYUN_BAILIAN_API_KEY` | `media-plan.ts` | api-cn | 留空则不调用 CosyVoice，语音识别退回浏览器 |
+| `CN_SLIDE_VIDEO` | `media-plan.ts` | api-cn | 只有 `on` 才尝试图文配音合成 |
 | `COMPLIANCE_CANDIDATE_RULES` | `domestic-candidate-rules.ts` | api-cn | 只有 `preview` 才打开候选规则预览 |
 | `LIBRARY_FRESHNESS_ENABLED` / `LIBRARY_PROMOTE_GATE` / `LIBRARY_DATA_DIR` / `LIBRARY_SHOW_PENDING` | `runtime/api` library | api-cn | 默认关闭。留空保持关闭 |
 | `GROWTH_RAG_ENABLED` / `GROWTH_RAG_EVAL_PASSED` / `GROWTH_RAG_MIN_COVERAGE` | growth-rag | api-cn | 默认关闭。覆盖率留空则用代码默认 0.3 |

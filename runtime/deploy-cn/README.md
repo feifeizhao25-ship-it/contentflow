@@ -11,4 +11,4 @@
 7. 验收：`curl -fsS https://$CN_DOMAIN/api/health`、`/login` 返回 200；响应头含 HSTS / nosniff / DENY；`/api/v1/auth/...` 连续请求会被限速。
 8. 备份：`scripts/backup/backup.sh` 配到 cron（每天），备份文件放到境内对象存储；每月做一次恢复演练。
 9. 回滚：`scripts/rollback.sh` 或把 `IMAGE_TAG` 改回上一个版本后 `up -d`。
-10. 页脚备案号：构建 web-cn 时传 `NEXT_PUBLIC_ICP_FILING`（主人提供的真实备案号）；没填时页面不显示编造的号码。
+10. 页脚六个备案位和三个客服渠道在 cn.env 填写后，要重新构建 web-cn 才会进页面。ICP 用 `CN_ICP_FILING`，其余五个备案位和客服邮箱、企业微信、热线用同名的 `NEXT_PUBLIC_*`。留空则页面显示「待填入」，不要在仓库里写备案号或客服信息。数据库默认连容器内 `postgres-cn`；改用阿里云 RDS 时在 cn.env 设置 `DATABASE_URL`。

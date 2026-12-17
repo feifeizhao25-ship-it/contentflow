@@ -35,6 +35,8 @@ x-web-common: &web-common
 
 
 services:
+  # 本地默认数据库。cn.env 没有 DATABASE_URL 时，api-cn 连这个容器，本机可以开箱使用。
+  # 正式环境把 DATABASE_URL 指到阿里云 RDS 后，api-cn 改用那条连接；这个容器仍会启动。
   postgres-cn:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -71,7 +73,9 @@ services:
       NODE_ENV: production
       PORT: 4000
       MARKET_REGION: cn
-      DATABASE_URL: postgresql://contentflow_cn:${CN_POSTGRES_PASSWORD:?CN_POSTGRES_PASSWORD is required}@postgres-cn:5432/contentflow_cn
+      # 留空则用上面的容器库。cn.env 里的 DATABASE_URL 会整段覆盖，例如阿里云 RDS PostgreSQL。
+      # 覆盖后仍要提供 CN_POSTGRES_PASSWORD，因为本地 postgres-cn 继续按默认启动。
+      DATABASE_URL: ${DATABASE_URL:-postgresql://contentflow_cn:${CN_POSTGRES_PASSWORD:?CN_POSTGRES_PASSWORD is required}@postgres-cn:5432/contentflow_cn}
       REDIS_HOST: redis-cn
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${CN_REDIS_PASSWORD:?CN_REDIS_PASSWORD is required}
@@ -110,6 +114,14 @@ services:
       CN_IMAGE_PROVIDER: ${CN_IMAGE_PROVIDER:-minimax}
       CN_TTS_PROVIDER: ${CN_TTS_PROVIDER:-minimax}
       MINIMAX_TTS_VOICE: ${MINIMAX_TTS_VOICE:-}
+      # 中性女声 / 男声。留空则代码用自己的预设音色，不在这里写音色编号。
+      CN_TTS_VOICE_FEMALE: ${CN_TTS_VOICE_FEMALE:-}
+      CN_TTS_VOICE_MALE: ${CN_TTS_VOICE_MALE:-}
+      # CosyVoice 与百炼语音识别。密钥留空则不调用。
+      ALIYUN_COSYVOICE_API_KEY: ${ALIYUN_COSYVOICE_API_KEY:-}
+      ALIYUN_BAILIAN_API_KEY: ${ALIYUN_BAILIAN_API_KEY:-}
+      # 设为 on 且运行环境有 FFmpeg，才做图文配音合成。
+      CN_SLIDE_VIDEO: ${CN_SLIDE_VIDEO:-}
       # 视频生成：只预留开关，服务商待主人定；留空 = 未开通
       CN_VIDEO_PROVIDER: ${CN_VIDEO_PROVIDER:-}
       # 平台授权（真实账号绑定）默认关闭；关闭时首页不把「先绑定账号」放主卡片
@@ -221,7 +233,16 @@ services:
     build:
       context: ./web-cn
       args:
-        NEXT_PUBLIC_ICP_FILING: ${CN_ICP_FILING:-}
+        # ICP 继续读 CN_ICP_FILING。其余备案位和客服渠道与页面变量同名。留空 = 待填入。
+        NEXT_PUBLIC_ICP_FILING: ${CN_ICP_FILING:-${NEXT_PUBLIC_ICP_FILING:-}}
+        NEXT_PUBLIC_ALGORITHM_FILING: ${NEXT_PUBLIC_ALGORITHM_FILING:-}
+        NEXT_PUBLIC_GENERATIVE_AI_FILING: ${NEXT_PUBLIC_GENERATIVE_AI_FILING:-}
+        NEXT_PUBLIC_PSB_FILING: ${NEXT_PUBLIC_PSB_FILING:-}
+        NEXT_PUBLIC_ICP_LICENSE: ${NEXT_PUBLIC_ICP_LICENSE:-}
+        NEXT_PUBLIC_MODEL_FILING_LIST: ${NEXT_PUBLIC_MODEL_FILING_LIST:-}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+        NEXT_PUBLIC_SUPPORT_WECOM_URL: ${NEXT_PUBLIC_SUPPORT_WECOM_URL:-}
+        NEXT_PUBLIC_SUPPORT_HOTLINE: ${NEXT_PUBLIC_SUPPORT_HOTLINE:-}
         # 待审核规则库。不传或留空 = 关闭。这是 NEXT_PUBLIC_ 变量，必须在构建时写入。
         NEXT_PUBLIC_SHOW_PENDING_LIBRARY: ${NEXT_PUBLIC_SHOW_PENDING_LIBRARY:-}
         # 构建期 source map 只传境内自建 Sentry。令牌留空则不上传。不要把令牌写进运行环境。
@@ -240,6 +261,18 @@ services:
       SENTRY_URL: ${SENTRY_URL:-}
       # 开发者页面。只有字面值 true 才打开，留空 = 关闭。
       DEVELOPER_SURFACE_ENABLED: ${DEVELOPER_SURFACE_ENABLED:-}
+      # 页脚与客服。NEXT_PUBLIC_ 在构建时写入页面；这里同步放进运行环境，便于核对 cn.env。
+      # 留空则页面显示「待填入」。改这些值后要重新构建 web-cn，只重启不会改已经打进页面的字。
+      NEXT_PUBLIC_ICP_FILING: ${CN_ICP_FILING:-${NEXT_PUBLIC_ICP_FILING:-}}
+      NEXT_PUBLIC_ALGORITHM_FILING: ${NEXT_PUBLIC_ALGORITHM_FILING:-}
+      NEXT_PUBLIC_GENERATIVE_AI_FILING: ${NEXT_PUBLIC_GENERATIVE_AI_FILING:-}
+      NEXT_PUBLIC_PSB_FILING: ${NEXT_PUBLIC_PSB_FILING:-}
+      NEXT_PUBLIC_ICP_LICENSE: ${NEXT_PUBLIC_ICP_LICENSE:-}
+      NEXT_PUBLIC_MODEL_FILING_LIST: ${NEXT_PUBLIC_MODEL_FILING_LIST:-}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+      NEXT_PUBLIC_SUPPORT_WECOM_URL: ${NEXT_PUBLIC_SUPPORT_WECOM_URL:-}
+      NEXT_PUBLIC_SUPPORT_HOTLINE: ${NEXT_PUBLIC_SUPPORT_HOTLINE:-}
+      NEXT_PUBLIC_SHOW_PENDING_LIBRARY: ${NEXT_PUBLIC_SHOW_PENDING_LIBRARY:-}
       # 国内 Web 不直连任何模型供应商，一律经 api-cn。
       # 此前这里注入 OPENROUTER_API_KEY，等于国内前端自己出境。
     depends_on:
