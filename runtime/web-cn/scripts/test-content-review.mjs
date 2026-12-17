@@ -82,7 +82,8 @@ check('内容库页面：提交审核、通过、驳回（原因）、自行确�
   assert.match(page, /action: 'approve'/);
   assert.match(page, /action: 'reject', comment: rejectReason\.trim\(\)/);
   assert.match(page, /\/self-confirm`, \{ confirm: true/);
-  assert.match(page, /okButtonProps=\{\{ disabled: !selfChecked \}\}/, '自行确认必须先勾选（二次确认）');
+  assert.match(page, /okButtonProps=\{\{ disabled: !selfChecked \|\| Boolean\(selfBlock\) \}\}/, '自行确认必须先勾选，拦截项未消除时也不能确认');
+  assert.match(page, /view\?\.level === 'violation'/);
   assert.match(page, /'\/contents\/review-policy'/);
   assert.match(page, /onClick=\{\(\) => openEditor\('create'\)\}/);
   assert.match(page, /onClick=\{\(\) => openEditor\('edit', record\)\}/);

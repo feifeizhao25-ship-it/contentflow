@@ -18,6 +18,7 @@ import { resolveCnImageTestProvider, parseOpenRouterImage, openRouterCostUsd, OP
 import { MediaStore } from '../../common/provenance/media-store';
 import { loadProvenanceConfig } from '../../common/provenance/provenance.config';
 import { aigcProviderCode } from '../../common/ai-content-label';
+import { stripMarkdownStars } from '../../common/strip-markdown-stars';
 import { chinaDayStart } from '../../common/china-period';
 import {
   assertDomesticProviderConfigured,
@@ -741,6 +742,7 @@ Write in English only. At the very end, output 3 English prompts for AI image ge
 3. 结尾要有引导
 4. 不要写出题目和关键词里没有出现过的具体数字、百分比、价格、成分、品牌或产品名，也不要写功效承诺；没有依据时用概括性的说法
 5. 内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号
+6. 不要使用 Markdown 加粗，不要写出 **
 
 请在回答最后输出3个用于AI生图的中文提示词（生图提示词），每个占一行，先单独一行写“生图提示词”，用---分隔；提示词全部用中文描述画面（场景、主体、构图、光线），不要出现英文${materialPromptBlock(params.material, false)}${params.referenceBlock || ''}`,
       maxTokens: 3000,
@@ -756,7 +758,7 @@ Write in English only. At the very end, output 3 English prompts for AI image ge
     const unverifiedClaims = grounding.unverified;
 
     return {
-      content: split.content,
+      content: isGlobalMarket() ? split.content : stripMarkdownStars(split.content),
       visualPrompts: split.visualPrompts,
       unverifiedClaims,
       claimsNotice: unverifiedClaims.length ? (isGlobalMarket() ? CLAIMS_NOTICE_EN : CLAIMS_NOTICE_ZH) : null,

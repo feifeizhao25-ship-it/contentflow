@@ -168,6 +168,14 @@ describe('weekly report times (2026-11-22)', () => {
     expect(docx).toContain('<w:tblBorders>');
     expect(docx).toContain('w:fill="E6F4F1"');
     expect(docx).toContain('<w:b/>');
+    expect(docx).toContain('<w:sz w:val="32"/>');
+    const savedAt = zh[0].rows.findIndex((row) => row[0] === '来源为 AI 的稿保存进内容库');
+    const approvedAt = zh[0].rows.findIndex((row) => row[0] === '已通过或已发布');
+    const scopeAt = zh[0].rows.findIndex((row) => String(row[0] ?? '').startsWith('这一项只数来源标记为 AI 的稿'));
+    const approvedScopeAt = zh[0].rows.findIndex((row) => String(row[0] ?? '').startsWith('这一项同样只数来源标记为 AI'));
+    expect(approvedAt).toBe(savedAt + 1);
+    expect(scopeAt).toBeGreaterThan(approvedAt);
+    expect(approvedScopeAt).toBe(scopeAt + 1);
     expect(docx).toContain('小红书');
   });
 

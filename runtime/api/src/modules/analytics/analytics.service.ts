@@ -175,7 +175,7 @@ export class AnalyticsService {
     }
   }
 
-  async recordUserEngagement(tenantId: string, taskId: string, input: Record<string, unknown>) {
+  async recordUserEngagement(tenantId: string, taskId: string, input: Record<string, unknown>, userId?: string) {
     const task = await this.prisma.publishTask.findFirst({
       where: { id: taskId, tenant_id: tenantId, status: { in: ['manual_done', 'published'] } },
     });
@@ -186,7 +186,7 @@ export class AnalyticsService {
       if (!Number.isInteger(n) || n < 0 || n > 1_000_000_000) throw new BadRequestException('请填写非负整数');
       return n;
     };
-    return this.prisma.contentStats.create({
+    const row = await this.prisma.contentStats.create({
       data: {
         publish_task_id: taskId,
         views: field('views'),
@@ -199,6 +199,12 @@ export class AnalyticsService {
         recorded_at: new Date(),
       },
     });
+    try {
+      await (this.prisma as any).activityLog.create({
+        data: { tenant_id: tenantId, user_id: userId || null, action: 'engagement.recorded', resource_type: 'publish_task', resource_id: taskId, details: {} },
+      });
+    } catch { /* 记下动态失败不影响已保存的互动 */ }
+    return row;
   }
 
   /**

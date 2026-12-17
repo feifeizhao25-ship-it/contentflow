@@ -6,6 +6,7 @@ import { ContentPackService } from './content-pack.service';
 import { GenerateContentPackDto } from './dto/generate-content-pack.dto';
 import { normalizeIdempotencyKey } from '../system/usage.service';
 import { adaptOnePlatform, retoneText, type VariantTone } from './variant-edit';
+import { platformRule, platformTitleLimit } from './platform-adaptation';
 import { textRewriteConfigured } from './compliance-fix';
 import { AiAllowanceService } from './ai-allowance.service';
 import { AIService } from './ai.service';
@@ -70,6 +71,11 @@ export class ContentPackController {
             return { variant: local, chargedTokens: 0, notice: '待配置' };
         }
         const toneLine = tone === 'colloquial' ? '语气更口语' : tone === 'professional' ? '语气更专业' : tone === 'shorter' ? '更短' : '保持原意';
+        const rule = platformRule(platform);
+        const titleLimit = platformTitleLimit(platform);
+        const limitLine = process.env.MARKET_REGION === 'global'
+          ? `Stay within ${rule.maxChars} characters. Do not use ** for bold.`
+          : `标题不超过${titleLimit || 50}字，整段正文不超过${rule.maxChars}字。不要使用 ** 做加粗。`;
         const generated = await this.allowance.withReservation({
             tenantId: req.user.tenantId,
             kind: 'platform_variant',
@@ -77,7 +83,7 @@ export class ContentPackController {
             idempotencyKey: normalizeIdempotencyKey(body?.requestId),
             run: async () => {
                 const result = await this.ai!.generateText({
-                    prompt: `只改写下面这一段，用于一个平台。${toneLine}。不要新增事实、数字或人物。只输出正文。\n${text}`,
+                    prompt: `只改写下面这一段，用于${platform}。${toneLine}。${limitLine}不要新增事实、数字或人物。只输出正文。\n${text}`,
                     maxTokens: 800,
                     temperature: 0.3,
                     route: 'bulk',

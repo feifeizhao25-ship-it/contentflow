@@ -63,17 +63,68 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   } else {
     body = bodyLines.join('\n');
   }
-  if (body.length > rule.maxChars) { body = body.slice(0, rule.maxChars); notes.push(global() ? `Trimmed to the ${rule.name} limit of ${rule.maxChars} characters; please read the cut point.` : `已按${rule.name}长度上限截断到 ${rule.maxChars} 字，截断处请人工顺一遍。`); }
-  if (!global() && platform === 'xhs') notes.push('小红书标题上限 20 字。已有标题超过 20 字时只标成超出上限，不删除。');
   const aiTag = global() ? '#AIGenerated' : '#AI生成内容';
   const tags = topic && rule.tags ? [`#${topic.replace(/\s+/g, '')}`, aiTag].slice(0, rule.tags) : (rule.tags ? [aiTag] : []);
   // 令第23号第十七条：一稿多发必须按平台改写。这一行写进正文，使各平台版本不能是同一稿。
   const confirmLine = global()
     ? `Rewritten for ${rule.name}. Confirm this version yourself before publishing.`
     : `按${rule.name}改写。请人工确认这一版后再发布。`;
-  const outBody = [adLabel, label, body, confirmLine, tags.length ? tags.join(' ') : ''].filter(Boolean).join('\n');
-  return { platform, title: '', body: outBody, hashtags: tags, char_count: outBody.length, notes, rule_version: PLATFORM_ADAPT_RULE_VERSION };
+  const packed = fitWithinLimit(rule.maxChars, [adLabel, label], body, [
+    confirmLine,
+    tags.length ? tags.join(' ') : '',
+  ]);
+  if (packed.trimmed) notes.push(global() ? `Trimmed to the ${rule.name} limit of ${rule.maxChars} characters; please read the cut point.` : `已按${rule.name}上限把这一版改到 ${rule.maxChars} 字以内，截断处请人工顺一遍。`);
+  if (!global() && platform === 'xhs') notes.push('小红书标题上限 20 字。超过 20 字的标题会改短到上限内，不新增用词。');
+  return { platform, title: '', body: packed.text, hashtags: tags, char_count: packed.text.length, notes, rule_version: PLATFORM_ADAPT_RULE_VERSION };
 }
+
+/** 在标点处截断，不新增用词。结果的字数不超过 limit。 */
+export function shortenToLimit(text: string, limit: number): string {
+  const chars = [...String(text ?? '').trim()];
+  if (!limit || chars.length <= limit) return chars.join('');
+  const slice = chars.slice(0, limit);
+  let end = slice.length;
+  for (let i = slice.length - 1; i >= 4; i -= 1) {
+    if (/[，。！？、；：,.!?]/.test(slice[i])) {
+      end = i;
+      break;
+    }
+  }
+  const cut = slice.slice(0, end).join('').trim();
+  return cut || slice.join('');
+}
+
+/** 标识、正文、确认句和话题拼在一起后不超过上限。先缩短正文，仍放不下时再丢掉话题。 */
+export function fitWithinLimit(maxChars: number, head: string[], body: string, tail: string[]): { text: string; trimmed: boolean } {
+  const clean = (parts: string[]) => parts.map((part) => part.trim()).filter(Boolean);
+  const heads = clean(head);
+  let tails = clean(tail);
+  const pack = (middle: string, end: string[]) => [...heads, middle.trim(), ...end].filter(Boolean).join('\n');
+  const roomFor = (end: string[]) => {
+    const prefix = heads.join('\n');
+    const suffix = end.join('\n');
+    const separators = (prefix ? 1 : 0) + (suffix ? 1 : 0);
+    return Math.max(0, maxChars - prefix.length - suffix.length - separators);
+  };
+  let trimmed = false;
+  let middle = body.trim();
+  if (pack(middle, tails).length > maxChars) {
+    middle = [...middle].slice(0, roomFor(tails)).join('').trim();
+    trimmed = true;
+  }
+  while (tails.length && pack(middle, tails).length > maxChars) {
+    tails = tails.slice(0, -1);
+    trimmed = true;
+    if (body.trim().length > middle.length) middle = [...body.trim()].slice(0, roomFor(tails)).join('').trim();
+  }
+  let text = pack(middle, tails);
+  if (text.length > maxChars) {
+    text = [...text].slice(0, maxChars).join('');
+    trimmed = true;
+  }
+  return { text, trimmed };
+}
+
 export function adaptForPlatforms(body: string, platforms: string[] = [], topic = '', adLabel = ''): PlatformVariant[] {
   const list = platforms.length ? platforms : ['xhs'];
   return [...new Set(list)].map((p) => adaptBodyForPlatform(body, p, topic, adLabel));

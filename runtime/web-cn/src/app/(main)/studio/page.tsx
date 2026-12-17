@@ -29,6 +29,7 @@ import { cleanDisplayedTitles, requestedTitleCount, titleStatusLabel, type Title
 import { isManualPlatform, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
 import { describeAiAllowance, generatedCoverUrl, parseAccountList, type AiAllowanceView } from '@/lib/page-data';
 import { FormulaText, hasFormula } from '@/components/content/FormulaText';
+import { stripMarkdownStars } from '@/lib/formula-preview';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 
 const { TextArea } = Input;
@@ -209,7 +210,7 @@ function StudioContent() {
           setSelectedTitle(data.title);
         }
         if (data?.body) {
-          setScript(data.body);
+          setScript(stripMarkdownStars(data.body));
         }
         if (data?.cover_url) {
           setCoverUrl(data.cover_url);
@@ -220,7 +221,7 @@ function StudioContent() {
           const assets = assetsRes?.data?.assets || assetsRes?.assets || [];
           const scriptAsset = assets.find((asset: any) => asset.type === 'script');
           if (scriptAsset?.meta?.content) {
-            setScript(scriptAsset.meta.content);
+            setScript(stripMarkdownStars(scriptAsset.meta.content));
           }
           const coverAsset = assets.find((asset: any) => asset.type === 'cover' && asset.url);
           if (coverAsset?.url) {
@@ -260,7 +261,7 @@ function StudioContent() {
       if (typeof articleData?.content !== 'string' || !articleData.content.trim()) {
         throw new Error('没有收到有效正文，请重试；已有正文已保留');
       }
-      setScript(articleData.content);
+      setScript(stripMarkdownStars(articleData.content));
       setBrandCitations(Array.isArray(articleData.brand_citations) ? articleData.brand_citations : []);
       setPersonaFields(Array.isArray(articleData.referenced_fields) ? articleData.referenced_fields.map(String) : []);
       setPackReady(true);
@@ -665,7 +666,7 @@ function StudioContent() {
               view={complianceView}
               text={script}
               onFixed={(next) => {
-                setScript(next.text);
+                setScript(stripMarkdownStars(next.text));
                 setComplianceView(next.view);
               }}
             />
@@ -721,8 +722,8 @@ function StudioContent() {
                 <VoiceField mic={<VoiceMicButton onFinal={(spoken) => setScript((current) => appendVoice(current, spoken))} />}>
                   <TextArea
                     autoSize={{ minRows: 10 }}
-                    value={script}
-                    onChange={(e) => setScript(e.target.value)}
+                    value={stripMarkdownStars(script)}
+                    onChange={(e) => setScript(stripMarkdownStars(e.target.value))}
                     placeholder="内容包生成后自动填充，可继续编辑"
                   />
                 </VoiceField>

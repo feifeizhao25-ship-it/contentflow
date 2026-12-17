@@ -202,8 +202,29 @@ function ContentsContent() {
     const [selfChecked, setSelfChecked] = useState(false);
     const [selfNote, setSelfNote] = useState('');
     const [selfConfirming, setSelfConfirming] = useState(false);
+    const [selfBlock, setSelfBlock] = useState('');
+    React.useEffect(() => {
+        if (!selfConfirmFor) {
+            setSelfBlock('');
+            return;
+        }
+        const text = [selfConfirmFor.title, selfConfirmFor.body].filter(Boolean).join('\n');
+        if (!text.trim()) {
+            setSelfBlock('');
+            return;
+        }
+        let cancelled = false;
+        apiClient.post('/ai/compliance/check', { text, automatic: true }).then((res) => {
+            if (cancelled) return;
+            const view = parseCompliance(res);
+            setSelfBlock(view?.level === 'violation' ? '正文里还有拦截项，请先修改后再自行确认。这不是法律意见。' : '');
+        }).catch(() => {
+            if (!cancelled) setSelfBlock('');
+        });
+        return () => { cancelled = true; };
+    }, [selfConfirmFor]);
     const submitSelfConfirm = async () => {
-        if (!selfConfirmFor || !selfChecked) return;
+        if (!selfConfirmFor || !selfChecked || selfBlock) return;
         setSelfConfirming(true);
         try {
             await apiClient.post(`/contents/${selfConfirmFor.id}/self-confirm`, { confirm: true, note: selfNote.trim() || undefined });
@@ -715,7 +736,7 @@ function ContentsContent() {
                 title="自行确认后发布"
                 okText="确认可以发布"
                 cancelText="取消"
-                okButtonProps={{ disabled: !selfChecked }}
+                okButtonProps={{ disabled: !selfChecked || Boolean(selfBlock) }}
                 cancelButtonProps={{ className: 'cn-cjk-pair' }}
                 confirmLoading={selfConfirming}
                 onOk={() => void submitSelfConfirm()}
@@ -729,6 +750,7 @@ function ContentsContent() {
                     message="你的工作区里没有其他所有者或管理员，没有人能替你审核"
                     description="确认后这条内容会标记为「所有者自行确认」，并记录确认人和时间，以后添加的团队成员也能在内容库看到。如需他人把关，可以在团队页邀请管理员后再由对方审核。"
                 />
+                {selfBlock && <Alert type="error" showIcon className="mb-3" message={selfBlock} />}
                 <p className="mb-2 text-sm font-medium text-zinc-800">「{selfConfirmFor?.title || '未命名内容'}」</p>
                 <ul className="mb-3 list-disc pl-5 text-sm text-zinc-700">
                     {PRE_PUBLISH_CHECKLIST.map((item) => <li key={item.id}>{item.label}：{item.detail}</li>)}
@@ -741,6 +763,8 @@ function ContentsContent() {
 
             <Modal
                 open={manualFor !== null}
+                transitionName=""
+                maskTransitionName=""
                 title={`发布：${manualFor?.title || '未命名内容'}`}
                 okText="创建人工发布任务"
                 cancelText="取消"

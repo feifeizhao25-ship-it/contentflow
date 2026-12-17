@@ -34,16 +34,25 @@ describe('团队最近操作', () => {
       user: { findMany: async () => [{ id: 'u', name: '甲', role: 'owner' }] },
       activityLog: {
         findMany: async () => [
-          { id: 'log-check', action: 'compliance.check', user_id: 'u', created_at: now },
-          { id: 'log-real', action: 'content.saved', user_id: 'u', created_at: new Date(now.getTime() - 1000) },
+          { id: 'log-auto', action: 'compliance.check', user_id: 'u', created_at: now, details: { automatic: true } },
+          { id: 'log-user', action: 'compliance.check', user_id: 'u', created_at: new Date(now.getTime() - 500), details: { level: 'clear' } },
         ],
       },
-      content: { findMany: async () => [{ id: 'c1', title: '新品试喝', created_by: 'u', created_at: now }] },
+      content: { findMany: async () => [{ id: 'c1', title: '新品试喝', created_by: 'u', created_at: new Date(now.getTime() - 5000) }] },
+      publishTask: { findMany: async () => [
+        { id: 't1', created_by: 'u', created_at: new Date(now.getTime() - 4000), status: 'manual_pending', content: { title: '达人排期' }, platform_content: { platform: 'xhs' } },
+        { id: 't2', created_by: 'u', created_at: new Date(now.getTime() - 3900), status: 'manual_done', completed_at: new Date(now.getTime() - 200), content: { title: '达人排期' }, platform_content: { platform: 'douyin' } },
+      ] },
+      contentStats: { findMany: async () => [
+        { id: 's1', recorded_at: new Date(now.getTime() - 100), publish_task: { created_by: 'u', content: { title: '达人排期' }, platform_content: { platform: 'xhs' } } },
+      ] },
       reviewLog: { findMany: async () => [] },
-      publishTask: { findMany: async () => [] },
     };
     const view = await (new HomeService(prisma as never) as unknown as { teamView: (id: string, n: number, rows: unknown[]) => Promise<{ activity: Array<{ text: string }> }> }).teamView('tenant-a', 0, []);
-    expect(view.activity.map((row) => row.text).join('\n')).not.toContain('合规检查');
-    expect(view.activity.some((row) => row.text.includes('新品试喝'))).toBe(true);
+    const lines = view.activity.map((row) => row.text);
+    expect(lines.filter((line) => line.includes('做了合规检查'))).toHaveLength(1);
+    expect(lines.some((line) => line.includes('记下了手动发布（抖音）'))).toBe(true);
+    expect(lines.some((line) => line.includes('填写了互动数据（小红书）'))).toBe(true);
+    expect(lines.some((line) => line.includes('创建了发布任务（小红书）'))).toBe(true);
   });
 });

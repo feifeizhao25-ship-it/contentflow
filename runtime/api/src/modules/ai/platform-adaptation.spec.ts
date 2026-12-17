@@ -1,4 +1,5 @@
-import { PLATFORM_ADAPT_RULE_VERSION, adaptBodyForPlatform, adaptForPlatforms } from './platform-adaptation';
+import { PLATFORM_ADAPT_RULE_VERSION, adaptBodyForPlatform, adaptForPlatforms, shortenToLimit } from './platform-adaptation';
+import { adaptOnePlatform } from './variant-edit';
 describe('platform-adaptation（批2 正文逐平台改写）', () => {
   const body = 'AI 生成：本文由人工智能生成\n第一段讲结论。\n第二段讲细节，内容比较长需要展开说明。';
   it('抖音压缩为口播长度且保留AI标识', () => {
@@ -20,6 +21,21 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect(douyin.notes.join(' ')).toContain(PLATFORM_ADAPT_RULE_VERSION);
     expect(douyin.body).not.toBe(mp.body);
   });
+  it('小红书版本的标题和正文都落在上限内', () => {
+    delete process.env.MARKET_REGION;
+    const title = '工厂设备巡检表怎么设计，班组长才愿意每天填？这3个坑别踩';
+    const body = `【本内容由 AI 生成】\n${'班组长每天填写巡检表。'.repeat(80)}`;
+    const variant = adaptOnePlatform(body, 'xhs', '巡检', undefined, title);
+    expect([...variant.title].length).toBeLessThanOrEqual(20);
+    expect(variant.title.length).toBeGreaterThan(0);
+    expect(variant.body.length).toBeLessThanOrEqual(1000);
+    expect(variant.body).toContain('按小红书改写');
+    expect(shortenToLimit(title, 20)).not.toBe(title);
+    const douyin = adaptOnePlatform(body, 'douyin', '巡检', undefined, title);
+    expect([...douyin.title].length).toBeLessThanOrEqual(50);
+    expect(douyin.body.length).toBeLessThanOrEqual(300);
+  });
+
   it('国际版的规则版本说明是英文', () => {
     const previous = process.env.MARKET_REGION;
     process.env.MARKET_REGION = 'global';
