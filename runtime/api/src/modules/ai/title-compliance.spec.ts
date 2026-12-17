@@ -21,6 +21,13 @@ describe('checkGeneratedTitles', () => {
     expect(offsite).toMatchObject({ statusLabel: '需复核', level: 'risk', passed: true });
   });
 
+  it('辟谣反问标题放行，真实宣传标题仍标违规', () => {
+    expect(checkGeneratedTitles(['网传降糖神药能根治？教你识别套路'])[0].level).not.toBe('violation');
+    expect(checkGeneratedTitles(['本品根治糖尿病'], '辟谣：教你识别套路')[0].level).toBe('violation');
+    expect(checkGeneratedTitles(['国家级认证正品'], '辟谣：网传降糖神药')[0].level).toBe('violation');
+    expect(checkGeneratedTitles(['鼻炎根治？'])[0].statusLabel).toBe('违规');
+  });
+
   it('预览开关打开时，标题里的「预防感冒」标为需复核；关闭时未发现', () => {
     delete process.env.COMPLIANCE_CANDIDATE_RULES;
     expect(checkGeneratedTitles(['预防感冒'])[0].statusLabel).toBe('未发现');

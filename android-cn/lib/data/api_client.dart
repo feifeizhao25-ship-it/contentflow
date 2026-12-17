@@ -112,14 +112,17 @@ class ApiClient {
           'count': titleCount,
           if (platforms != null && platforms.isNotEmpty) 'platforms': platforms,
           // 「按建议改写重试」：把上一版被拦下的用语告诉服务端，让它避开。
-          if (avoidTerms != null && avoidTerms.isNotEmpty) 'avoidTerms': avoidTerms,
+          if (avoidTerms != null && avoidTerms.isNotEmpty)
+            'avoidTerms': avoidTerms,
         },
       ),
       (payload) {
         // 服务端对结果包了两层（{data: {success, data: {...}}}），这里取最里面那层。
         final outer = _extractMap(payload);
         final inner = outer['data'];
-        return ContentPack.fromJson(inner is Map<String, dynamic> ? inner : outer);
+        return ContentPack.fromJson(
+          inner is Map<String, dynamic> ? inner : outer,
+        );
       },
     );
   }
@@ -183,11 +186,15 @@ class ApiClient {
     DateTime? scheduledAt,
   }) async {
     await _handle(
-      () => _dio.post('/publish/manual-tasks', data: {
-        'contentId': contentId,
-        'platforms': platforms,
-        if (scheduledAt != null) 'scheduledAt': scheduledAt.toUtc().toIso8601String(),
-      }),
+      () => _dio.post(
+        '/publish/manual-tasks',
+        data: {
+          'contentId': contentId,
+          'platforms': platforms,
+          if (scheduledAt != null)
+            'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+        },
+      ),
       (payload) => payload,
     );
   }
@@ -235,9 +242,9 @@ class ApiClient {
         '/contents',
         queryParameters: {'status': 'draft', 'page': 1, 'pageSize': 50},
       ),
-      (payload) => _extractList(
-        payload,
-      ).map((e) => ContentDraft.fromJson(Map<String, dynamic>.from(e))).toList(),
+      (payload) => _extractList(payload)
+          .map((e) => ContentDraft.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
   }
 
@@ -267,7 +274,8 @@ class ApiClient {
 
   /// 单条内容的播放 / 点赞数据：目前没有任何数据来源（平台开放接口未接通），所以这里不请求、直接返回空列表，
   /// 页面据此显示「接通平台授权后显示」，而不是请求一个不返回列表的接口。
-  Future<List<ContentAnalytics>> getContentAnalytics() async => const <ContentAnalytics>[];
+  Future<List<ContentAnalytics>> getContentAnalytics() async =>
+      const <ContentAnalytics>[];
 
   // ============== Subscription ==============
 
@@ -377,6 +385,74 @@ class ApiClient {
     final token = _extractToken(payload);
     if (token == null || token.isEmpty) {
       throw ApiException('登录失败，未返回令牌');
+    }
+    await persistToken(token);
+  }
+
+  /// 注册验证码。POST /api/v1/auth/sms/send，purpose 为 register。
+  Future<SmsCodeTicket> sendRegisterSmsCode({required String phone}) async {
+    final payload = await _handle(
+      () => _dio.post(
+        '/auth/sms/send',
+        data: {'phone': phone, 'purpose': 'register'},
+      ),
+      (data) => data,
+    );
+    final map = _extractMap(payload);
+    return SmsCodeTicket(
+      expiresInSeconds: _positiveSeconds(map['expiresInSeconds'], 300),
+      resendAfterSeconds: _positiveSeconds(map['resendAfterSeconds'], 60),
+    );
+  }
+
+  /// 手机号注册。POST /api/v1/auth/register/phone。成功后与登录一样只保存访问令牌。
+  Future<void> registerWithPhone({
+    required String phone,
+    required String code,
+    required bool agreedToTerms,
+    required bool confirmedAge16,
+  }) async {
+    final payload = await _handle(
+      () => _dio.post(
+        '/auth/register/phone',
+        data: {
+          'phone': phone,
+          'code': code,
+          'agreedToTerms': agreedToTerms,
+          'confirmedAge16': confirmedAge16,
+        },
+      ),
+      (data) => data,
+    );
+    final token = _extractToken(payload);
+    if (token == null || token.isEmpty) {
+      throw ApiException('注册失败，未返回令牌');
+    }
+    await persistToken(token);
+  }
+
+  /// 邮箱注册。POST /api/v1/auth/register。成功后与登录一样只保存访问令牌。
+  Future<void> registerWithEmail({
+    required String email,
+    required String password,
+    required bool agreedToTerms,
+    required bool confirmedAge16,
+  }) async {
+    final payload = await _handle(
+      () => _dio.post(
+        '/auth/register',
+        data: {
+          'email': email,
+          'password': password,
+          'agreedToTerms': agreedToTerms,
+          'confirmedAge16': confirmedAge16,
+        },
+      ),
+      (data) => data,
+    );
+    final token = _extractToken(payload);
+    if (token == null || token.isEmpty) {
+      throw ApiException('注册失败，未返回令牌');
     }
     await persistToken(token);
   }

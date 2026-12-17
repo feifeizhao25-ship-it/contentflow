@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PublishService } from './publish.service';
 import { handoffSecret, readHandoff, signHandoff, HANDOFF_TTL_MS } from './handoff-token';
+import { sanitizeHashtags } from '../ai/hashtags';
 
 function packFromKit(kit: {
   title: string;
@@ -12,7 +13,7 @@ function packFromKit(kit: {
   aiLabel: string | null;
   platformName: string;
 }) {
-  const hashtags = [...new Set(kit.body.match(/#[^\s#]{1,30}/g) ?? [])];
+  const hashtags = sanitizeHashtags(kit.body.match(/#[^\s#]{1,30}/g) ?? []);
   return {
     platformName: kit.platformName,
     title: kit.title,

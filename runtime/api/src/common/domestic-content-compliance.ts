@@ -634,21 +634,70 @@ export function locateHitTerms(content: string, terms: readonly string[]): Array
 /**
  * 辟谣、科普或否定句里，引号中的违规话术是在引用或否定，不是在宣传承诺。
  * 扫描前把这类引号抹成等长空白；引号外的承诺用语仍会命中。
+ *
+ * 文档级辟谣语境：主题、标题或正文里已经写明辟谣、打假、防骗、避坑、识别套路、揭秘骗局时，
+ * 后文单独一句里的引号提及（那一句本身可以不出现「辟谣」）和反问/揭露里的未加引号用语
+ * （「网传降糖神药能根治？教你识别套路」）都不按商家承诺拦截。
+ * 商家自己的承诺（「本品根治糖尿病」「国家级认证正品」「本店全网最低价」）即使写在辟谣稿里也照拦。
  */
 const DEBUNK_CUE = /辟谣|谣言|误传|误区|科普|所谓|不要相信|别信|澄清|不实|假的|并不|并非|不是|不存在|没有科学|否定|划掉|远离|别买|不要买/;
+const STRONG_DOC_DEBUNK = /辟谣|打假|防骗|避坑|识别套路|教你识别|揭秘骗局|揭穿|警惕所谓|别被骗|别上当|不要上当|识破骗局|防诈骗/;
+const RUMOR_FRAME = /(?:所谓|号称|网传|传言|传闻|谣传|声称|宣称|吹嘘|假称|误传|误以为)/;
+const DIRECT_MERCHANT_CLAIM = /(?:本品|本产品|本款|本店|我店|我们的产品|我们的这款)[^。！？?\n]{0,18}(?:根治|治愈|国家级|最高级|最佳|包治百病|全网最低|最低价)|国家级认证正品/;
 const QUOTED_SPAN = /[「“"‘『'][^」”"’』'\n]{1,40}[」”"’』']/g;
+/** 只抹广告绝对化、医疗承诺和价格绝对化。违法招揽（刷单、赌博）不在这里放过。 */
+const DEBUNK_BLANK_TERMS = [
+  '国家级认证', '全网最低价', '全网最低', '价格最低', '绝对低价', '包治百病', '药到病除', '百病全消', '根治百病', '百病不侵',
+  '医院同款', '医院专用', '药用级', '药店同款', '医用级', '国家级', '最高级', '最佳', '根治', '治愈', '最低价',
+];
 
-export function maskNonPromotionalMentions(text: string): string {
+function isDirectMerchantClaim(sentence: string): boolean {
+  if (!DIRECT_MERCHANT_CLAIM.test(sentence)) return false;
+  if (RUMOR_FRAME.test(sentence)) return false;
+  return true;
+}
+
+/**
+ * 这一句本身是在反问、揭露或警示，不是在给自己的商品下承诺。
+ * 「号称能治愈」是宣传承诺，不在这里放过。
+ */
+function isDebunkUsage(sentence: string): boolean {
+  if (/(?:辟谣|打假|防骗|避坑|识别套路|教你识别|揭穿|揭秘骗局|别被骗|别上当|不要上当|警惕所谓|警惕)/.test(sentence)) return true;
+  if (/(?:网传|传言|传闻|所谓|谣传|误传).{0,40}(?:根治|治愈|国家级|包治百病|全网最低|最低价|医用级|医院同款|最高级|最佳)/.test(sentence)) return true;
+  if (/[？?]/.test(sentence) && /(?:网传|传言|所谓|辟谣|识别套路|教你识别)/.test(sentence)) return true;
+  return false;
+}
+
+function blankDebunkTerms(sentence: string): string {
+  let out = sentence;
+  for (const term of DEBUNK_BLANK_TERMS) {
+    if (!out.includes(term)) continue;
+    out = out.split(term).join(' '.repeat(term.length));
+  }
+  return out;
+}
+
+function maskQuotedSpans(sentence: string): string {
+  return sentence.replace(QUOTED_SPAN, (span) => ' '.repeat([...span].length));
+}
+
+export function maskNonPromotionalMentions(text: string, context = ''): string {
+  const docDebunk = STRONG_DOC_DEBUNK.test(`${context}\n${text}`);
   return String(text || '').split(/(?<=[。！？\n])/).map((sentence) => {
-    if (!DEBUNK_CUE.test(sentence) || !/[「“"‘『']/.test(sentence)) return sentence;
-    return sentence.replace(QUOTED_SPAN, (span) => ' '.repeat([...span].length));
+    if (isDirectMerchantClaim(sentence)) return sentence;
+    const usage = isDebunkUsage(sentence);
+    if (!usage && !docDebunk) {
+      if (!DEBUNK_CUE.test(sentence) || !/[「“"‘『']/.test(sentence)) return sentence;
+      return maskQuotedSpans(sentence);
+    }
+    return blankDebunkTerms(maskQuotedSpans(sentence));
   }).join('');
 }
 
-export function evaluateDomesticContent(content: string, options?: { conservative?: boolean; candidatePreview?: boolean }): DomesticComplianceResult {
+export function evaluateDomesticContent(content: string, options?: { conservative?: boolean; candidatePreview?: boolean; debunkContext?: string }): DomesticComplianceResult {
   // P0-13：词表与功效类检查只看去掉「提醒别用某词」段落后的正文；标识、披露类检查仍看原文。
-  // 辟谣/科普里引号内的提及也先抹掉，避免把正常辟谣稿误杀。
-  const scan = stripAvoidanceMentions(maskNonPromotionalMentions(String(content || '')));
+  // 辟谣/科普里引号内的提及也先抹掉。主题或标题已经是辟谣稿时，整篇按文档级语境处理，避免后文那一句没写「辟谣」就被误杀。
+  const scan = stripAvoidanceMentions(maskNonPromotionalMentions(String(content || ''), options?.debunkContext ?? ''));
   const normalized = scan.normalize('NFKC').toLowerCase();
   const preview = candidatePreviewRequested(options);
   const hits: DomesticComplianceHit[] = RULES.flatMap((rule) => {

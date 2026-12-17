@@ -5,7 +5,13 @@ import { evaluateDomesticRequest } from '../../common/domestic-request-complianc
 import { evaluateInternationalContent, evaluateInternationalRequest } from '../../common/international-content-compliance';
 import type { TargetMarket } from '../../common/target-market';
 
-export interface ComplianceOptions { conservative?: boolean; targetMarket?: TargetMarket | null; commercial?: boolean }
+export interface ComplianceOptions {
+  conservative?: boolean;
+  targetMarket?: TargetMarket | null;
+  commercial?: boolean;
+  /** 主题或标题。只用来判断整篇是不是辟谣/打假稿，不并入被扫描的正文。 */
+  debunkContext?: string;
+}
 
 type NamedHit = { ruleId: string; severity: 'block' | 'review'; reason: string; matchedTerms: string[] };
 

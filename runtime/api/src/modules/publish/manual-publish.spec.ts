@@ -189,4 +189,20 @@ describe('人工发布素材带隐式标识要素', () => {
     expect(kit.providerCode).toBe('TESTCODE');
     delete process.env.AIGC_PROVIDER_CODE;
   });
+
+  it('manual-kit 的话题标签去掉违禁词，不把四字残片留给复制文案', async () => {
+    const task = {
+      id: 'task-1', tenant_id: 't', content_id: 'c1', status: 'manual_pending',
+      platform_content: { platform: 'xhs', title: '午饭', body: '中午别将就。#全网最低价 #蜂蜜 #国家级品质 #包治百病', cover_url: null },
+      content: { title: '午饭', body: '中午别将就。', cover_url: null, source: 'manual' },
+    };
+    const prisma = { publishTask: { findFirst: jest.fn().mockResolvedValue(task) } };
+    const service = new PublishService(prisma as any, {} as any, {} as any, {} as any, { get: () => 'cn' } as any);
+    const kit = await service.getManualKit('task-1', 't');
+    expect(kit.hashtags).toEqual(['#蜂蜜']);
+    expect(kit.body).toContain('#蜂蜜');
+    expect(kit.body).not.toContain('#全网最低价');
+    expect(kit.body).not.toContain('#国家级品质');
+    expect(kit.body).not.toContain('#包治百病');
+  });
 });

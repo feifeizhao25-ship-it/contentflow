@@ -26,9 +26,9 @@ export function titleStatusFromLevel(level: 'violation' | 'risk' | 'clear'): Tit
   return '未发现';
 }
 
-export function checkGeneratedTitles(titles: readonly string[]): TitleComplianceItem[] {
+export function checkGeneratedTitles(titles: readonly string[], debunkContext = ''): TitleComplianceItem[] {
   return titles.map((title) => {
-    const result = evaluateDomesticContent(title);
+    const result = evaluateDomesticContent(title, debunkContext ? { debunkContext } : undefined);
     return {
       title,
       statusLabel: titleStatusFromLevel(result.level),

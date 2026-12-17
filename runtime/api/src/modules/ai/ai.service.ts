@@ -905,8 +905,8 @@ ${content}
       prompt: isGlobalMarket()
         ? `Write ${titleCount} catchy headlines for "${topic}" for ${platform}. Each headline must be under 80 characters. English only. One per line, no numbering or commentary.${currentDatePromptLine(true)}${extraContext ?? ''}`
         : titleLimitFor(platform) === 20
-          ? `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过20字，不要使用「爆款」「最火」，用换行分隔${currentDatePromptLine(false)}${extraContext ?? ''}`
-          : `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过50字，不要使用「爆款」「最火」，用换行分隔${currentDatePromptLine(false)}${extraContext ?? ''}`,
+          ? `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过20字，不要使用「爆款」「最火」，用换行分隔。标题直接写给观众，不要加「抖音：」这类前缀，也不要在末尾加「（抖音）」；不要把「这是一支脚本」这类说明当成标题。${currentDatePromptLine(false)}${extraContext ?? ''}`
+          : `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过50字，不要使用「爆款」「最火」，用换行分隔。标题直接写给观众，不要加「抖音：」这类前缀，也不要在末尾加「（抖音）」；不要把「这是一支脚本」这类说明当成标题。${currentDatePromptLine(false)}${extraContext ?? ''}`,
       maxTokens: 500,
       route: 'title',
       userText: `${topic} ${platform}`,
@@ -918,7 +918,7 @@ ${content}
     const domesticTitles = !isGlobalMarket() && String(this.marketRegion ?? '').trim().toLowerCase() !== 'global';
     return {
       titles,
-      ...(domesticTitles ? { titleCompliance: checkGeneratedTitles(titles) } : {}),
+      ...(domesticTitles ? { titleCompliance: checkGeneratedTitles(titles, topic) } : {}),
       usage: result.usage,
       model: result.model,
       provider: result.provider,

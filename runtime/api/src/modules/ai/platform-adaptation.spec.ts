@@ -94,6 +94,50 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     }
   });
 
+  it('平台标题来自干净标题，正文是完整适配稿，标签不带违禁词和四字残片', () => {
+    delete process.env.MARKET_REGION;
+    const topic = '为本店蜂蜜写一条用短视频成都打工人午饭别全网最低价国家级品质包治百病';
+    const sliced = shortTopicTags(topic, 8);
+    for (const piece of ['为本店蜂', '蜜写一条', '用短视频', '成都打工', '人午饭别', '全网最低价', '国家级', '包治百病']) {
+      expect(sliced.map((tag) => tag.replace(/^#/, ''))).not.toContain(piece);
+    }
+    expect(sliced).toContain('#本店蜂蜜');
+    const script = [
+      'AI 生成：本文由人工智能生成',
+      '这是一支面向成都写字楼周边上班族的午间短视频深度脚本草稿。',
+      '【开场钩子】中午只有四十分钟，别在工位上将就。',
+      '【话题标签】#全网最低价 #蜂蜜 #蜂蜜午间 #国家级品质 #包治百病 #成都打工人',
+      '写字楼旁边有单人座位；插座在桌下；汤面十分钟能取。',
+      '你中午一般怎么吃？',
+    ].join('\n');
+    const titles = ['抖音：四十分钟的正经午饭', '写字楼午饭别将就（小红书）', '2026年蜂蜜促销标题（抖音）'];
+    const platforms = ['douyin', 'weixin', 'xhs', 'wechat_mp', 'bilibili', 'weibo', 'zhihu'];
+    for (const platform of platforms) {
+      const variant = adaptBodyForPlatform(script, platform, topic, '', { titles, avoidTerms: ['午间'] });
+      expect(variant.title.length).toBeGreaterThan(0);
+      expect(variant.title).not.toContain('这是一支');
+      expect(variant.title).not.toMatch(/^(抖音|小红书|视频号|公众号|B站|微博|知乎)[:：]/);
+      expect(variant.title).not.toMatch(/[（(](抖音|小红书|视频号|公众号|B站|微博|知乎)[）)]/);
+      expect(variant.body).toContain('AI 生成');
+      expect(variant.body).not.toContain('这是一支面向');
+      expect(variant.body).not.toContain('短视频脚本草稿');
+      expect(variant.body).toContain('中午只有四十分钟，别在工位上将就');
+      expect(variant.body).toContain('你中午一般怎么吃？');
+      if (variant.body.includes('旁边有单人座位')) expect(variant.body).toContain('汤面十分钟能取');
+      expect(variant.body.endsWith('旁边有单人座位；')).toBe(false);
+      expect(variant.hashtags.join('')).not.toMatch(/全网最低|国家级|包治百病|午间/);
+      expect(variant.hashtags).toContain('#蜂蜜');
+      expect(variant.hashtags).toContain('#成都打工人');
+      expect(variant.hashtags.every((tag) => [...tag.replace(/^#/, '')].length <= 8)).toBe(true);
+    }
+    expect(adaptBodyForPlatform(script, 'douyin', topic, '', { titles }).title).toBe('四十分钟的正经午饭');
+    expect(adaptBodyForPlatform(script, 'xhs', topic, '', { titles }).title).toBe('写字楼午饭别将就');
+    const douyin = adaptBodyForPlatform(script, 'douyin', topic, '', { titles });
+    const weixin = adaptBodyForPlatform(script, 'weixin', topic, '', { titles });
+    expect(douyin.body.length).toBeLessThanOrEqual(300);
+    expect(weixin.body.length).toBeLessThanOrEqual(300);
+  });
+
   it('国际版的规则版本说明是英文', () => {
     const previous = process.env.MARKET_REGION;
     process.env.MARKET_REGION = 'global';

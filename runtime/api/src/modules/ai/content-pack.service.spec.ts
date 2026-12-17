@@ -18,6 +18,24 @@ describe('内容包钩子和标签', () => {
     const labeled = packSurface('钩子：三秒内说清结论\n后面再展开。', []);
     expect(labeled.hooks).toEqual(['三秒内说清结论']);
   });
+
+  it('跳过「这是一支」和标题列表头，并去掉平台后缀', () => {
+    const surface = packSurface('这是一支面向成都写字楼周边上班族的午间短视频深度脚本。\n2026年蜂蜜促销标题（抖音）\n中午别将就，四十分钟也能吃顿热的。', []);
+    expect(surface.hooks).toEqual(['中午别将就，四十分钟也能吃顿热的']);
+    const marked = packSurface('【开场钩子】中午别将就（抖音）\n这是一支脚本草稿。', []);
+    expect(marked.hooks).toEqual(['中午别将就']);
+  });
+
+  it('汇总标签时丢掉违禁词和 avoidTerms', () => {
+    const surface = packSurface('中午别将就。', [
+      { hashtags: ['#全网最低价', '#蜂蜜', '#国家级品质', '#包治百病', '#为本店蜂'] },
+    ], ['蜂蜜']);
+    expect(surface.hashtags).toEqual(['#为本店蜂']);
+    const kept = packSurface('中午别将就。', [
+      { hashtags: ['#全网最低价', '#成都打工人', '#包治百病'] },
+    ]);
+    expect(kept.hashtags).toEqual(['#成都打工人']);
+  });
 });
 
 describe('ContentPackService token accounting', () => {

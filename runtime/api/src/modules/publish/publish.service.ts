@@ -13,6 +13,7 @@ import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normal
 import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
 import { adaptBodyForPlatform } from '../ai/platform-adaptation';
+import { sanitizeHashtags, stripBlockedHashtags } from '../ai/hashtags';
 import { stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 import { REVIEWER_ROLES, SELF_CONFIRM_LABEL } from '../content/content.service';
 import { SAME_MINUTE_CONFLICT } from './reschedule';
@@ -128,7 +129,7 @@ export class PublishService {
     const snapshots = new Map<string, string>();
     if (accounts.length >= 2) {
       const items = accounts.map((account) => {
-        const variant = adaptBodyForPlatform(content.body || '', account.platform, content.title || '');
+        const variant = adaptBodyForPlatform(content.body || '', account.platform, content.title || '', '', { titles: content.title ? [content.title] : [] });
         const snapshot = content.source === 'ai' ? labelAiGeneratedText(variant.body) : variant.body;
         snapshots.set(account.id, snapshot);
         return { key: `${account.platform}:${account.id}`, body: snapshot };
@@ -365,7 +366,7 @@ export class PublishService {
     const aiGenerated = content.source === 'ai';
     const body = content.body || '';
     const snapshots = platforms.map((platform) => {
-      const variant = adaptBodyForPlatform(body, platform, content.title || '');
+      const variant = adaptBodyForPlatform(body, platform, content.title || '', '', { titles: content.title ? [content.title] : [] });
       const snapshot = aiGenerated ? labelAiGeneratedText(variant.body) : variant.body;
       return { platform, snapshot, title: stripDomesticPlatformPrefix(variant.title || content.title || '') };
     });
@@ -420,7 +421,8 @@ export class PublishService {
     if (!isManualPlatform(platform)) throw new BadRequestException('该任务不是人工确认发布任务');
     const aiGenerated = task.content?.source === 'ai';
     const rawBody = task.platform_content?.body ?? task.content?.body ?? '';
-    const body = aiGenerated ? labelAiGeneratedText(rawBody) : rawBody;
+    const labeled = aiGenerated ? labelAiGeneratedText(rawBody) : rawBody;
+    const body = this.config.get<string>('MARKET_REGION', 'cn') === 'global' ? labeled : stripBlockedHashtags(labeled);
     if (this.config.get<string>('MARKET_REGION', 'cn') !== 'global') {
       const labelBlock = domesticExplicitLabelBlock(body, aiGenerated);
       if (labelBlock) {
@@ -437,7 +439,7 @@ export class PublishService {
       coverUrl: task.platform_content?.cover_url ?? task.content?.cover_url ?? null,
       aiGenerated,
       aiLabel: aiGenerated ? aiTextLabel() : null,
-      hashtags: (body.match(/#[^\s#]{1,16}/g) ?? []).slice(0, 5),
+      hashtags: sanitizeHashtags(body.match(/#[^\s#]{1,30}/g) ?? []).slice(0, 5),
       // 隐式标识要素：下载封面时写入图片元数据
       contentId: task.content_id,
       providerCode: aigcProviderCode(),
