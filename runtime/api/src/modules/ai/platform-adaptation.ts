@@ -125,8 +125,10 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   } else {
     body = bodyLines.join('\n');
   }
-  const wanted = global() ? rule.tags : Math.min(5, Math.max(rule.tags, rule.tags ? 3 : 0));
-  const tags = wanted ? shortTopicTags(topic, wanted) : [];
+  // 国际版仍带 #AIGenerated（英文契约）。国内版只要主题里的短标签，不把整段主题塞进一个 hashtag。
+  const tags = global()
+    ? (rule.tags ? [...shortTopicTags(topic, Math.max(0, rule.tags - 1)), '#AIGenerated'].slice(0, rule.tags) : [])
+    : shortTopicTags(topic, Math.min(5, Math.max(rule.tags, rule.tags ? 3 : 0)));
   // 令第23号第十七条：一稿多发必须按平台改写。这一行写进正文，使各平台版本不能是同一稿。
   const confirmLine = global()
     ? `Rewritten for ${rule.name}. Confirm this version yourself before publishing.`

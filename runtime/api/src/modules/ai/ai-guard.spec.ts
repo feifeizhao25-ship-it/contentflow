@@ -128,7 +128,8 @@ describe('product-wide daily cost cap', () => {
     await expect(svc.assertProductDailyCap()).rejects.toMatchObject({ response: { error: 'AI_PRODUCT_DAILY_LIMIT' } });
     const where = prisma.aIGeneration.aggregate.mock.calls[0][0].where;
     expect(where.tenant_id).toBeUndefined();
-    expect(where.status).toBe('success');
+    // 合规拦截已经花掉的费用也计入产品日限额，避免被拦的调用从限额里漏掉。
+    expect(where.status).toEqual({ in: ['success', 'compliance_blocked'] });
   });
 
   it('allows calls below the cap', async () => {
