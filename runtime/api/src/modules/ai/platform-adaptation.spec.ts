@@ -355,6 +355,134 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     }
   });
 
+  it('压缩时按顺序停住，不跳过解释去捡后面的短句，文末也不留悬空引导', () => {
+    delete process.env.MARKET_REGION;
+    const proseOf = (body: string) => body.split('\n').map((line) => line.trim()).filter((line) => line && !/^AI\s*生成|人工智能生成/.test(line) && !/^按.+改写。/.test(line) && !/^#/.test(line));
+    const overBudget = `${'人往哪走镜头就往哪放温水放在取餐动线旁边别让观众找不到'.repeat(50)}。`;
+
+    const honey = [
+      'AI 生成：本文由人工智能生成',
+      '午饭后拍温蜂蜜水，先看怎么走、水怎么喝。',
+      '第一件事是位置和动线。',
+      overBudget,
+      '记住先看人往哪走。',
+    ].join('\n');
+    const xhsHoney = adaptBodyForPlatform(honey, 'xhs', '温蜂蜜水');
+    expect(xhsHoney.body).toContain('午饭后拍温蜂蜜水，先看怎么走、水怎么喝。');
+    expect(xhsHoney.body).not.toContain('第一件事是位置和动线');
+    expect(xhsHoney.body).not.toContain('记住先看人往哪走');
+    expect(xhsHoney.body).not.toContain('人往哪走镜头就往哪放');
+    expect(xhsHoney.body.length).toBeLessThanOrEqual(1000);
+    expect(proseOf(xhsHoney.body).at(-1)).toMatch(/[。！？]$/);
+
+    const trick = `${'第一种套路是把研究机构的名字写得很大却不写批准文号和适用范围'.repeat(12)}。`;
+    const debunk = [
+      'AI 生成：本文由人工智能生成',
+      '保健品广告里的国家级三个字，常常什么都没写清楚。',
+      '常见的套路有三种。',
+      trick,
+      trick.replace('第一种', '第二种'),
+      trick.replace('第一种', '第三种'),
+      '那普通人怎么快速判断？',
+      '看批准文号，别只看形容词。',
+    ].join('\n');
+    for (const platform of ['douyin', 'weixin'] as const) {
+      const variant = adaptBodyForPlatform(debunk, platform, '广告套路');
+      expect(variant.body).toContain('常常什么都没写清楚。');
+      expect(variant.body).not.toContain('常见的套路有三种');
+      expect(variant.body).not.toContain('那普通人怎么快速判断');
+      expect(variant.body).not.toContain('看批准文号，别只看形容词');
+      expect(variant.body).not.toContain('第一种套路是把研究机构');
+      expect(variant.body).toContain('你遇到过类似情况吗？评论区聊聊。');
+      expect(variant.body.length).toBeLessThanOrEqual(300);
+      const prose = proseOf(variant.body);
+      expect(prose.at(-1)).toMatch(/[。！？]$/);
+      expect(prose.at(-1)).not.toMatch(/有三种|怎么快速判断/);
+    }
+
+    for (const question of ['怎么辨别？', '该怎么避坑？', '为什么会这样？', '那普通人怎么快速判断？']) {
+      const boundary = [
+        'AI 生成：本文由人工智能生成',
+        '保健品广告里的国家级三个字，常常什么都没写清楚。',
+        question,
+        trick,
+        '看批准文号，别只看形容词。',
+      ].join('\n');
+      const variant = adaptBodyForPlatform(boundary, 'weixin', '广告套路');
+      expect(variant.body).toContain('常常什么都没写清楚。');
+      expect(variant.body).not.toContain(question.slice(0, -1));
+      expect(variant.body).not.toContain('看批准文号，别只看形容词');
+      expect(variant.body).toContain('你遇到过类似情况吗？评论区聊聊。');
+      expect(variant.body.length).toBeLessThanOrEqual(300);
+    }
+
+    const readerQuestion = [
+      'AI 生成：本文由人工智能生成',
+      '保健品广告里的国家级三个字，常常什么都没写清楚。',
+      '你中午一般怎么吃？',
+      trick,
+      '这句不该被跳着捡回来。',
+    ].join('\n');
+    const keptReader = adaptBodyForPlatform(readerQuestion, 'douyin', '午饭');
+    expect(keptReader.body).toContain('你中午一般怎么吃？');
+    expect(keptReader.body).not.toContain('这句不该被跳着捡回来');
+    expect(keptReader.body).not.toContain('你遇到过类似情况吗？评论区聊聊。');
+
+    const third = `${'第三，对照公开批件核对名称剂型和有效期不要只听销售口头承诺'.repeat(40)}。`;
+    const actions = [
+      'AI 生成：本文由人工智能生成',
+      '识别广告不能只听销售怎么说。',
+      '记住三个动作。',
+      '第一，先看批准文号是否写在包装上。',
+      '第二，再看适用人群和禁忌有没有写全。',
+      third,
+      '这三个动作花不了几分钟，但能挡掉大部分坑。',
+    ].join('\n');
+    const xhsActions = adaptBodyForPlatform(actions, 'xhs', '识别广告');
+    expect(xhsActions.body).toContain('记住三个动作。');
+    expect(xhsActions.body).toContain('第一，先看批准文号是否写在包装上。');
+    expect(xhsActions.body).toContain('第二，再看适用人群和禁忌有没有写全。');
+    expect(xhsActions.body.indexOf('第一，')).toBeLessThan(xhsActions.body.indexOf('第二，'));
+    expect(xhsActions.body).not.toContain('第三，');
+    expect(xhsActions.body).not.toContain('这三个动作花不了几分钟');
+    expect(xhsActions.body.length).toBeLessThanOrEqual(1000);
+    const actionProse = proseOf(xhsActions.body);
+    expect(actionProse.at(-1)).toBe('你遇到过类似情况吗？评论区聊聊。');
+    expect(actionProse.at(-2)).toBe('第二，再看适用人群和禁忌有没有写全。');
+
+    const openingTooLong = [
+      'AI 生成：本文由人工智能生成',
+      overBudget,
+      '温蜂蜜水在写字楼楼下就能买到。',
+      '二、为什么这个场景值得拍',
+      overBudget,
+      '这句不该被跳着捡回来。',
+    ].join('\n');
+    const picked = adaptBodyForPlatform(openingTooLong, 'douyin', '温蜂蜜水');
+    expect(picked.body).toContain('温蜂蜜水在写字楼楼下就能买到。');
+    expect(picked.body).not.toContain('这句不该被跳着捡回来');
+    expect(picked.body).not.toContain('为什么这个场景值得拍');
+    expect(picked.body.length).toBeLessThanOrEqual(300);
+  });
+
+  it('报数量的引导句和「第X件事」没有下文时从文末去掉，互动问句留下', () => {
+    expect(sanitizePublishableBody([
+      '午饭后先看动线。',
+      '第一件事是位置和动线。',
+    ].join('\n'))).toBe('午饭后先看动线。');
+
+    for (const intro of ['常见的套路有三种。', '记住三个动作。', '主要有以下几点。', '关键看这三点。', '总结下来有三条。', '有三种。']) {
+      expect(sanitizePublishableBody(`先看批准文号。\n${intro}`)).toBe('先看批准文号。');
+    }
+    expect(sanitizePublishableBody('先看清楚。\n我有两个苹果。')).toBe('先看清楚。\n我有两个苹果。');
+    expect(sanitizePublishableBody('你中午一般怎么吃？')).toBe('你中午一般怎么吃？');
+    expect(sanitizePublishableBody('你遇到过类似情况吗？评论区聊聊。')).toBe('你遇到过类似情况吗？评论区聊聊。');
+    expect(sanitizePublishableBody('午饭后要不要下楼走两步？')).toBe('午饭后要不要下楼走两步？');
+    expect(sanitizePublishableBody('第四点，教你几个当场能用的识别动作。')).toBe('第四点，教你几个当场能用的识别动作。');
+    const explained = '第一个关键是把插座留在桌下，汤面十分钟就能取。';
+    expect(sanitizePublishableBody(explained)).toBe(explained);
+  });
+
   it('国际版的规则版本说明是英文', () => {
     const previous = process.env.MARKET_REGION;
     process.env.MARKET_REGION = 'global';

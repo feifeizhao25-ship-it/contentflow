@@ -5,7 +5,8 @@
  * 标题从已生成的标题里挑选，去掉「抖音：」和「（抖音）」；不用脚本元描述当标题。
  * 正文按平台收成完整的一稿：开场、卖点、结尾互动、AI 标识。不在半句或分号列表中间截断。
  * 钩子、导语和小节标题各自换行。压缩后不以没有下文的小节标题收尾。
- * 「第X点」「第X个关键是」「首先/其次」这类引导句，后面没有解释时也删掉，不留下「认的什么？」这种残句。
+ * 「第X点」「第X件事」「第X个关键是」「首先/其次」这类引导句，后面没有解释时也删掉，不留下「认的什么？」这种残句。
+ * 已经收下正文后再放不下一句，就停，不跳到后面更短的句子。截断后的文末如果还在报数量，或问了还没回答的过渡问题，也删掉。
  * 模型写给编辑看的「发布前核对清单」不进入可发布正文。
  * 话题标签优先用模型标出的完整词，否则按词组提取，再过合规过滤。
  */
@@ -116,27 +117,63 @@ export function adaptTitleForPlatform(topic: string, body: string, platform: str
   return core || (global() ? 'Draft' : '待确认标题');
 }
 
-/** 开场句 + 完整卖点 + 结尾互动。放不下的整句丢掉，不在分号或半句处切开。引导句的解释放不下时，引导句也不留。 */
+/**
+ * 开场句 + 完整卖点 + 结尾互动。放不下的整句丢掉，不在分号或半句处切开。
+ * 已经有正文时，下一句放不下就停，不再跳去后面更短的句子。
+ * 开头还没有句子、第一句又超过预算时，改从后面第一句放得下的句子起。
+ * 停住以后去掉文末的引导句、报数量的句子，以及还没回答的过渡问句。
+ */
 function assembleComplete(sentences: string[], joiner: string, budget: number): { text: string; trimmed: boolean } {
-  const hasClosing = sentences.some((sentence) => !isOrphanFragment(sentence) && (/[？?]/.test(sentence) || /评论区|留言|点赞/.test(sentence)));
+  const hasClosing = sentences.some((sentence) => !isOrphanFragment(sentence)
+    && !isUnansweredTransition(sentence)
+    && (/[？?]/.test(sentence) || /评论区|留言|点赞/.test(sentence)));
   const closing = hasClosing ? '' : (global() ? 'What would you add?' : '你遇到过类似情况吗？评论区聊聊。');
   const pieces: string[] = [];
   const used = () => pieces.join(joiner).length;
   const reserve = closing ? joiner.length + closing.length : 0;
+  let stopped = false;
   for (let index = 0; index < sentences.length; index += 1) {
     const sentence = sentences[index];
-    if (isOrphanFragment(sentence) || sentence.length > budget) continue;
-    if (bareLeadInWithoutBody(sentence, sentences, index, pieces, budget, reserve, joiner)) continue;
+    if (isOrphanFragment(sentence)) continue;
     const add = (pieces.length ? joiner.length : 0) + sentence.length;
-    if (used() + add + reserve > budget) continue;
+    if (sentence.length > budget || used() + add + reserve > budget) {
+      if (pieces.length > 0) {
+        stopped = true;
+        break;
+      }
+      continue;
+    }
+    if (bareLeadInWithoutBody(sentence, sentences, index, pieces, budget, reserve, joiner)) continue;
     pieces.push(sentence);
   }
+  stripTrailingOpeners(pieces, stopped);
   if (closing) {
     const add = (pieces.length ? joiner.length : 0) + closing.length;
     if (used() + add <= budget) pieces.push(closing);
   }
   const kept = pieces.filter((piece) => sentences.includes(piece)).length;
-  return { text: pieces.join(joiner), trimmed: kept < sentences.length };
+  return { text: pieces.join(joiner), trimmed: kept < sentences.length || stopped };
+}
+
+/** 文末停在引导句、报数量或未回答的过渡问句上时，一直删到上一句完整正文。整篇只有这一句引导、而且没有被预算截断时留下。 */
+function stripTrailingOpeners(pieces: string[], stopped: boolean): void {
+  while (pieces.length) {
+    const last = pieces[pieces.length - 1];
+    if (isOrphanFragment(last)) {
+      pieces.pop();
+      continue;
+    }
+    if (isDanglingHeading(last) || isEnumerativeIntroducer(last)) {
+      if (pieces.length === 1 && !stopped) break;
+      pieces.pop();
+      continue;
+    }
+    if (stopped && isUnansweredTransition(last)) {
+      pieces.pop();
+      continue;
+    }
+    break;
+  }
 }
 
 /**
@@ -153,8 +190,9 @@ function bareLeadInWithoutBody(sentence: string, sentences: string[], index: num
     const next = sentences[cursor];
     if (!next || isOrphanFragment(next)) continue;
     if (isDanglingHeading(next)) break;
-    if (next.length > budget) continue;
-    if (joiner.length + next.length <= room) return false;
+    // 紧跟着的解释放不下时就停，不把更后面的短句当成这句引导的下文。
+    if (next.length > budget || joiner.length + next.length > room) break;
+    return false;
   }
   const siblings = sentences.some((other, otherIndex) => otherIndex !== index && !isOrphanFragment(other));
   return !(SENTENCE_END.test(sentence.trim()) && !siblings);
@@ -217,8 +255,10 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
 const CHECKLIST_HEADING = /^(?:#{1,6}\s*)?(?:[一二三四五六七八九十]{1,3}、\s*)?(?:发布前核对清单|发布前检查清单|自查清单|评论区置顶内容核对)/;
 const META_CHECKLIST = /(?:是否未编造平台规则|宣称已通过合规审核|未编造平台规则或宣称已通过合规)/;
 const DANGLING_HEADING = /^(?:#{1,6}\s+\S.*|[一二三四五六七八九十]{1,3}、\S{1,40}|【[^】\n]{1,40}】)$/;
-/** 「第一个关键是…」「第四点，…」「第三步…」。分隔符后面才算引导，避免把「第一点五毫升」当成标题。 */
-const POINT_MARKER = /^第[一二三四五六七八九十百千两\d]+(?:个(?:关键|重点|要点|步骤|原因|问题|方法|建议|细节|提醒|误区|坑)|点|步|条|招)/;
+/** 「第一个关键是…」「第一件事是…」「第四点，…」「第三步…」。分隔符后面才算引导，避免把「第一点五毫升」当成标题。 */
+const POINT_MARKER = /^第[一二三四五六七八九十百千两\d]+(?:件(?:事)?|项|种|类|方面|步|条|招|点|个(?:关键|重点|要点|步骤|原因|问题|方法|建议|细节|提醒|误区|坑|事))/;
+/** 「常见的套路有三种。」「记住三个动作。」「主要有以下几点。」整句只是在报数量。 */
+const ENUMERATIVE_INTRO = /^(?:常见的?.{0,8}有|记住了?|主要有以下|主要有|以下有?|总结(?:下来)?有|关键看这|看这|一共有|有)[一二三四五六七八九十两几\d]+(?:个动作|个方法|个套路|个步骤|个要点|个误区|个坑|种|点|条|步|招|项|类|方面)$/;
 const SENTENCE_END = /[。！？!?]["”」』']?$|[.!?]["”」』']?$/;
 const SYNTHETIC_CLOSING = /^(?:你遇到过类似情况吗？评论区聊聊。|What would you add\?)$/;
 const QUOTED_SPAN = /[“"「『][^”"」』]*[”"」』]/g;
@@ -260,12 +300,45 @@ function isPointOrDiscourseLeadIn(line: string): boolean {
   return !/[，,；;]/.test(bare);
 }
 
+/** 整句只是在告诉读者「下面有几条」，条目本身还没出现。带了解释分句的不删。 */
+function isEnumerativeIntroducer(line: string): boolean {
+  const core = line.trim().replace(/[。！？!?]+["”」』']?$/g, '').trim();
+  if (!core || /[，,；;：:]/.test(core)) return false;
+  if ([...core].length > 24) return false;
+  return ENUMERATIVE_INTRO.test(core);
+}
+
 function isDanglingHeading(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed || isProtectedLine(trimmed)) return false;
-  if (isPointOrDiscourseLeadIn(trimmed)) return true;
+  if (isPointOrDiscourseLeadIn(trimmed) || isEnumerativeIntroducer(trimmed)) return true;
   if (SENTENCE_END.test(trimmed)) return false;
   return DANGLING_HEADING.test(trimmed);
+}
+
+/** 对读者发问、请人留言的收束句。截断时留下，不当成没写完的过渡。 */
+function isReaderEngagement(sentence: string): boolean {
+  const trimmed = sentence.trim();
+  if (!trimmed) return false;
+  if (SYNTHETIC_CLOSING.test(trimmed)) return true;
+  if (/评论区|留言|点赞|聊聊/.test(trimmed)) return true;
+  if (/你/.test(trimmed) && /[？?]/.test(trimmed)) return true;
+  return false;
+}
+
+/**
+ * 截断边界上还没回答的过渡问句，例如「那普通人怎么快速判断？」「为什么会这样？」。
+ * 对读者的互动问句不算。
+ */
+function isUnansweredTransition(sentence: string): boolean {
+  const trimmed = sentence.trim();
+  if (!trimmed || isProtectedLine(trimmed) || SYNTHETIC_CLOSING.test(trimmed) || isReaderEngagement(trimmed)) return false;
+  if (isOrphanFragment(trimmed)) return false;
+  if (!/[？?]["”」』']?$/.test(trimmed)) return false;
+  const core = trimmed.replace(/[？?]+["”」』']?$/g, '').replace(/[呢啊呀吧]$/g, '').trim();
+  if (!core || /[，,；;：:。！!]/.test(core)) return false;
+  if ([...core].length > 18) return false;
+  return /(?:怎么|如何|为什么|为何|为啥|怎样|咋|该怎么)/.test(core);
 }
 
 /** 「认的什么？」这种从长句里切断的残片。完整的短问句不在这里。 */
@@ -306,7 +379,7 @@ function hasEarlierSentence(lines: string[], index: number): boolean {
  * 去掉没有下文的小节标题和文末残句。
  * 整篇只有一句完整正文时保留，避免把单句说明清空。
  */
-function cleanAudienceLines(lines: string[], preserveSoleLeadIn: boolean): string[] {
+function cleanAudienceLines(lines: string[], preserveSoleLeadIn: boolean, truncated = false): string[] {
   let completeLeads = 0;
   let prose = 0;
   for (const line of lines) {
@@ -328,7 +401,8 @@ function cleanAudienceLines(lines: string[], preserveSoleLeadIn: boolean): strin
       continue;
     }
     const next = nextMeaningful(lines, index + 1);
-    const tailStop = !next || isDanglingHeading(next) || SYNTHETIC_CLOSING.test(next) || isProtectedLine(next);
+    const nextIsUnanswered = truncated && !!next && isUnansweredTransition(next);
+    const tailStop = !next || isDanglingHeading(next) || nextIsUnanswered || SYNTHETIC_CLOSING.test(next) || isProtectedLine(next);
     if (isOrphanFragment(trimmed)) continue;
     if (isDanglingHeading(trimmed)) {
       if (preserve && SENTENCE_END.test(trimmed)) {
@@ -339,6 +413,7 @@ function cleanAudienceLines(lines: string[], preserveSoleLeadIn: boolean): strin
       kept.push(line);
       continue;
     }
+    if (truncated && isUnansweredTransition(trimmed) && tailStop && hasEarlierSentence(lines, index)) continue;
     const cutOff = !SENTENCE_END.test(trimmed) && !isProtectedLine(trimmed) && !SYNTHETIC_CLOSING.test(trimmed);
     if (cutOff && tailStop && hasEarlierSentence(lines, index)) continue;
     kept.push(line);
@@ -482,7 +557,7 @@ function clipToSentence(text: string, limit: number): string {
   while ((match = re.exec(window))) last = match.index;
   if (last < 0) return '';
   const clipped = window.slice(0, last + 1).trim();
-  return cleanAudienceLines(clipped.split('\n'), false).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return cleanAudienceLines(clipped.split('\n'), false, true).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function adaptForPlatforms(body: string, platforms: string[] = [], topic = '', adLabel = '', options: AdaptOptions = {}): PlatformVariant[] {
