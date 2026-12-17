@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Optional, Param, Post, Put, Request, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { GrowthService } from './growth.service';
 import { GrowthTrafficService } from './growth-traffic.service';
@@ -8,6 +8,8 @@ import { skillById } from './skills/catalog';
 import { ResourceType, UsageService } from '../system/usage.service';
 import { quotaExceededException } from '../../common/quota-error';
 import { publicSignupSourceOptions } from './signup-source/signup-source';
+import { CatalogReviewService } from '../catalog-review/catalog-review.service';
+import { applyPublicSkillReview } from '../catalog-review/review-state';
 
 @ApiTags('growth')
 @Controller('growth')
@@ -19,6 +21,7 @@ export class GrowthController {
     private readonly traffic: GrowthTrafficService,
     private readonly home: HomeService,
     private readonly usage: UsageService,
+    @Optional() private readonly catalogReview?: CatalogReviewService,
   ) {}
 
   @Get('plan')
@@ -39,8 +42,11 @@ export class GrowthController {
 
   @Get('skills')
   @ApiOperation({ summary: '流量技能目录' })
-  listSkills() {
-    return { skills: this.traffic.listSkills() };
+  async listSkills() {
+    const skills = this.traffic.listSkills();
+    if (!this.catalogReview) return { skills };
+    const approved = await this.catalogReview.approvedReviewDates('skill');
+    return { skills: skills.map((skill) => applyPublicSkillReview(skill, approved.get(skill.id))) };
   }
 
   @Post('skills/:id/draft')

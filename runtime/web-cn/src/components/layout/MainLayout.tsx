@@ -28,6 +28,7 @@ import { authedChromeAllowed } from '@/lib/public-session';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import clsx from 'clsx';
+import { isWorkspaceAdmin } from '@/lib/catalog-review';
 import { PRIMARY_NAV } from './primary-nav';
 import { FilingFooter } from './FilingFooter';
 import { CommandPalette } from './CommandPalette';
@@ -252,6 +253,19 @@ export default function MainLayout({ children }: MainLayoutProps) {
                     >
                         {sidebarCollapsed ? "规" : "规则库"}
                     </Link>
+                    {isWorkspaceAdmin(user?.role) ? (
+                        <Link
+                            href="/admin/review"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={clsx(
+                                "mx-3 mb-3 rounded-lg px-3 py-2 text-sm font-medium",
+                                sidebarCollapsed && "px-1 text-center",
+                                isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
+                            )}
+                        >
+                            {sidebarCollapsed ? "审" : "人工审核"}
+                        </Link>
+                    ) : null}
                 </div>
 
                 {/* 底部会员信息 */}

@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Input, Select, Tag } from 'antd';
 import data from '@/data/rule-library.json';
 import { ForYouSection } from '@/components/library/ForYouSection';
-import { BADGE_TEXT, OFFLINE_NOTE, libraryApi, offlineEntries, tryLoad, type LiveEntry } from '@/lib/library-live';
+import { formatReviewDate, humanReviewView, publicReviewCounts } from '@/lib/catalog-review';
+import { BADGE_TEXT, OFFLINE_NOTE, libraryApi, offlineEntries, tryLoad, type HumanReviewSummary, type LiveEntry } from '@/lib/library-live';
 import {
     SHOW_PENDING_LIBRARY,
     STATUS_COLOR,
@@ -24,12 +25,14 @@ export default function RulesPage() {
     const [status, setStatus] = useState<string | undefined>(undefined);
 
     const [live, setLive] = useState<LiveEntry[] | null>(null);
+    const [summary, setSummary] = useState<HumanReviewSummary | null>(null);
     const [loaded, setLoaded] = useState(false);
     useEffect(() => {
         let alive = true;
         void tryLoad(() => libraryApi.entries()).then((r) => {
             if (!alive) return;
             setLive(r ? r.entries : null);
+            setSummary(r?.human_review_summary ?? null);
             setLoaded(true);
         });
         return () => {
@@ -37,6 +40,7 @@ export default function RulesPage() {
         };
     }, []);
     const offline = loaded && live === null;
+    const reviewCounts = publicReviewCounts(summary);
     // 没拿到服务端结论之前不显示任何条目，避免先闪出可能已经过期的内容
     const all = useMemo<LiveEntry[]>(() => (live ?? (offline ? offlineEntries(library.entries, SHOW_PENDING_LIBRARY) : [])), [live, offline]);
     const categories = useMemo(() => categoriesOf(all), [all]);
@@ -47,6 +51,10 @@ export default function RulesPage() {
             <h1 className="text-3xl font-black">平台与法规规则库</h1>
             <p className="text-zinc-500 mt-2">
                 发内容前先看一眼：广告怎么标、直播间哪些话不能说、健康类内容有哪些红线。每一条都写明出处、文号、状态和读取日期，点进去可以看原文链接。
+            </p>
+            <p className="mt-3 text-sm text-zinc-600">
+                人工审核状态以审核记录为准：没有人工通过的条目是待审核；通过后显示已通过人工审核和复核日期。
+                {reviewCounts ? ` 当前记录：${reviewCounts.pending} 条待审核，${reviewCounts.approved} 条已通过人工审核。` : ''}
             </p>
 
             {SHOW_PENDING_LIBRARY && (
@@ -134,6 +142,16 @@ export default function RulesPage() {
     );
 }
 
+function HumanReviewTag({ entry }: { entry: LiveEntry }) {
+    const review = humanReviewView(entry);
+    return (
+        <>
+            <Tag color={review.label === '已通过人工审核' ? 'green' : 'gold'} data-testid="human-review-tag">{review.label}</Tag>
+            {review.date ? <span className="text-xs text-zinc-500">复核日期 {formatReviewDate(review.date)}</span> : null}
+        </>
+    );
+}
+
 function RuleCard({ entry }: { entry: LiveEntry }) {
     const d = entry.display;
     return (
@@ -141,7 +159,7 @@ function RuleCard({ entry }: { entry: LiveEntry }) {
             <div className="flex flex-wrap items-center gap-2">
                 <Tag color="geekblue">{entry.category}</Tag>
                 <Tag color={STATUS_COLOR[entry.status]}>{entry.status}</Tag>
-                {entry.review_status === '待审核' && <Tag color="gold">待审核</Tag>}
+                <HumanReviewTag entry={entry} />
                 {entry.badge && (
                     <Tag color={entry.badge === 'updated' ? 'volcano' : 'green'} data-testid="rule-badge">
                         {BADGE_TEXT[entry.badge]}

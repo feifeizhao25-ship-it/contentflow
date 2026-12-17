@@ -36,7 +36,19 @@ export interface LiveDisplay {
     updated_on: string | null;
 }
 
-export type LiveEntry = RuleEntry & { display?: LiveDisplay; badge?: 'new' | 'updated' };
+export interface HumanReviewSummary {
+    total: number;
+    pending: number;
+    approved: number;
+    changes_requested: number;
+}
+
+export type LiveEntry = RuleEntry & {
+    display?: LiveDisplay;
+    badge?: 'new' | 'updated';
+    human_review_status?: '待审核' | '已通过人工审核' | null;
+    human_reviewed_at?: string | null;
+};
 
 export interface FeedItem {
     id: string;
@@ -95,7 +107,7 @@ export function offlineEntries(bundled: RuleEntry[], showPending: boolean): Live
 }
 
 export const libraryApi = {
-    entries: () => apiClient.get<{ entries: LiveEntry[]; personalized: boolean }>('/library/entries', { redirectOn401: false }),
+    entries: () => apiClient.get<{ entries: LiveEntry[]; personalized: boolean; human_review_summary?: HumanReviewSummary }>('/library/entries', { redirectOn401: false }),
     entry: (id: string) => apiClient.get<LiveEntry>(`/library/entries/${encodeURIComponent(id)}`, { redirectOn401: false }),
     feed: () => apiClient.get<FeedResponse>('/library/feed', { redirectOn401: false }),
     homeCard: () => apiClient.get<{ card: HomeCardData | null }>('/library/home-card', { redirectOn401: false }),
