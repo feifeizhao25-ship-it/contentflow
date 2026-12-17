@@ -50,7 +50,7 @@ export class BillingService {
     const plan = CN_PLANS.find((item) => item.id === input.planId);
     if (!plan || plan.id === 'free' || plan.custom) {
       throw new BadRequestException(input.planId === 'enterprise'
-        ? '商务版已退出在售，不能在线开通'
+        ? '企业定制版需联系顾问签约开通，暂不支持在线直接下单'
         : '该套餐不能通过自助订单购买');
     }
     if (plan.quotaStatus === 'unconfirmed') {

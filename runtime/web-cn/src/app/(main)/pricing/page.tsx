@@ -128,11 +128,12 @@ function PricingContent() {
         id: plan.id,
         name: plan.name,
         price: isYearly ? plan.priceYearlyCny : plan.priceMonthlyCny,
+        priceYearlyCny: plan.priceYearlyCny,
         description: plan.custom ? '按团队规模与服务范围报价' : plan.id === 'team' ? '给小团队一起改稿、一起发' : plan.id === 'free' ? '先试用，额度用完再看要不要升级' : '给一个人日常发内容',
         features: (Array.isArray(plan.features) ? plan.features.map(String) : []) as string[],
         comingSoon: comingSoonFor(String(plan.id)),
         icon: plan.id === 'enterprise' ? <CrownFilled aria-hidden /> : plan.id === 'team' ? <SafetyCertificateOutlined aria-hidden /> : plan.id === 'pro' ? <ThunderboltFilled aria-hidden /> : <RocketFilled aria-hidden />,
-        buttonText: plan.id === 'free' ? '免费使用' : (plan.quotaStatus === 'unconfirmed' || (plan.quotaStatus == null && plan.id === 'enterprise')) ? '联系我们' : plan.custom ? '联系商务顾问' : '立即开通',
+        buttonText: plan.id === 'free' ? '免费使用' : plan.id === 'enterprise' ? '联系顾问' : (plan.quotaStatus === 'unconfirmed') ? '联系顾问' : plan.custom ? '联系商务顾问' : '立即开通',
         custom: Boolean(plan.custom),
         highlight: plan.id === 'pro',
         disabled: plan.id === 'free' || plan.quotaStatus === 'unconfirmed' || (plan.quotaStatus == null && plan.id === 'enterprise'),
@@ -334,7 +335,7 @@ function PricingContent() {
                         <Radio.Button value="yearly">按年付费</Radio.Button>
                     </Radio.Group>
                 </div>
-                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。企业定制版按年 ¥29,990 起，联系商务。专业版每月 30 创作点，5 秒 AI 视频尚未开通。</p>
+                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。企业定制版 ¥29,990/年起，联系顾问。专业版每月包含 30 创作点；5 秒 AI 视频按创作点计费，模型尚未配置。</p>
 
                 {/* Plans Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch mb-4">
@@ -346,7 +347,10 @@ function PricingContent() {
                             </Button>
                         </div>
                     )}
-                    {displayedPlans.map((plan) => (
+                    {displayedPlans.map((plan) => {
+                        const enterprise = plan.id === 'enterprise';
+                        const shown = enterprise ? plan.priceYearlyCny : plan.price;
+                        return (
                         <motion.div
                             key={plan.id}
                             whileHover={{ y: -8 }}
@@ -373,8 +377,8 @@ function PricingContent() {
 
                             <div className="mb-8 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50">
                                 <div className="flex items-baseline gap-1">
-                                    <span className="text-4xl font-black tracking-tight">{plan.price == null ? '按需报价' : `¥${plan.price}`}</span>
-                                    <span className="text-zinc-700 font-medium">{isYearly ? '/年' : '/月'}</span>
+                                    <span className="text-4xl font-black tracking-tight">{shown == null ? '按需报价' : `¥${shown.toLocaleString('zh-CN')}`}</span>
+                                    <span className="text-zinc-700 font-medium">{enterprise ? '/年起' : (isYearly ? '/年' : '/月')}</span>
                                 </div>
                                 {plan.credits && (
                                     <div className="mt-2 text-xs font-bold text-indigo-600 flex items-center gap-1">
@@ -415,7 +419,8 @@ function PricingContent() {
                                 {loadingPlan === plan.id ? '处理中...' : plan.buttonText}
                             </Button>
                         </motion.div>
-                    ))}
+                        );
+                    })}
 
                 </div>
                 <p className="mb-4 text-xs text-zinc-700">不登录也可以看价格。套餐到期的当时起，账号数、每月发布条数、生成额度和存储按免费版额度。设置页和订阅接口使用同一组数字，不会一边显示付费额度、一边按免费额度拦截。</p>

@@ -39,7 +39,7 @@ describe('BillingService', () => {
     const db = prisma();
     await expect(new BillingService(db).createOrder('tenant-1', {
       planId: 'enterprise', billingCycle: 'yearly', paymentMethod: 'bank_transfer',
-    }, 'enterprise-123456')).rejects.toThrow('不能在线开通');
+    }, 'enterprise-123456')).rejects.toThrow('企业定制版需联系顾问签约开通，暂不支持在线直接下单');
     expect(db.paymentOrder.create).not.toHaveBeenCalled();
   });
 
@@ -79,7 +79,7 @@ describe('BillingService', () => {
     const db = prisma();
     await expect(new BillingService(db).createOrder('tenant-1', {
       planId: 'enterprise', billingCycle: 'monthly', paymentMethod: 'alipay',
-    }, 'intent-enterprise')).rejects.toThrow('不能在线开通');
+    }, 'intent-enterprise')).rejects.toThrow('企业定制版需联系顾问签约开通，暂不支持在线直接下单');
     expect(db.paymentOrder.create).not.toHaveBeenCalled();
   });
 

@@ -1,3 +1,5 @@
+import { apiErrorText } from './api-error';
+
 /**
  * 国内版朗读不请求 openai、azure、elevenlabs。
  * 选哪家境内语音服务、要不要付费，见 docs/grok_review_20261124/语音服务草稿.md，默认不接。
@@ -18,6 +20,13 @@ export const FOREIGN_TTS_BLOCKED = [
 /** 境内朗读走 API 的 MiniMax 语音合成（主人 2026-12-12 决定）。未配置密钥时接口返回 503「朗读服务未开通」，界面落到浏览器语音或提示。 */
 export const CN_TTS_ROUTES = ['/api/v1/ai/tts'] as const;
 
+export const TTS_VOICE_OPTIONS = [
+  { id: 'neutral-female', label: '中性女声' },
+  { id: 'neutral-male', label: '中性男声' },
+] as const;
+
+export type TtsVoiceId = (typeof TTS_VOICE_OPTIONS)[number]['id'];
+
 export const voiceLabelsZh = {
   mic: '语音输入',
   listening: '正在听，再点停止',
@@ -37,14 +46,24 @@ export const voiceLabelsZh = {
 export type SpeechPlan =
   | { source: 'tts-route'; route: string; audio: ArrayBuffer; contentType: string }
   | { source: 'browser' }
-  | { source: 'unavailable' };
+  | { source: 'unavailable'; message?: string };
 
 type FetchLike = (url: string, init: RequestInit) => Promise<{
   ok: boolean;
   status: number;
   headers: { get(name: string): string | null };
   arrayBuffer(): Promise<ArrayBuffer>;
+  text?: () => Promise<string>;
 }>;
+
+async function apiErrorMessage(response: { text?: () => Promise<string> }): Promise<string> {
+  if (!response.text) return '';
+  try {
+    return apiErrorText(JSON.parse(await response.text())) || '';
+  } catch {
+    return '';
+  }
+}
 
 /** 把识别结果接在已有文字后面，不覆盖已经写好的内容。 */
 export function joinVoiceText(base: string, spoken: string): string {
@@ -114,9 +133,11 @@ export async function resolveSpeechSource(options: {
   routes: readonly string[];
   fetchImpl: FetchLike;
   browserAvailable: boolean;
+  voice?: TtsVoiceId;
 }): Promise<SpeechPlan> {
   const text = prepareSpeechText(options.text);
   if (!text) return { source: 'unavailable' };
+  const voice = options.voice === 'neutral-male' ? 'neutral-male' : 'neutral-female';
   for (const route of options.routes) {
     if ((FOREIGN_TTS_BLOCKED as readonly string[]).includes(route)) continue;
     try {
@@ -124,12 +145,14 @@ export async function resolveSpeechSource(options: {
         method: 'POST',
         credentials: 'include',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, language: options.language }),
+        body: JSON.stringify({ text, language: options.language, voice }),
       });
       const type = response.headers.get('content-type') || '';
       if (response.ok && type.startsWith('audio/')) {
         return { source: 'tts-route', route, audio: await response.arrayBuffer(), contentType: type };
       }
+      const message = await apiErrorMessage(response);
+      if (/额度已用完|朗读字数/.test(message)) return { source: 'unavailable', message };
     } catch {
       // 下一条路由，最后才落到浏览器。
     }

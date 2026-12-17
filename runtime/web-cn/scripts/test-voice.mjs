@@ -133,6 +133,37 @@ await check('朗读前去掉显式标识和 Markdown，不改调用方原文', (
   assert.match(read('src/components/voice/VoiceControls.tsx'), /prepareSpeechText\(text\)/);
 });
 
+await check('额度用完时显示接口原文，并按所选音色请求', async () => {
+  const quota = '本月朗读字数额度已用完，可升级套餐，或等下月恢复';
+  const calls = [];
+  const plan = await resolveSpeechSource({
+    text: '台灯教程',
+    language: 'zh-CN',
+    routes: ['/api/v1/ai/tts'],
+    browserAvailable: false,
+    voice: 'neutral-male',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return {
+        ok: false,
+        status: 400,
+        headers: { get: () => 'application/json' },
+        arrayBuffer: async () => new ArrayBuffer(0),
+        text: async () => JSON.stringify({ error: { message: quota } }),
+      };
+    },
+  });
+  assert.equal(plan.source, 'unavailable');
+  assert.equal(plan.message, quota);
+  assert.equal(calls[0].body.voice, 'neutral-male');
+  const voices = read('src/lib/voice-speech.ts');
+  assert.match(voices, /中性女声/);
+  assert.match(voices, /中性男声/);
+  assert.match(voices, /female-shaonv|neutral-female/);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /朗读音色/);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /TTS_VOICE_OPTIONS/);
+});
+
 await check('没有中文语音时给出中文说明', () => {
   assert.equal(hasChineseVoice([]), false);
   assert.equal(hasChineseVoice([{ lang: 'en-US', name: 'Samantha' }]), false);
