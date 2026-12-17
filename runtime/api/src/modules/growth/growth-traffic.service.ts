@@ -22,6 +22,7 @@ export class GrowthTrafficService {
       audience: skill.audience,
       title: skill.title,
       summary: skill.summary,
+      review_status: '待审核' as const,
     }));
   }
 

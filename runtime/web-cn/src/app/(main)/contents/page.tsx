@@ -778,7 +778,26 @@ function ContentsContent() {
                 onOk={() => void createManualTasks()}
                 onCancel={() => setManualFor(null)}
                 style={{ maxWidth: 'calc(100vw - 32px)' }}
+                styles={{ body: { maxHeight: 'calc(100vh - 180px)', overflowY: 'auto' } }}
             >
+                <div role="group" aria-label="发布平台" className="mb-4 flex flex-wrap gap-x-3 gap-y-2">
+                    {MANUAL_PLATFORMS.map((platform) => (
+                        <Checkbox
+                            key={platform.id}
+                            checked={manualPlatforms.includes(platform.id)}
+                            onChange={(event) => {
+                                const on = event.target.checked;
+                                setManualPlatforms((current) => (
+                                    on
+                                        ? (current.includes(platform.id) ? current : [...current, platform.id])
+                                        : current.filter((id) => id !== platform.id)
+                                ));
+                            }}
+                        >
+                            <span aria-hidden="true">{platform.icon} </span>{platform.name}
+                        </Checkbox>
+                    ))}
+                </div>
                 <Alert type="info" showIcon className="mb-4" message={PUBLISH_CHANNEL_NOTICE} />
                 <ul className="mb-3 list-disc pl-5 text-sm text-zinc-700">
                     {PRE_PUBLISH_CHECKLIST.map((item) => <li key={item.id}>{item.label}：{item.detail}</li>)}
@@ -790,11 +809,6 @@ function ContentsContent() {
                     </Checkbox>
                 )}
                 {publishError && <p className="mt-2 text-sm text-red-600" role="alert">{publishError}</p>}
-                <Checkbox.Group
-                    value={manualPlatforms}
-                    onChange={(v) => setManualPlatforms(v as string[])}
-                    options={MANUAL_PLATFORMS.map((p) => ({ label: `${p.icon} ${p.name}`, value: p.id }))}
-                />
             </Modal>
 
             <Modal open={versionFor !== null} title="版本历史" onCancel={() => setVersionFor(null)} footer={null} width={720}>

@@ -15,14 +15,12 @@ const PASSWORD = 'UiTest-2026';
 
 type StepResult = { name: string; ok: boolean; detail?: string };
 
-async function checkWhenStable(dialog: Locator, name: string) {
-  const box = dialog.getByRole('checkbox', { name });
+async function checkPlatform(dialog: Locator, name: string) {
+  const box = dialog.getByRole('checkbox', { name, exact: true });
   await expect(box).toBeVisible();
   await expect(box).toBeEnabled();
-  await expect(async () => {
-    if (!(await box.isChecked())) await box.check();
-    await expect(box).toBeChecked();
-  }).toPass({ timeout: 8_000 });
+  await box.check();
+  await expect(box).toBeChecked();
 }
 
 function shotDir() {
@@ -99,7 +97,7 @@ async function openPage(page: Page, path: string) {
   );
 }
 
-async function createApproved(page: Page, title: string, body: string) {
+async function submitDraft(page: Page, title: string, body: string) {
   await openPage(page, '/contents');
   await page.getByRole('button', { name: '新建内容' }).click();
   const dialog = page.getByRole('dialog');
@@ -114,10 +112,40 @@ async function createApproved(page: Page, title: string, body: string) {
   await page.getByRole('button', { name: '提交审核' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '提交审核' }).click();
   await expect(page.getByRole('button', { name: '确认可发布' })).toBeVisible();
+}
+
+async function contentIdByTitle(page: Page, title: string): Promise<string> {
+  const response = await page.request.get(`/api/v1/contents?pageSize=100&keyword=${encodeURIComponent(title)}`);
+  const body = await response.json();
+  const rows = body?.data?.contents ?? body?.contents ?? [];
+  const row = rows.find((item: { title?: string; id?: string }) => item.title === title);
+  if (!row?.id) throw new Error(`没有找到《${title}》`);
+  return row.id;
+}
+
+/** 拦截用语不能自行确认：按钮保持禁用，接口同样拒绝。 */
+async function expectSelfConfirmBlocked(page: Page, title: string) {
   await page.getByRole('button', { name: '确认可发布' }).click();
   const confirm = page.getByRole('dialog');
-  await confirm.getByText('我已自行检查').click();
-  await confirm.getByRole('button', { name: '确认可以发布' }).click();
+  await confirm.getByRole('checkbox', { name: /我已自行检查/ }).check();
+  await expect(confirm.getByText('拦截项')).toBeVisible();
+  await expect(confirm.getByRole('button', { name: '确认可以发布' })).toBeDisabled();
+  const id = await contentIdByTitle(page, title);
+  const denied = await page.request.post(`/api/v1/contents/${id}/self-confirm`, { data: { confirm: true } });
+  expect(denied.ok()).toBe(false);
+  expect(denied.status()).toBeGreaterThanOrEqual(400);
+  await confirm.getByRole('button', { name: '取消' }).click();
+  await expect(confirm).toBeHidden();
+}
+
+async function createApproved(page: Page, title: string, body: string) {
+  await submitDraft(page, title, body);
+  await page.getByRole('button', { name: '确认可发布' }).click();
+  const confirm = page.getByRole('dialog');
+  await confirm.getByRole('checkbox', { name: /我已自行检查/ }).check();
+  const allow = confirm.getByRole('button', { name: '确认可以发布' });
+  await expect(allow).toBeEnabled();
+  await allow.click();
   await expect(page.getByRole('button', { name: /^发\s*布$/ })).toBeVisible();
 }
 
@@ -225,7 +253,7 @@ test('国内版主要流程', async ({ page }, info) => {
     await expect(dialog.getByTestId('compliance-disclaimer')).toContainText('这不是法律意见');
     await shot(page, info, 'compliance-clear');
     for (const name of ['视频号', '抖音', 'B站', '微博']) {
-      await checkWhenStable(dialog, name);
+      await checkPlatform(dialog, name);
     }
     await dialog.getByRole('button', { name: '创建人工发布任务' }).click();
     await page.waitForURL('**/publish**');
@@ -233,14 +261,21 @@ test('国内版主要流程', async ({ page }, info) => {
       await expect(page.getByText(name).first()).toBeVisible();
     }
     await shot(page, info, 'manual-publish-five');
-    await page.getByRole('button', { name: '复制文案' }).first().click();
+    await page.getByRole('button', { name: '复制素材包' }).first().click();
     await page.getByRole('button', { name: '我已手动发布' }).first().click();
     await page.getByRole('dialog').getByRole('button', { name: '确认已发布' }).click();
     await expect(page.getByText('已人工发布').first()).toBeVisible();
     await shot(page, info, 'manual-publish-confirmed');
 
-    await createApproved(page, '绝对化用语', '这款产品是国家级最佳选择。');
-    await page.getByRole('button', { name: /^发\s*布$/ }).click();
+    await submitDraft(page, '绝对化用语', '这款产品是国家级最佳选择。');
+    await expectSelfConfirmBlocked(page, '绝对化用语');
+    psql(`UPDATE "Content" SET status = 'approved' WHERE tenant_id = '${id}' AND title = '绝对化用语'`);
+    await openPage(page, '/contents');
+    await page.getByPlaceholder('搜索标题或正文').fill('绝对化用语');
+    await page.getByPlaceholder('搜索标题或正文').press('Enter');
+    const blockedRow = page.getByRole('row').filter({ hasText: '绝对化用语' });
+    await expect(blockedRow).toBeVisible();
+    await blockedRow.getByRole('button', { name: /^发\s*布$/ }).click();
     dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('compliance-result')).toHaveAttribute('data-level', 'violation');
     await expect(dialog.getByTestId('compliance-disclaimer')).toContainText('这不是法律意见');
@@ -301,7 +336,7 @@ test('国内版主要流程', async ({ page }, info) => {
 
   await run('quota-exhausted', async () => {
     const id = await tenantId(page);
-    psql(`UPDATE "Tenant" SET limits = jsonb_set(COALESCE(limits::jsonb, '{}'::jsonb), '{max_ai_tokens_monthly}', '1') WHERE id = '${id}'`);
+    psql(`UPDATE "Tenant" SET plan = 'free', plan_expires_at = NULL, limits = jsonb_set(COALESCE(limits::jsonb, '{}'::jsonb) - 'cnProTrial', '{max_ai_tokens_monthly}', '1') WHERE id = '${id}'`);
     await openPage(page, '/studio');
     await expect(page.getByTestId('ai-allowance')).toContainText('已用完');
     await shot(page, info, 'quota-exhausted');
