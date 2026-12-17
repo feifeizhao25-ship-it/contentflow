@@ -177,6 +177,8 @@ const TEAM_ACTION: Record<string, string> = {
   'content.annotation': '添加了批注',
   'content.created': '写了一篇内容',
   'publish.created': '创建了发布任务',
+  'publish.manual_done': '记下了手动发布',
+  'engagement.recorded': '填写了互动数据',
   'compliance.check': '做了合规检查',
 };
 
@@ -192,7 +194,7 @@ export function buildTeamHome(input: {
   pendingCount: number;
   pending: Array<{ id?: unknown; title?: unknown }>;
   members: Array<{ name?: unknown; role?: unknown }>;
-  activity: Array<{ id?: unknown; action?: unknown; user_name?: unknown; detail?: unknown }>;
+  activity: Array<{ id?: unknown; action?: unknown; user_name?: unknown; detail?: unknown; platform?: unknown }>;
 }): TeamHome {
   const pending = pendingItems(input.pending);
   const members = (input.members ?? []).slice(0, 8).map((row) => {
@@ -204,9 +206,11 @@ export function buildTeamHome(input: {
     const id = typeof row?.id === 'string' ? row.id : '';
     if (!id) return [];
     const action = TEAM_ACTION[String(row?.action ?? '')] ?? '记录了一条操作';
+    const platform = typeof row?.platform === 'string' ? row.platform.trim() : '';
+    const named = platform ? `${action}（${platform}）` : action;
     const name = typeof row?.user_name === 'string' ? row.user_name.trim() : '';
     const detail = typeof row?.detail === 'string' ? row.detail.trim().slice(0, 40) : '';
-    const who = name ? `${name} ${action}` : action;
+    const who = name ? `${name} ${named}` : named;
     return [{ id, text: detail ? `${who}：${detail}` : who }];
   });
   return { pending_review: input.pendingCount, pending, members, activity };

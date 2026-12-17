@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
 import { labelAiGeneratedText } from "../../common/ai-content-label";
+import { evaluateDomesticContent } from "../../common/domestic-content-compliance";
 import { normalizePaging } from "../../common/pagination";
 
 /** 能审核内容的角色。JwtStrategy 每次请求都以数据库里当前的角色为准。 */
@@ -564,6 +565,13 @@ export class ContentService {
     const content = await this.prisma.content.findFirst({ where: { id, tenant_id: tenantId } });
     if (!content || content.status !== "pending_review") {
       throw new NotFoundException("没有待审核的内容，请先提交审核");
+    }
+    if (process.env.MARKET_REGION !== "global") {
+      const checked = evaluateDomesticContent(`${content.title ?? ""}\n${content.body ?? ""}`);
+      if (checked.level === "violation") {
+        const terms = checked.hits.filter((hit) => hit.severity === "block").flatMap((hit) => hit.matchedTerms).slice(0, 3);
+        throw new BadRequestException(`正文里还有拦截项${terms.length ? `（${terms.join("、")}）` : ""}，请先修改后再自行确认。这不是法律意见。`);
+      }
     }
     const note = typeof data.note === "string" ? data.note.trim() : "";
     const comment = `${SELF_CONFIRM_LABEL}${note ? `：${note}` : ""}`;

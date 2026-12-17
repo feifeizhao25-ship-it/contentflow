@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { countVariantSignals, highlightTerms, textDiff } from '@/lib/variant-board';
 import { titleCharCount, titleLimitFor } from '@/lib/title-limit';
+import { stripMarkdownStars } from '@/lib/formula-preview';
 
 interface VariantCard {
   platform: string;
@@ -73,9 +74,9 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
       const variants = Array.isArray(res?.variants) ? res.variants : [];
       setCards(variants.map((item: any) => ({
         platform: String(item.platform),
-        title: String(item.title ?? title ?? ''),
-        body: String(item.body ?? ''),
-        baseline: String(item.body ?? ''),
+        title: stripMarkdownStars(String(item.title ?? title ?? '')),
+        body: stripMarkdownStars(String(item.body ?? '')),
+        baseline: stripMarkdownStars(String(item.body ?? '')),
         hashtags: Array.isArray(item.hashtags) ? item.hashtags.map(String) : [],
         char_count: Number(item.char_count) || String(item.body ?? '').length,
         max_chars: Number(item.max_chars) || 0,
@@ -99,7 +100,7 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
       const res = await apiClient.post<any>('/content-pack/regenerate-platform', {
         body: card.body, platform, topic, tone, personaId, requestId: crypto.randomUUID(),
       });
-      const next = String(res?.variant?.body ?? '');
+      const next = stripMarkdownStars(String(res?.variant?.body ?? ''));
       if (!next) throw new Error('empty');
       setCards((current) => current.map((item) => item.platform === platform ? { ...item, body: next, hashtags: res.variant.hashtags ?? item.hashtags, char_count: next.length, rule_version: res.variant.rule_version || item.rule_version, notes: res.variant.notes || item.notes } : item));
       if (res?.notice === '待配置') message.info('模型待配置，已按本产品规则改写，本次未扣额度');
@@ -131,7 +132,7 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
                 <h4 className="m-0 text-sm font-bold">{PLATFORM_NAME[card.platform] || '平台'}</h4>
                 <Input className="mt-2" aria-label={`${PLATFORM_NAME[card.platform] || '平台'}标题`} value={card.title} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, title: e.target.value } : item))} />
                 {titleLimit > 0 && <p data-testid={`title-count-${card.platform}`} className={titleOver ? 'mt-1 text-xs text-red-700' : 'mt-1 text-xs text-zinc-600'}>标题 {titleCount} / {titleLimit}{titleOver ? '，超出上限' : ''}</p>}
-                <Input.TextArea className="mt-2" rows={8} value={card.body} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, body: e.target.value } : item))} />
+                <Input.TextArea className="mt-2" rows={8} value={stripMarkdownStars(card.body)} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, body: stripMarkdownStars(e.target.value) } : item))} />
                 <p className="mt-2 text-xs text-zinc-600">字数 {signals.charCount}{card.max_chars ? ` / ${card.max_chars}` : ''} · 话题 {signals.hashtagCount} · 合规命中 {card.hits} · 标识 {signals.labelKept ? '保留' : '未保留'}</p>
                 <p className="text-xs text-zinc-500">规则版本 {card.rule_version || '未返回'} · 非平台官方规则</p>
                 {parts.some((part) => part.hit) && <p className="mt-1 text-sm">{parts.map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>)}</p>}

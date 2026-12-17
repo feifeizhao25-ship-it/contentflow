@@ -8,12 +8,22 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 const OUT = '/opt/cursor/artifacts/ui-test';
 const PASSWORD = 'UiTest-2026';
 
 type StepResult = { name: string; ok: boolean; detail?: string };
+
+async function checkWhenStable(dialog: Locator, name: string) {
+  const box = dialog.getByRole('checkbox', { name });
+  await expect(box).toBeVisible();
+  await expect(box).toBeEnabled();
+  await expect(async () => {
+    if (!(await box.isChecked())) await box.check();
+    await expect(box).toBeChecked();
+  }).toPass({ timeout: 8_000 });
+}
 
 function shotDir() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -214,9 +224,8 @@ test('国内版主要流程', async ({ page }, info) => {
     await expect(dialog.getByTestId('compliance-result')).toHaveAttribute('data-level', 'clear');
     await expect(dialog.getByTestId('compliance-disclaimer')).toContainText('这不是法律意见');
     await shot(page, info, 'compliance-clear');
-    await expect(dialog.getByRole('checkbox', { name: '视频号' })).toBeVisible();
     for (const name of ['视频号', '抖音', 'B站', '微博']) {
-      await dialog.getByRole('checkbox', { name }).check();
+      await checkWhenStable(dialog, name);
     }
     await dialog.getByRole('button', { name: '创建人工发布任务' }).click();
     await page.waitForURL('**/publish**');

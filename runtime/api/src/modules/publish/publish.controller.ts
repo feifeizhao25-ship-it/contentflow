@@ -94,7 +94,7 @@ export class PublishController {
   @Post('tasks/:id/manual-done')
   @ApiOperation({ summary: '确认已在平台手动发布，可回填作品链接（只保存链接）' })
   async confirmManual(@Param('id') id: string, @Request() req: any, @Body() body: ConfirmManualPublishDto) {
-    return this.publishService.confirmManualPublished(id, req.user.tenantId, body?.postUrl);
+    return this.publishService.confirmManualPublished(id, req.user.tenantId, body?.postUrl, req.user.sub);
   }
 
   @Get('tasks')

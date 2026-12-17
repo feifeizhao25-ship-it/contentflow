@@ -27,9 +27,14 @@ function tableXml(rows: Cell[][]): string {
     `<w:tblGrid>${grid}</w:tblGrid>${body}</w:tbl>`;
 }
 
+function headingParagraph(text: string): string {
+  return `<w:p><w:pPr><w:spacing w:before="280" w:after="120"/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="1F4D4F"/></w:pBdr></w:pPr>` +
+    `<w:r><w:rPr><w:b/><w:sz w:val="32"/><w:szCs w:val="32"/><w:color w:val="1F4D4F"/></w:rPr><w:t>${escapeXml(text)}</w:t></w:r></w:p>`;
+}
+
 export function buildDocx(sheets: Sheet[]): Buffer {
   const paragraphs = sheets.flatMap((sheet) => {
-    const blocks = [`<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>${escapeXml(sheet.name)}</w:t></w:r></w:p>`];
+    const blocks = [headingParagraph(sheet.name)];
     let table: Cell[][] = [];
     const flush = () => {
       if (!table.length) return;

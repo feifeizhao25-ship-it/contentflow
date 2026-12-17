@@ -9,6 +9,15 @@ const PLAN_ZH: Record<string, string> = {
   free: '免费版', starter: '入门版', creator: '创作者', pro: '专业版', team: '团队版', enterprise: '商务版',
 };
 
+const PLATFORM_ZH: Record<string, string> = {
+  xhs: '小红书', xiaohongshu: '小红书', douyin: '抖音', weixin: '视频号', wechat_mp: '公众号', weibo: '微博', bilibili: 'B站', zhihu: '知乎',
+};
+
+function platformZh(id: unknown): string {
+  const key = typeof id === 'string' ? id : '';
+  return PLATFORM_ZH[key] || '';
+}
+
 @Injectable()
 export class HomeService {
   constructor(private readonly prisma: PrismaService) {}
@@ -101,7 +110,7 @@ export class HomeService {
     const names = new Map<string, string>((Array.isArray(members) ? members : []).map((row: { id?: string; name?: string }) => [String(row.id ?? ''), typeof row.name === 'string' ? row.name : '']));
     const nameOf = (userId: unknown) => names.get(String(userId ?? '')) ?? '';
     const logs = typeof p.activityLog?.findMany === 'function'
-      ? await p.activityLog.findMany({ where: { tenant_id: tenantId, action: { not: 'compliance.check' } }, orderBy: { created_at: 'desc' }, take: 8, select: { id: true, action: true, user_id: true, created_at: true } })
+      ? await p.activityLog.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 12, select: { id: true, action: true, user_id: true, created_at: true, details: true } })
       : [];
     const contents = typeof p.content?.findMany === 'function'
       ? await p.content.findMany({ where: { tenant_id: tenantId, status: { not: 'deleted' } }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, title: true, created_by: true, created_at: true } })
@@ -110,14 +119,41 @@ export class HomeService {
       ? await p.reviewLog.findMany({ where: { content: { tenant_id: tenantId } }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, action: true, reviewer_id: true, created_at: true, content: { select: { title: true } } } })
       : [];
     const tasks = typeof p.publishTask?.findMany === 'function'
-      ? await p.publishTask.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: 'desc' }, take: 5, select: { id: true, created_by: true, created_at: true, content: { select: { title: true } } } })
+      ? await p.publishTask.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { created_at: 'desc' },
+        take: 8,
+        select: {
+          id: true, created_by: true, created_at: true, completed_at: true, status: true,
+          content: { select: { title: true } },
+          platform_content: { select: { platform: true } },
+          platform_account: { select: { platform: true } },
+        },
+      })
+      : [];
+    const stats = typeof p.contentStats?.findMany === 'function'
+      ? await p.contentStats.findMany({
+        where: { source: 'user', publish_task: { tenant_id: tenantId } },
+        orderBy: { recorded_at: 'desc' },
+        take: 5,
+        select: {
+          id: true, recorded_at: true,
+          publish_task: { select: { created_by: true, content: { select: { title: true } }, platform_content: { select: { platform: true } } } },
+        },
+      })
       : [];
     const stamped = (value: unknown) => {
       const time = value instanceof Date ? value.getTime() : Date.parse(String(value ?? ''));
       return Number.isFinite(time) ? time : 0;
     };
+    const visibleLogs = (Array.isArray(logs) ? logs : []).filter((row: { action?: string; details?: unknown }) => {
+      if (row.action === 'publish.manual_done' || row.action === 'engagement.recorded') return false;
+      if (row.action !== 'compliance.check') return true;
+      const details = row.details && typeof row.details === 'object' ? row.details as { automatic?: boolean } : {};
+      return details.automatic !== true;
+    });
     const activity = [
-      ...(Array.isArray(logs) ? logs : []).filter((row: { action?: string }) => row.action !== 'compliance.check').map((row: { id?: string; action?: string; user_id?: string; created_at?: unknown }) => ({
+      ...visibleLogs.map((row: { id?: string; action?: string; user_id?: string; created_at?: unknown }) => ({
         id: String(row.id ?? ''), action: row.action, user_name: nameOf(row.user_id), at: stamped(row.created_at),
       })),
       ...(Array.isArray(contents) ? contents : []).map((row: { id?: string; title?: string; created_by?: string; created_at?: unknown }) => ({
@@ -126,8 +162,16 @@ export class HomeService {
       ...(Array.isArray(reviews) ? reviews : []).map((row: { id?: string; action?: string; reviewer_id?: string; created_at?: unknown; content?: { title?: string } }) => ({
         id: `review:${row.id}`, action: row.action, user_name: nameOf(row.reviewer_id), detail: row.content?.title, at: stamped(row.created_at),
       })),
-      ...(Array.isArray(tasks) ? tasks : []).map((row: { id?: string; created_by?: string; created_at?: unknown; content?: { title?: string } }) => ({
-        id: `task:${row.id}`, action: 'publish.created', user_name: nameOf(row.created_by), detail: row.content?.title, at: stamped(row.created_at),
+      ...(Array.isArray(tasks) ? tasks : []).flatMap((row: { id?: string; created_by?: string; created_at?: unknown; completed_at?: unknown; status?: string; content?: { title?: string }; platform_content?: { platform?: string }; platform_account?: { platform?: string } }) => {
+        const platform = platformZh(row.platform_content?.platform || row.platform_account?.platform);
+        const created = { id: `task:${row.id}`, action: 'publish.created', user_name: nameOf(row.created_by), detail: row.content?.title, platform, at: stamped(row.created_at) };
+        const done = (row.status === 'manual_done' || row.status === 'published') && row.completed_at
+          ? [{ id: `done:${row.id}`, action: 'publish.manual_done', user_name: nameOf(row.created_by), detail: row.content?.title, platform, at: stamped(row.completed_at) }]
+          : [];
+        return [created, ...done];
+      }),
+      ...(Array.isArray(stats) ? stats : []).map((row: { id?: string; recorded_at?: unknown; publish_task?: { created_by?: string; content?: { title?: string }; platform_content?: { platform?: string } } }) => ({
+        id: `stats:${row.id}`, action: 'engagement.recorded', user_name: nameOf(row.publish_task?.created_by), detail: row.publish_task?.content?.title, platform: platformZh(row.publish_task?.platform_content?.platform), at: stamped(row.recorded_at),
       })),
     ].filter((row) => row.id).sort((a, b) => b.at - a.at).slice(0, 5);
     return buildTeamHome({

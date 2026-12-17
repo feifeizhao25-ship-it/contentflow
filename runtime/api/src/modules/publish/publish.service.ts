@@ -386,7 +386,7 @@ export class PublishService {
   }
 
   /** 用户确认已在平台手动发布；可回填作品链接（只保存，不抓取）。 */
-  async confirmManualPublished(taskId: string, tenantId: string, postUrl?: string) {
+  async confirmManualPublished(taskId: string, tenantId: string, postUrl?: string, userId?: string) {
     const task = await this.prisma.publishTask.findFirst({
       where: { id: taskId, tenant_id: tenantId },
       include: { platform_content: { select: { platform: true } } },
@@ -407,6 +407,11 @@ export class PublishService {
     });
     // 批3 Webhook：人工确认完成也算 publish.task.success（manual:true 标明非自动发布）
     void this.webhooks?.dispatch(tenantId, 'publish.task.success', { task_id: taskId, platform, post_url: url ?? null, manual: true });
+    try {
+      await (this.prisma as any).activityLog.create({
+        data: { tenant_id: tenantId, user_id: userId || null, action: 'publish.manual_done', resource_type: 'publish_task', resource_id: taskId, details: { platform } },
+      });
+    } catch { /* 记下动态失败不影响确认结果 */ }
     return updated;
   }
 

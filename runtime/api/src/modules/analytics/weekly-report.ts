@@ -56,6 +56,7 @@ const COPY = {
     saved: '来源为 AI 的稿保存进内容库',
     savedScope: '这一项只数来源标记为 AI 的稿。内容表列出这段时间保存的全部稿件，所以这一项为 0 时，内容表仍可能有记录。',
     approved: '已通过或已发布',
+    approvedScope: '这一项同样只数来源标记为 AI、且状态为已通过或已发布的稿。内容表列出这段时间保存的全部稿件，所以这一项为 0 时，内容表仍可能有「已通过」。',
     noPublish: '本周没有保存任何发布任务。',
     contentHeaders: ['标题', '类型', '状态', '创建时间（北京时间）'],
     noContent: '本周没有保存任何内容。这张表是空的，因为工作区里没有这段时间的内容记录。',
@@ -86,6 +87,7 @@ const COPY = {
     saved: 'AI-sourced drafts saved into the library',
     savedScope: 'This count includes only drafts stored with source AI. The content sheet lists every saved draft in the window, so zero here can still sit above other rows.',
     approved: 'Approved or published',
+    approvedScope: 'This count also includes only drafts stored with source AI that are approved or published. The content sheet lists every saved draft, so zero here can still sit above approved rows.',
     noPublish: 'No publish tasks were stored this week.',
     contentHeaders: ['Title', 'Type', 'Status', 'Created at (UTC+8)'],
     noContent: 'No content was saved this week. This sheet is empty because the workspace has no content records in this period.',
@@ -165,7 +167,6 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
     [text.cancelled, data.publish.cancelled],
     [text.generations, data.ai.generations],
     [text.saved, data.ai.savedAsContent],
-    [text.savedScope],
     [text.approved, data.ai.approvedOrPublished],
   ];
   for (const row of data.ai.byType) summary.push([row.label, row.count]);
@@ -173,6 +174,9 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
   if (data.truncated) {
     summary.push([data.lang === 'en' ? 'Row lists are capped at 500 stored records.' : '明细最多列出 500 条已保存记录。']);
   }
+  summary.push([]);
+  summary.push([text.savedScope]);
+  summary.push([text.approvedScope]);
 
   const content: Cell[][] = [text.contentHeaders.slice()];
   if (!data.contents.length) content.push([text.noContent]);

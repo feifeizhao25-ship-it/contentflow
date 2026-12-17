@@ -71,7 +71,7 @@ export class AnalyticsController {
   @Post('engagement')
   @ApiOperation({ summary: '回填已发布任务的互动数据，来源记为用户填写' })
   recordEngagement(@Request() req: any, @Body() body: { taskId?: string; views?: number; likes?: number; comments?: number; saves?: number; shares?: number; followers?: number }) {
-    return this.analyticsService.recordUserEngagement(req.user.tenantId, String(body?.taskId ?? ''), body ?? {});
+    return this.analyticsService.recordUserEngagement(req.user.tenantId, String(body?.taskId ?? ''), body ?? {}, req.user.sub);
   }
 
   @Get('dashboard')

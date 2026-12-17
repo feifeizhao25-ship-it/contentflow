@@ -2,7 +2,7 @@
  * 单平台改写。语气调整只改已有用词，不新增事实。
  * 模型未配置时走本地规则，额度为 0。
  */
-import { adaptBodyForPlatform, platformRule, platformTitleLimit, type PlatformVariant } from './platform-adaptation';
+import { adaptBodyForPlatform, platformRule, platformTitleLimit, shortenToLimit, type PlatformVariant } from './platform-adaptation';
 
 export type VariantTone = 'colloquial' | 'professional' | 'shorter';
 
@@ -23,7 +23,19 @@ export function adaptOnePlatform(body: string, platform: string, topic = '', ton
   const source = tone ? retoneText(body, tone) : body;
   const variant = adaptBodyForPlatform(source, platform, topic);
   const rule = platformRule(platform);
-  return { ...variant, title, max_chars: rule.maxChars, max_title: platformTitleLimit(platform), tag_limit: rule.tags, unofficial: true };
+  const maxTitle = platformTitleLimit(platform);
+  const titleChars = [...String(title ?? '').trim()];
+  const nextTitle = maxTitle > 0 && titleChars.length > maxTitle ? shortenToLimit(title, maxTitle) : String(title ?? '').trim();
+  if (nextTitle !== String(title ?? '').trim() && nextTitle) {
+    variant.notes = [...variant.notes, globalNote(maxTitle)];
+  }
+  return { ...variant, title: nextTitle, max_chars: rule.maxChars, max_title: maxTitle, tag_limit: rule.tags, unofficial: true };
+}
+
+function globalNote(limit: number): string {
+  return process.env.MARKET_REGION === 'global'
+    ? `Title shortened to ${limit} characters without adding words.`
+    : `标题已改到 ${limit} 字以内，没有新增用词。`;
 }
 
 export function countVariantSignals(body: string) {
