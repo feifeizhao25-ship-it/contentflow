@@ -23,10 +23,10 @@ export function stripMarkdownStars(text: string): string {
   const saved: string[] = [];
   const parked = String(text ?? '').replace(/\$\$[^$]{1,400}\$\$|\$[^$\n]{1,200}\$/g, (match) => {
     saved.push(match);
-    return `\u0000${saved.length - 1}\u0000`;
+    return `\uE000${saved.length - 1}\uE001`;
   });
   const cleaned = parked.replace(/\*\*([^*]+)\*\*/g, '$1').replaceAll('**', '');
-  return cleaned.replace(/\u0000(\d+)\u0000/g, (_match, index) => saved[Number(index)] ?? '');
+  return cleaned.replace(/\uE000(\d+)\uE001/g, (_match, index) => saved[Number(index)] ?? '');
 }
 
 /** 成对的 **文字** 变成加粗；公式抽走后剩下的单独 ** 不再显示。 */
