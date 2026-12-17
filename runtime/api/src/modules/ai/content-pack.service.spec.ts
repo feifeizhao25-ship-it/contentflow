@@ -24,6 +24,7 @@ describe('内容包钩子和标签', () => {
     expect(surface.hooks).toEqual(['中午别将就，四十分钟也能吃顿热的']);
     const marked = packSurface('【开场钩子】中午别将就（抖音）\n这是一支脚本草稿。', []);
     expect(marked.hooks).toEqual(['中午别将就']);
+    expect(packSurface('【开场钩子】国家级认证”保健品别急着信。', []).hooks).toEqual(['“国家级认证”保健品别急着信。']);
   });
 
   it('汇总标签时丢掉违禁词和 avoidTerms', () => {
@@ -147,8 +148,34 @@ describe('ContentPackService token accounting', () => {
       await service.generatePack('tenant-1', { topic: '圣诞花束', platforms: ['xhs'] }).catch(() => undefined);
       const prompt = ai.generateTextForMarket.mock.calls[0][0].prompt as string;
       expect(prompt).toContain('不要列举任何违禁或敏感用语的原词');
+      expect(prompt).not.toContain('在结尾增加发布前核对清单');
+      expect(prompt).toContain('不要写「发布前核对清单」');
     } finally {
       process.env.MARKET_REGION = prev;
+    }
+  });
+
+  it('模型写进正文的发布前核对清单不会进入可发布稿', async () => {
+    const prev = process.env.MARKET_REGION;
+    process.env.MARKET_REGION = 'cn';
+    try {
+      ai.generateTitlesWithUsage.mockResolvedValue({ titles: ['温蜂蜜水'], usage: { total_tokens: 10 } });
+      ai.generateTextForMarket.mockResolvedValue({
+        content: '午饭后喝温蜂蜜水，写字楼楼下就能买到。\n七、结尾\n发布前核对清单\n1. 是否未编造平台规则或宣称已通过合规审核',
+        usage: { total_tokens: 20 },
+      });
+      const result = await service.generatePack('tenant-1', { topic: '蜂蜜', platforms: ['xhs', 'douyin'] });
+      expect(result.data.script).not.toContain('发布前核对清单');
+      expect(result.data.script).not.toContain('七、结尾');
+      expect(result.data.script).toContain('午饭后喝温蜂蜜水');
+      for (const variant of result.data.platform_variants) {
+        expect(variant.body).not.toContain('发布前核对清单');
+        expect(variant.body).not.toContain('是否未编造平台规则');
+        expect(variant.body).not.toContain('七、结尾');
+      }
+    } finally {
+      if (prev === undefined) delete process.env.MARKET_REGION;
+      else process.env.MARKET_REGION = prev;
     }
   });
 

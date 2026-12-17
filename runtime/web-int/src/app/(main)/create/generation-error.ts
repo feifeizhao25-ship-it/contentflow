@@ -20,7 +20,7 @@ export const AI_TENANT_DAILY_LIMIT_CODE = 'AI_DAILY_LIMIT';
 export const AI_PRODUCT_DAILY_LIMIT_MESSAGE = "Today's AI usage limit has been reached. Please try again tomorrow.";
 
 const BLOCKED = new Set(['CONTENT_COMPLIANCE_BLOCKED', 'REQUEST_NOT_ALLOWED']);
-const QUOTA = new Set(['QUOTA_EXHAUSTED', 'AI_MONTHLY_QUOTA', 'QUOTA_EXCEEDED']);
+const QUOTA = new Set(['QUOTA_EXHAUSTED', 'AI_MONTHLY_QUOTA', 'PUBLISH_MONTHLY_QUOTA', 'QUOTA_EXCEEDED']);
 
 function englishMessage(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() && !/[\u3400-\u9fff]/.test(value) ? value : fallback;

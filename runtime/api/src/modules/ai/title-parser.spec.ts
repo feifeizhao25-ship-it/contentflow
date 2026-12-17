@@ -55,6 +55,12 @@ describe('parseGeneratedTitles', () => {
     expect(parseGeneratedTitles(raw, 10)).toEqual(['2026年必吃！火锅店独家揭秘', '火锅控必看', '第三个标题', '加粗序号标题', '2026年榜单']);
   });
 
+  it('补回被剥掉的前引号，不把成对引号拆成落单的后引号', () => {
+    expect(parseGeneratedTitles('1. 国家级认证”保健品别急着信', 1)).toEqual(['“国家级认证”保健品别急着信']);
+    expect(parseGeneratedTitles('1. “国家级认证”保健品别急着信', 1)).toEqual(['“国家级认证”保健品别急着信']);
+    expect(parseGeneratedTitles('1. 「只有前引号', 1)).toEqual(['只有前引号']);
+  });
+
   it('keeps titles that merely start with digits or a year', () => {
     expect(parseGeneratedTitles('2026年新品清单\n10个技巧', 5)).toEqual(['2026年新品清单', '10个技巧']);
   });

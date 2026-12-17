@@ -1,5 +1,6 @@
 /**
- * 国内版会生成或导出内容的接口：免费档在额度内放行，超额返回同一份 429 / AI_MONTHLY_QUOTA，
+ * 国内版会生成或导出内容的接口：免费档在额度内放行，AI 超额返回 429 / AI_MONTHLY_QUOTA，
+ * 发布次数超额返回 429 / PUBLISH_MONTHLY_QUOTA。
  * 付费档按自己的额度放行，拒绝时不入账、不调用模型。
  */
 import { ExecutionContext, INestApplication } from '@nestjs/common';
@@ -44,10 +45,10 @@ const state = {
   writes: 0,
 };
 
-function quotaBody(res: { status: number; body: any }, message?: string) {
+function quotaBody(res: { status: number; body: any }, message?: string, code = 'AI_MONTHLY_QUOTA') {
   expect(res.status).toBe(429);
   expect(res.body.success).toBe(false);
-  expect(res.body.error.code).toBe('AI_MONTHLY_QUOTA');
+  expect(res.body.error.code).toBe(code);
   expect(res.body.error.message).toBe(message ?? AI_MONTHLY_QUOTA_MESSAGE);
   expect(typeof res.body.error.timestamp).toBe('string');
   expect(typeof res.body.error.path).toBe('string');
@@ -421,7 +422,7 @@ describe('内容生成与导出的套餐额度闸', () => {
       state.plan = 'free';
       state.postsUsed = freePlan.monthlyPostQuota;
       const res = await send();
-      quotaBody(res, PUBLISH_MONTHLY_QUOTA_MESSAGE);
+      quotaBody(res, PUBLISH_MONTHLY_QUOTA_MESSAGE, 'PUBLISH_MONTHLY_QUOTA');
       expect(state.writes).toBe(0);
       expect(state.postsUsed).toBe(freePlan.monthlyPostQuota);
       expect(prisma.publishTask.create).not.toHaveBeenCalled();

@@ -149,7 +149,7 @@ describe('PublishService', () => {
     }).catch((caught) => caught);
     expect(error).toBeInstanceOf(HttpException);
     expect(error.getStatus()).toBe(429);
-    expect(error.getResponse()).toMatchObject({ error: 'AI_MONTHLY_QUOTA', message: expect.stringContaining('发布次数已达上限') });
+    expect(error.getResponse()).toMatchObject({ error: 'PUBLISH_MONTHLY_QUOTA', code: 'PUBLISH_MONTHLY_QUOTA', message: expect.stringContaining('发布次数已达上限') });
     expect(tenant.incrementUsage).not.toHaveBeenCalled();
     expect(prisma.publishTask.create).not.toHaveBeenCalled();
   });

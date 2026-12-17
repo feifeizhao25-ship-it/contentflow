@@ -54,6 +54,7 @@ export type PublicErrorCode = keyof typeof ERROR_CATALOG;
 
 const CODE_ALIAS: Record<string, PublicErrorCode> = {
   AI_MONTHLY_QUOTA: 'QUOTA_EXHAUSTED',
+  PUBLISH_MONTHLY_QUOTA: 'QUOTA_EXHAUSTED',
   QUOTA_EXCEEDED: 'QUOTA_EXHAUSTED',
 };
 

@@ -49,6 +49,9 @@ await check('apiErrorText：没有中文时按错误码对照表取中文，六�
   const auth = apiErrorText({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Unauthorized' } });
   const denied = apiErrorText({ error: { code: 'NOT_PERMITTED', message: 'Forbidden' } });
   const quota = apiErrorText({ error: { code: 'AI_MONTHLY_QUOTA', message: 'quota exceeded' } });
+  const publishQuota = apiErrorText({ error: { code: 'PUBLISH_MONTHLY_QUOTA', message: 'quota exceeded' } });
+  assert.equal(publishQuota, quota);
+  assert.equal(apiErrorText({ error: { code: 'PUBLISH_MONTHLY_QUOTA', message: '本月发布次数已达上限，请升级套餐或下月再发' } }), '本月发布次数已达上限，请升级套餐或下月再发');
   const blocked = apiErrorText({ error: { code: 'CONTENT_COMPLIANCE_BLOCKED', message: 'blocked' } });
   const outage = apiErrorText({ error: { code: 'SERVICE_UNAVAILABLE', message: 'please try again later' } });
   for (const text of [missing, auth, denied, quota, blocked, outage]) assert.equal(/[㐀-鿿]/.test(text), true);

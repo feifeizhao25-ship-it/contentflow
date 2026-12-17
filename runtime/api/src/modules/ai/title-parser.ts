@@ -11,6 +11,7 @@
  * 而不是把脏数据带给用户。
  */
 import { stripDomesticPlatformPrefix } from '../../common/platform-prefix';
+import { balanceQuotes } from './quote-balance';
 
 /** 说明性/寒暄性行的特征：出现在开头即视为非标题行 */
 const META_LINE_PATTERNS: RegExp[] = [
@@ -49,20 +50,37 @@ function stripListMarker(line: string): string {
     .trim();
 }
 
-/** 去掉 markdown 强调和成对引号/书名号 */
-function stripMarkup(line: string): string {
-  let out = line.replace(/\*\*/g, '').replace(/__/g, '').trim();
-  // 反复剥落成对的包围符号（「」""''《》等）
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const next = out
-      .replace(/^[「『《"“'‘]+/, '')
-      .replace(/[」』》"”'’]+$/, '')
-      .trim();
+const WRAPPERS: Array<[string, string]> = [
+  ['「', '」'],
+  ['『', '』'],
+  ['《', '》'],
+  ['“', '”'],
+  ['"', '"'],
+  ["'", "'"],
+  ['‘', '’'],
+];
+
+/** 整段被同一对符号包住时才剥一层。不要单独剥掉开头的前引号，否则「“国家级认证”……」会变成「国家级认证”……」。 */
+function unwrapWrappers(input: string): string {
+  let out = input.trim();
+  for (let i = 0; i < 4; i += 1) {
+    let next = out;
+    for (const [open, close] of WRAPPERS) {
+      if (!next.startsWith(open) || !next.endsWith(close)) continue;
+      if (next.length <= open.length + close.length) continue;
+      const inner = next.slice(open.length, next.length - close.length).trim();
+      if (inner) next = inner;
+    }
     if (next === out) break;
     out = next;
   }
   return out;
+}
+
+/** 去掉 markdown 强调和成对引号/书名号，再把落单的引号补齐或删掉。 */
+function stripMarkup(line: string): string {
+  const plain = line.replace(/\*\*/g, '').replace(/__/g, '').trim();
+  return unwrapWrappers(balanceQuotes(unwrapWrappers(plain)));
 }
 
 /**
