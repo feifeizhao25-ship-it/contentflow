@@ -4,11 +4,14 @@
  * 保留 AI 生成标识首行；事实内容不改写、不新增未经来源支持的说法。
  * 标题从已生成的标题里挑选，去掉「抖音：」和「（抖音）」；不用脚本元描述当标题。
  * 正文按平台收成完整的一稿：开场、卖点、结尾互动、AI 标识。不在半句或分号列表中间截断。
+ * 钩子、导语和小节标题各自换行。压缩后不以没有下文的小节标题收尾。
+ * 模型写给编辑看的「发布前核对清单」不进入可发布正文。
  * 话题标签优先用模型标出的完整词，否则按词组提取，再过合规过滤。
  */
 import { stripDomesticPlatformMarks, stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 import { audienceSentences, isMetaDescription } from './audience-text';
 import { extractStructuredHashtags, keywordHashtags, sanitizeHashtags } from './hashtags';
+import { balanceQuotes } from './quote-balance';
 /** 本产品改写规则的版本。不是平台官方规则的版本号，官方文本版本待主人定。 */
 export const PLATFORM_ADAPT_RULE_VERSION = 'cf-adapt-2026-11-30';
 
@@ -108,7 +111,7 @@ export function adaptTitleForPlatform(topic: string, body: string, platform: str
   } else {
     core = shortenToLimit(core, limit);
   }
-  core = stripDomesticPlatformMarks(core);
+  core = balanceQuotes(stripDomesticPlatformMarks(core));
   return core || (global() ? 'Draft' : '待确认标题');
 }
 
@@ -142,23 +145,21 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   const lines = String(rawBody ?? '').split('\n');
   const labelIdx = lines.findIndex((l) => AI_LABEL_RE.test(l));
   const label = labelIdx >= 0 ? lines[labelIdx].trim() : '';
-  const sentences = audienceSentences(rawBody);
+  const sentences = audienceSentences(rawBody).filter((sentence) => !isInternalChecklistLine(sentence));
   const notes: string[] = [
     rule.style,
     global()
       ? `Rewrite guide ${PLATFORM_ADAPT_RULE_VERSION}. This is our formatting guide, not an official platform policy.`
       : `改写规则版本 ${PLATFORM_ADAPT_RULE_VERSION}。这是本产品的排版规则，不是平台官方规则文本。`,
   ];
-  const joiner = platform === 'douyin' || platform === 'weixin'
-    ? (global() ? ' ' : '')
-    : (platform === 'wechat_mp' || platform === 'zhihu' || platform === 'bilibili' ? '\n\n' : '\n');
+  const joiner = platform === 'wechat_mp' || platform === 'zhihu' || platform === 'bilibili' ? '\n\n' : '\n';
   if (platform === 'douyin' || platform === 'weixin') {
     notes.push(global() ? 'Compressed to spoken length; check it against the pacing of your video before publishing.' : '已压缩为口播长度，发布前请按视频节奏再核对。');
   }
   const want = Math.min(5, Math.max(rule.tags, rule.tags ? 3 : 0));
   // 先多取一些完整标签，滤掉违禁词后再按平台数量截断。不能先截断，否则违禁词会占掉名额。
   const structured = extractStructuredHashtags(rawBody, 8);
-  const keywords = keywordHashtags([topic, ...sentences].filter(Boolean).join('\n'), 8);
+  const keywords = keywordHashtags([topic, ...sentences.filter((sentence) => !isDanglingHeading(sentence))].filter(Boolean).join('\n'), 8);
   const picked = structured.length ? structured : keywords;
   const avoid = options.avoidTerms ?? [];
   // 国际版仍带 #AIGenerated（英文契约）。国内标签再过一遍禁用词和 avoidTerms。
@@ -178,12 +179,126 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   const budget = Math.max(0, rule.maxChars - fixed);
   const middle = assembleComplete(sentences, joiner, budget);
   const packed = fitWithinLimit(rule.maxChars, head, middle.text, tail);
-  if (packed.trimmed || middle.trimmed) notes.push(global() ? `Stopped at a full sentence within the ${rule.name} limit of ${rule.maxChars} characters.` : `已按${rule.name}上限停在完整句子，没有从半句切开。`);
+  const body = sanitizePublishableBody(packed.text);
+  if ((packed.trimmed || middle.trimmed) && proseEndsOnSentence(body)) {
+    notes.push(global() ? `Stopped at a full sentence within the ${rule.name} limit of ${rule.maxChars} characters.` : `已按${rule.name}上限停在完整句子，没有从半句切开。`);
+  }
   if (!global() && platform === 'xhs') notes.push('小红书标题上限 20 字。超过 20 字的标题会改短到上限内，不新增用词。');
-  const title = global()
+  const title = balanceQuotes(global()
     ? (shortenToLimit(stripDomesticPlatformMarks(pickPlatformTitle(options.titles, platform) || firstAudienceLine(rawBody) || stripDomesticPlatformPrefix(topic)), 80) || 'Draft')
-    : adaptTitleForPlatform(topic, rawBody, platform, options.titles ?? []);
-  return { platform, title, body: packed.text, hashtags: tags, char_count: packed.text.length, notes, rule_version: PLATFORM_ADAPT_RULE_VERSION };
+    : adaptTitleForPlatform(topic, rawBody, platform, options.titles ?? []));
+  return { platform, title, body, hashtags: tags, char_count: body.length, notes, rule_version: PLATFORM_ADAPT_RULE_VERSION };
+}
+
+const CHECKLIST_HEADING = /^(?:#{1,6}\s*)?(?:[一二三四五六七八九十]{1,3}、\s*)?(?:发布前核对清单|发布前检查清单|自查清单|评论区置顶内容核对)/;
+const META_CHECKLIST = /(?:是否未编造平台规则|宣称已通过合规审核|未编造平台规则或宣称已通过合规)/;
+const DANGLING_HEADING = /^(?:#{1,6}\s+\S.*|[一二三四五六七八九十]{1,3}、\S{1,40}|【[^】\n]{1,40}】)$/;
+const SENTENCE_END = /[。！？!?]["”」』']?$|[.!?]["”」』']?$/;
+const SYNTHETIC_CLOSING = /^(?:你遇到过类似情况吗？评论区聊聊。|What would you add\?)$/;
+
+function isInternalChecklistLine(line: string): boolean {
+  const trimmed = line.trim().replace(/^(?:[-*•]\s*|\d+[、.．)]\s*|□\s*|-\s*\[[ xX]\]\s*)/, '');
+  if (CHECKLIST_HEADING.test(trimmed)) return true;
+  return META_CHECKLIST.test(trimmed) && trimmed.length <= 80;
+}
+
+function isChecklistItem(line: string): boolean {
+  return /^(?:[-*•]\s*|\d+[、.．)]\s*|□\s*|-\s*\[[ xX]\]\s*)/.test(line.trim());
+}
+
+/** 小节标题后面没有正文（只有另一条标题、自动补的互动句，或什么都没有）时删掉。 */
+function dropBareHeadings(lines: string[]): string[] {
+  const kept: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!isDanglingHeading(line)) {
+      kept.push(line);
+      continue;
+    }
+    const next = lines.slice(i + 1).find((item) => item.trim());
+    if (!next || isDanglingHeading(next) || SYNTHETIC_CLOSING.test(next.trim()) || isProtectedLine(next.trim())) continue;
+    kept.push(line);
+  }
+  return kept;
+}
+
+function isDanglingHeading(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || SENTENCE_END.test(trimmed) || isProtectedLine(trimmed)) return false;
+  return DANGLING_HEADING.test(trimmed);
+}
+
+function isProtectedLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (/AI\s*生成|人工智能生成|generated by AI|本内容由\s*AI|This content was generated by AI/i.test(trimmed)) return true;
+  if (/^按.+改写。/.test(trimmed) || /^Rewritten for /.test(trimmed)) return true;
+  if (/^#\S/.test(trimmed)) return true;
+  return false;
+}
+
+/** 可发布正文末句是不是完整句子。核对清单行、标识、确认句和话题不算。 */
+export function proseEndsOnSentence(text: string): boolean {
+  const lines = text.split('\n').map((line) => line.trim()).filter((line) => line && !isProtectedLine(line));
+  const last = lines[lines.length - 1] ?? '';
+  return SENTENCE_END.test(last);
+}
+
+/**
+ * 去掉发布前核对清单和文末没有下文的小节标题。
+ * 清单后面的确认句、AI 标识和话题标签留下。
+ */
+export function sanitizePublishableBody(text: string): string {
+  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (isProtectedLine(trimmed)) {
+      skipping = false;
+      kept.push(line);
+      continue;
+    }
+    if (!trimmed) {
+      if (!skipping) kept.push(line);
+      continue;
+    }
+    if (isInternalChecklistLine(trimmed)) {
+      skipping = true;
+      continue;
+    }
+    if (skipping && isChecklistItem(trimmed)) continue;
+    skipping = false;
+    kept.push(line);
+  }
+  const body = [...kept];
+  const tail: string[] = [];
+  while (body.length) {
+    const last = body[body.length - 1].trim();
+    if (!last) {
+      body.pop();
+      continue;
+    }
+    if (!isProtectedLine(last)) break;
+    tail.unshift(body.pop() as string);
+  }
+  const withoutBareHeadings = dropBareHeadings(body);
+  body.length = 0;
+  body.push(...withoutBareHeadings);
+  while (body.length && !body[body.length - 1].trim()) body.pop();
+  while (body.length && isDanglingHeading(body[body.length - 1])) body.pop();
+  while (body.length) {
+    const last = body[body.length - 1].trim();
+    if (!last) {
+      body.pop();
+      continue;
+    }
+    if (SENTENCE_END.test(last) || isProtectedLine(last)) break;
+    const earlier = body.slice(0, -1).some((line) => SENTENCE_END.test(line.trim()));
+    if (!earlier) break;
+    body.pop();
+  }
+  return [...body, ...tail].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** 句读。破折号、省略号和间隔号也算，避免只认逗号时把标题切得过短。 */

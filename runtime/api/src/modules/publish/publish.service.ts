@@ -20,7 +20,8 @@ import { SAME_MINUTE_CONFLICT } from './reschedule';
 import { bulkPublishBlockReason } from './bulk-identical';
 import { WebhookService } from '../developer/webhook.service';
 import { RagPolicyService } from '../ai/rag-policy.service';
-import { PUBLISH_MONTHLY_QUOTA_MESSAGE, quotaExceededException } from '../../common/quota-error';
+import { PUBLISH_MONTHLY_QUOTA_MESSAGE, publishQuotaExceededException } from '../../common/quota-error';
+import { manualKitTitle } from './manual-kit-title';
 import { CN_PLANS } from '../billing/plans.constant';
 import { effectiveEntitlements } from '../billing/effective-limits';
 
@@ -99,7 +100,7 @@ export class PublishService {
     // 检查配额
     // 一次发到 N 个账号计 N 条；按北京时间自然月计数（见 TenantService.currentUsageStats）。
     const canPublish = await this.tenantService.checkQuota(tenantId, 'publish', accountIds.length);
-    if (!canPublish) throw quotaExceededException(PUBLISH_MONTHLY_QUOTA_MESSAGE);
+    if (!canPublish) throw publishQuotaExceededException(PUBLISH_MONTHLY_QUOTA_MESSAGE);
 
     // 平台账号数按套餐限制（主人 2026-11-23 定）：套餐到期或降档后，超出上限的账号不能再新建发布任务。
     const allowance = await this.tenantService.accountAllowance(tenantId);
@@ -361,14 +362,20 @@ export class PublishService {
     await this.assertRealNameIfRequired(userId);
     const content = await this.loadManualContent(tenantId, userId, data.contentId, data.riskAcknowledged === true);
     if (!(await this.tenantService.checkQuota(tenantId, 'publish', platforms.length))) {
-      throw quotaExceededException(PUBLISH_MONTHLY_QUOTA_MESSAGE);
+      throw publishQuotaExceededException(PUBLISH_MONTHLY_QUOTA_MESSAGE);
     }
     const aiGenerated = content.source === 'ai';
     const body = content.body || '';
     const snapshots = platforms.map((platform) => {
       const variant = adaptBodyForPlatform(body, platform, content.title || '', '', { titles: content.title ? [content.title] : [] });
       const snapshot = aiGenerated ? labelAiGeneratedText(variant.body) : variant.body;
-      return { platform, snapshot, title: stripDomesticPlatformPrefix(variant.title || content.title || '') };
+      const title = manualKitTitle({
+        platform,
+        aiParams: content.ai_params,
+        primaryTitle: content.title,
+        snapshotTitle: variant.title,
+      });
+      return { platform, snapshot, title: stripDomesticPlatformPrefix(title) };
     });
     const region = this.config.get<string>('MARKET_REGION', 'cn') === 'global' ? 'global' as const : 'cn' as const;
     if (region === 'cn') {
@@ -414,7 +421,7 @@ export class PublishService {
   async getManualKit(taskId: string, tenantId: string) {
     const task = await this.prisma.publishTask.findFirst({
       where: { id: taskId, tenant_id: tenantId },
-      include: { content: { select: { title: true, body: true, cover_url: true, source: true } }, platform_content: true },
+      include: { content: { select: { title: true, body: true, cover_url: true, source: true, ai_params: true } }, platform_content: true },
     });
     if (!task) throw new NotFoundException('任务不存在');
     const platform = task.platform_content?.platform ?? '';
@@ -433,7 +440,12 @@ export class PublishService {
       platform,
       platformName: MANUAL_PLATFORMS[platform].name,
       guide: MANUAL_PLATFORMS[platform].guide,
-      title: task.platform_content?.title ?? task.content?.title ?? '',
+      title: manualKitTitle({
+        platform,
+        aiParams: task.content?.ai_params,
+        primaryTitle: task.content?.title,
+        snapshotTitle: task.platform_content?.title,
+      }),
       // AI 生成的内容：复制出去的文案必须带「AI 生成」显式标识，不能弱化
       body,
       coverUrl: task.platform_content?.cover_url ?? task.content?.cover_url ?? null,

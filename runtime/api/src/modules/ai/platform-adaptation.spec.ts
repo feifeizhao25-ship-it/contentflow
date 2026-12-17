@@ -138,6 +138,59 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect(weixin.body.length).toBeLessThanOrEqual(300);
   });
 
+  it('短视频正文把钩子和小节标题拆开，压缩后不以悬空标题收尾', () => {
+    delete process.env.MARKET_REGION;
+    const huge = `${'这'.repeat(400)}。`;
+    const raw = [
+      'AI 生成：本文由人工智能生成',
+      '午饭后要不要下楼走两步？午饭后的温蜂蜜水，写字楼楼下就有一、这支片子在说什么',
+      '温蜂蜜水在写字楼楼下就能买到。',
+      '二、为什么这个场景值得拍',
+      huge,
+    ].join('\n');
+    for (const platform of ['douyin', 'weixin']) {
+      const variant = adaptBodyForPlatform(raw, platform, '温蜂蜜水');
+      expect(variant.body).toMatch(/下楼走两步？\n/);
+      expect(variant.body).not.toContain('就有一、');
+      expect(variant.body).not.toContain('二、为什么这个场景值得拍');
+      expect(variant.body.length).toBeLessThanOrEqual(300);
+      const prose = variant.body.split('\n').map((line) => line.trim()).filter((line) => line && !/^AI\s*生成|人工智能生成/.test(line) && !/^按.+改写。/.test(line) && !/^#/.test(line));
+      expect(prose[prose.length - 1]).toMatch(/[。！？]$/);
+      expect(variant.notes.join(' ')).toContain(`已按${platform === 'douyin' ? '抖音' : '视频号'}上限停在完整句子`);
+    }
+  });
+
+  it('发布前核对清单和它前面的悬空「七、结尾」不进入可发布正文', () => {
+    delete process.env.MARKET_REGION;
+    const raw = [
+      'AI 生成：本文由人工智能生成',
+      '温蜂蜜水适合午饭后喝，写字楼楼下就能买到。',
+      '七、结尾',
+      '发布前核对清单',
+      '1. 评论区置顶内容核对',
+      '2. 是否未编造平台规则或宣称已通过合规审核',
+      '发布前检查清单',
+      '- 自查清单',
+    ].join('\n');
+    for (const platform of ['wechat_mp', 'bilibili', 'weibo', 'zhihu', 'xhs']) {
+      const variant = adaptBodyForPlatform(raw, platform, '蜂蜜');
+      expect(variant.body).toContain('温蜂蜜水适合午饭后喝，写字楼楼下就能买到。');
+      expect(variant.body).not.toContain('发布前核对清单');
+      expect(variant.body).not.toContain('发布前检查清单');
+      expect(variant.body).not.toContain('自查清单');
+      expect(variant.body).not.toContain('评论区置顶内容核对');
+      expect(variant.body).not.toContain('是否未编造平台规则');
+      expect(variant.body).not.toContain('七、结尾');
+      expect(variant.body).toContain(`按${{ wechat_mp: '公众号', bilibili: 'B站', weibo: '微博', zhihu: '知乎', xhs: '小红书' }[platform]}改写`);
+    }
+  });
+
+  it('标题里落单的后引号会补回前引号', () => {
+    delete process.env.MARKET_REGION;
+    expect(adaptTitleForPlatform('蜂蜜', '正文。', 'douyin', ['国家级认证”保健品别急着信'])).toBe('“国家级认证”保健品别急着信');
+    expect(adaptTitleForPlatform('蜂蜜', '【开场钩子】国家级认证”别急着信。', 'xhs')).toBe('“国家级认证”别急着信');
+  });
+
   it('国际版的规则版本说明是英文', () => {
     const previous = process.env.MARKET_REGION;
     process.env.MARKET_REGION = 'global';

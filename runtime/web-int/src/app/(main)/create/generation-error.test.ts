@@ -26,6 +26,7 @@ describe('create page error copy', () => {
   it('keeps sign-in, quota and missing configuration apart', () => {
     expect(describeGenerationFailure(401, { error: { code: 'UNAUTHORIZED' } }).message).toBe(ERROR_CATALOG.AUTHENTICATION_REQUIRED.en);
     expect(describeGenerationFailure(429, { error: { code: 'AI_MONTHLY_QUOTA', message: 'Monthly allowance reached.' } }).message).toBe('Monthly allowance reached.');
+    expect(describeGenerationFailure(429, { error: { code: 'PUBLISH_MONTHLY_QUOTA', message: 'Monthly publish allowance reached.' } })).toMatchObject({ kind: 'quota', message: 'Monthly publish allowance reached.' });
     expect(describeGenerationFailure(503, { error: { code: 'NOT_CONFIGURED' } }).message).toBe(ERROR_CATALOG.NOT_CONFIGURED.en);
   });
 

@@ -4,6 +4,7 @@
  */
 import { stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 import { adaptBodyForPlatform, platformRule, platformTitleLimit, shortenToLimit, type PlatformVariant } from './platform-adaptation';
+import { balanceQuotes } from './quote-balance';
 
 export type VariantTone = 'colloquial' | 'professional' | 'shorter';
 
@@ -28,7 +29,7 @@ export function adaptOnePlatform(body: string, platform: string, topic = '', ton
   const supplied = stripDomesticPlatformPrefix(String(title ?? '').trim());
   const base = supplied || stripDomesticPlatformPrefix(variant.title);
   const titleChars = [...base];
-  const nextTitle = maxTitle > 0 && titleChars.length > maxTitle ? shortenToLimit(base, maxTitle) : base;
+  const nextTitle = balanceQuotes(maxTitle > 0 && titleChars.length > maxTitle ? shortenToLimit(base, maxTitle) : base);
   if (nextTitle !== String(title ?? '').trim() && nextTitle) {
     variant.notes = [...variant.notes, globalNote(maxTitle)];
   }

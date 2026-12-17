@@ -10,7 +10,7 @@ import { GenerateContentPackDto } from './dto/generate-content-pack.dto';
 import { labelAiGeneratedText, buildAiMediaMetadata, aiTextLabel } from '../../common/ai-content-label';
 import { stripMarkdownStars } from '../../common/strip-markdown-stars';
 import { RagPolicyService } from './rag-policy.service';
-import { adaptForPlatforms } from './platform-adaptation';
+import { adaptForPlatforms, sanitizePublishableBody } from './platform-adaptation';
 import { extractAudienceHook } from './audience-text';
 import { sanitizeHashtags } from './hashtags';
 import { isGlobalMarket, mt } from '../../common/i18n/market-text';
@@ -184,8 +184,8 @@ export class ContentPackService {
             // 资料过期时如实告诉用户「合规规则资料需要人工复核」，而不是笼统的「未引用」。
             const freshness = policySources.length ? null : await this.ragPolicyService.freshnessReport?.().catch(() => null);
             const scriptPrompt = isGlobalMarket()
-                ? `Write an in-depth script on the topic "${dto.topic}" with the headline "${titles[0]}". Be logical and use plain language. If the sources below contain compliance requirements, add a pre-publication checklist at the end. Write in English only.${promoPromptLine(true)}${currentDatePromptLine(true)}${targetMarket ? ` ${targetMarketPromptLine(targetMarket, relationship)}` : ''}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`
-                : `请根据主题 "${dto.topic}" 和标题 "${titles[0]}" 创作一篇深度脚本。要求：逻辑清晰、使用普通人能理解的表达；如资料包含合规要求，在结尾增加发布前核对清单；清单只写要核对的事项（如「价格与配送费写清楚」「图片有授权」），不要列举任何违禁或敏感用语的原词。内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号。不要使用 Markdown 加粗，不要写出 **。正文第一行单独写「【开场钩子】」加一句直接对观众说的开场白，不要写「这是一支」「这是一份」「本脚本」「以下为」这类说明，也不要写「某某标题（抖音）」。再另起一行写「【话题标签】」，后面用空格分隔 3 到 5 个完整的中文话题，每个 2 到 8 个字，取完整词组，不要按字数把句子切开，不要使用绝对化用语或违禁承诺。${promoPromptLine(false)}${currentDatePromptLine(false)}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`;
+                ? `Write an in-depth script on the topic "${dto.topic}" with the headline "${titles[0]}". Be logical and use plain language. The script is the publishable draft: put the hook, the lead, and each section on their own lines, and do not end on a bare heading. Do not add a pre-publication checklist, a self-check list, or notes for an editor. Do not quote forbidden or sensitive terms. Write in English only.${promoPromptLine(true)}${currentDatePromptLine(true)}${targetMarket ? ` ${targetMarketPromptLine(targetMarket, relationship)}` : ''}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`
+                : `请根据主题 "${dto.topic}" 和标题 "${titles[0]}" 创作一篇深度脚本。要求：逻辑清晰、使用普通人能理解的表达。正文是给观众看的成稿：钩子、导语和每个小节各自单独成段，段与段之间空一行，不要把钩子、标题和小节标题粘在同一行，也不要以没有下文的小节标题收尾。不要写「发布前核对清单」「发布前检查清单」「自查清单」或任何给编辑看的核对项，不要列举任何违禁或敏感用语的原词。内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号。不要使用 Markdown 加粗，不要写出 **。正文第一行单独写「【开场钩子】」加一句直接对观众说的开场白，不要写「这是一支」「这是一份」「本脚本」「以下为」这类说明，也不要写「某某标题（抖音）」。再另起一行写「【话题标签】」，后面用空格分隔 3 到 5 个完整的中文话题，每个 2 到 8 个字，取完整词组，不要按字数把句子切开，不要使用绝对化用语或违禁承诺。${promoPromptLine(false)}${currentDatePromptLine(false)}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`;
             const scriptData = await this.aiService.generateTextForMarket({ prompt: scriptPrompt, route: 'bulk', userText: `${dto.topic} ${titles[0]}` });
             let script = scriptData?.content;
             if (typeof script !== 'string' || !script.trim()) {
@@ -255,7 +255,7 @@ export class ContentPackService {
             for (const p of promoUnsupplied) if (!grounding.unverified.includes(p)) grounding.unverified.push(p);
 
             // 4. AI 生成内容显式标识（导出文本必须可辨识为 AI 生成）
-            script = labelAiGeneratedText(script);
+            script = sanitizePublishableBody(labelAiGeneratedText(script));
             const variants = adaptForPlatforms(script, dto.platforms || [], dto.topic, adLabel, { titles, avoidTerms: avoid });
             const surface = packSurface(script, variants, avoid);
             if (adLabel) script = `${adLabel}\n${script}`;

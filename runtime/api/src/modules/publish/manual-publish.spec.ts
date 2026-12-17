@@ -190,6 +190,30 @@ describe('人工发布素材带隐式标识要素', () => {
     delete process.env.AIGC_PROVIDER_CODE;
   });
 
+  it('manual-kit 使用该平台自己的适配标题，没有时才用内容包主标题', async () => {
+    const variants = [
+      { platform: 'douyin', title: '抖音午饭别将就' },
+      { platform: 'xhs', title: '写字楼午饭' },
+      { platform: 'weixin', title: '视频号温蜂蜜水' },
+      { platform: 'wechat_mp', title: '国家级认证”保健品别急着信' },
+    ];
+    const kitFor = async (platform: string, aiParams: unknown, primary = '通用标题') => {
+      const task = {
+        id: 'task-1', tenant_id: 't', content_id: 'c1', status: 'manual_pending',
+        platform_content: { platform, title: '通用标题', body: '中午别将就。', cover_url: null },
+        content: { title: primary, body: '中午别将就。', cover_url: null, source: 'manual', ai_params: aiParams },
+      };
+      const prisma = { publishTask: { findFirst: jest.fn().mockResolvedValue(task) } };
+      const service = new PublishService(prisma as any, {} as any, {} as any, {} as any, { get: () => 'cn' } as any);
+      return service.getManualKit('task-1', 't');
+    };
+    expect((await kitFor('douyin', { platform_variants: variants })).title).toBe('抖音午饭别将就');
+    expect((await kitFor('xhs', { data: { platform_variants: variants } })).title).toBe('写字楼午饭');
+    expect((await kitFor('weixin', { platform_payloads: { weixin: { adapted_title: '视频号温蜂蜜水' } } })).title).toBe('视频号温蜂蜜水');
+    expect((await kitFor('wechat_mp', { platform_variants: variants })).title).toBe('“国家级认证”保健品别急着信');
+    expect((await kitFor('douyin', {}, '内容包主标题')).title).toBe('内容包主标题');
+  });
+
   it('manual-kit 的话题标签去掉违禁词，不把四字残片留给复制文案', async () => {
     const task = {
       id: 'task-1', tenant_id: 't', content_id: 'c1', status: 'manual_pending',

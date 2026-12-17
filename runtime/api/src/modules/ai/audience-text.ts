@@ -2,6 +2,7 @@
  * 面向观众的句子。脚本说明、标题列表头不算钩子，也不拿来当平台标题或正文。
  */
 import { stripDomesticPlatformMarks } from '../../common/platform-prefix';
+import { balanceQuotes } from './quote-balance';
 
 const META_START = /^(?:这是一[支份个篇]|这是一份|以下是|以下为|下面是|如下是|本文(?:是|为)|本脚本|这份脚本|这份草稿|可直接用于|短视频脚本|脚本草稿|拍摄脚本|拍摄提纲|开场白如下|钩子如下|深度脚本)/;
 const META_ANYWHERE = /脚本草稿|可直接用于拍摄|短视频深度脚本|短视频脚本草稿|深度脚本草稿/;
@@ -22,7 +23,17 @@ const HOOK_MARK = /^【\s*(?:开场钩子|钩子)\s*】\s*|^开场钩子\s*[:：
 
 export function cleanHookText(raw: string): string {
   const stripped = String(raw || '').replace(HOOK_MARK, '').trim();
-  return stripDomesticPlatformMarks(stripped);
+  return balanceQuotes(stripDomesticPlatformMarks(stripped));
+}
+
+/**
+ * 钩子、导语和小节标题被粘在同一句里时拆开。
+ * 「就有一、这支片子在说什么」里的「一、」是小节标题，不是上一句的结尾。
+ * 「第一、」「第十一、」这种序数不拆。
+ */
+export function splitEmbeddedHeadings(sentence: string): string[] {
+  const parts = sentence.split(/(?<!第)(?<![一二三四五六七八九十])(?=(?:[一二三四五六七八九十]|十[一二三四五六七八九])、|#{1,6}\s)/);
+  return parts.map((part) => part.trim()).filter(Boolean);
 }
 
 /** 有明确标记时用那一句；否则跳过元描述和标题列表头，取第一句面向观众的话。 */
@@ -60,7 +71,10 @@ export function audienceSentences(raw: string): string[] {
     for (const part of unmarked.split(/(?<=[。！？!?])/)) {
       const sentence = part.trim();
       if (!sentence || isMetaDescription(sentence)) continue;
-      out.push(sentence);
+      for (const piece of splitEmbeddedHeadings(sentence)) {
+        if (!piece || isMetaDescription(piece)) continue;
+        out.push(piece);
+      }
     }
   }
   return out;
