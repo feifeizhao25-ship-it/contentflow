@@ -44,6 +44,11 @@
 | `REDIS_PASSWORD` | 否 | 容器内变量名，由 `CN_REDIS_PASSWORD` 注入。cn.env 里不要再写一把同值的 `REDIS_PASSWORD` |
 | `WECHAT_MP_APP_ID` | 否 | 微信公众号 AppId。与 `WECHAT_MP_APP_SECRET` 同时配置才走 freepublish；缺一则不能代发 |
 | `WECHAT_MP_APP_SECRET` | 否 | 微信公众号 AppSecret。只放服务器环境变量，不进仓库 |
+| `WECHAT_OPEN_COMPONENT_APPID` | 否 | 微信开放平台第三方平台应用编号。五把与下面四项同时配置，才提供多公众号扫码授权。都留空则返回中文未配置说明 |
+| `WECHAT_OPEN_COMPONENT_SECRET` | 否 | 第三方平台应用密钥。只放服务器环境变量，不进仓库 |
+| `WECHAT_OPEN_VERIFY_TOKEN` | 否 | 授权事件接收的消息校验令牌。只放服务器环境变量 |
+| `WECHAT_OPEN_ENCODING_AES_KEY` | 否 | 授权事件接收的 43 位消息加密密钥。只放服务器环境变量 |
+| `WECHAT_OPEN_REDIRECT_URI` | 否 | 公众号授权完成后回到的 https 地址，一般是网页 `/accounts/wechat-callback` |
 | `WECHAT_PAY_API_V3_KEY` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_APP_ID` | 否 | 待主人定 / 运维生成 |
 | `WECHAT_PAY_MCH_ID` | 否 | 待主人定 / 运维生成 |
@@ -123,6 +128,7 @@
 | `KLING_ACCESS_KEY` / `KLING_SECRET_KEY` | 同上 | api-cn | 可灵。对应的 `FENFAXIA_KLING_*` 优先 |
 | `FENFAXIA_KLING_API_BASE` | `ai.service.ts` | api-cn | 留空则不调用可灵。只接受 https 且主机在境内后缀内 |
 | `WECHAT_MP_APP_ID` / `WECHAT_MP_APP_SECRET` | `wechat-mp-freepublish.ts`、`manual-publish.ts` | api-cn | 公众号 freepublish。缺一则不能代发 |
+| `WECHAT_OPEN_COMPONENT_APPID` / `WECHAT_OPEN_COMPONENT_SECRET` / `WECHAT_OPEN_VERIFY_TOKEN` / `WECHAT_OPEN_ENCODING_AES_KEY` / `WECHAT_OPEN_REDIRECT_URI` | `wechat-open.config.ts` | api-cn | 第三方平台多公众号授权。授权事件地址为 `/api/v1/wechat-open/component/event`。五把都空则不能扫码绑定，不报 500 |
 | `CN_ALIYUN_SMS_ENDPOINT` | 容器名 `ALIYUN_SMS_ENDPOINT` | api-cn | 留空用代码默认。非 https 或非 `*.aliyuncs.com` 视为未配置 |
 | `MINIMAX_API_BASE` / `MINIMAX_IMAGE_MODEL` / `MINIMAX_TTS_MODEL` | `minimax-provider.ts` | api-cn | 留空用代码默认，不在这里写模型名 |
 | `KNOWLEDGE_REFRESH_CRON` / `KNOWLEDGE_REFRESH_DIR` / `KNOWLEDGE_REFRESH_WATCHLIST` / `RAG_POLICY_DIR` | 知识更新 | api-cn | 留空用代码默认路径和每周一 04:00 |

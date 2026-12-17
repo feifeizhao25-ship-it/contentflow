@@ -27,6 +27,7 @@ import { highlightTerms } from '@/lib/variant-board';
 import { parseCompliance, type ComplianceView } from '@/lib/compliance-view';
 import { cleanDisplayedTitles, requestedTitleCount, titleStatusLabel, type TitleStatusText } from '@/lib/title-compliance';
 import { isManualPlatform, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
+import { WechatPublishDialog } from '@/components/wechat/WechatPublishDialog';
 import { describeAiAllowance, generatedCoverUrl, parseAccountList, type AiAllowanceView } from '@/lib/page-data';
 import { FormulaText, hasFormula } from '@/components/content/FormulaText';
 import { stripMarkdownStars } from '@/lib/formula-preview';
@@ -125,6 +126,7 @@ function StudioContent() {
   const [loadingAccounts, setLoadingAccounts] = useState(true);
 
   const [publishType, setPublishType] = useState<'immediate' | 'scheduled'>('immediate');
+  const [wechatDialog, setWechatDialog] = useState<{ contentId: string } | null>(null);
   const [scheduledDate, setScheduledDate] = useState<dayjs.Dayjs | null>(null);
   const [scheduledTime, setScheduledTime] = useState<dayjs.Dayjs | null>(null);
 
@@ -410,14 +412,6 @@ function StudioContent() {
         : undefined;
 
       const wantsWechat = selectedPlatforms.includes('wechat_mp');
-      if (wantsWechat) {
-        const channels: any = await apiClient.get('/publish/channels');
-        const ready = Boolean(channels?.wechatMp?.ready ?? channels?.data?.wechatMp?.ready);
-        const hint = channels?.wechatMp?.hint ?? channels?.data?.wechatMp?.hint ?? '需企业主体并完成公众号认证';
-        if (!ready) message.warning({ content: hint, key: 'publish', duration: 6 });
-        else await apiClient.post('/publish/wechat-mp', { contentId, scheduledAt: scheduleAt });
-      }
-
       const manualPlatforms = selectedPlatforms.filter((platform) => isManualPlatform(platform));
       if (manualPlatforms.length) {
         await apiClient.post('/publish/manual-tasks', { contentId, platforms: manualPlatforms, scheduledAt: scheduleAt });
@@ -447,6 +441,12 @@ function StudioContent() {
         });
       } else if (autoPlatforms.length) {
         message.warning('所选平台暂不支持发布，本次没有为它们创建任务');
+      }
+
+      if (wantsWechat) {
+        setWechatDialog({ contentId });
+        message.info({ content: '请选择已绑定的公众号，保存到草稿箱或确认发布。需企业主体并完成公众号认证。', key: 'publish', duration: 6 });
+        return;
       }
 
       trackEvent('publish_task_created', {
@@ -852,6 +852,19 @@ function StudioContent() {
           </Button>
         </div>
       </Card>
+      <WechatPublishDialog
+        open={wechatDialog !== null}
+        contentId={wechatDialog?.contentId ?? ''}
+        onClose={() => {
+          setWechatDialog(null);
+          message.info('内容已保存。公众号可以稍后在内容库继续发布。');
+        }}
+        onFinished={(text) => {
+          message.success({ content: text, key: 'publish' });
+          setWechatDialog(null);
+          router.push('/publish');
+        }}
+      />
     </div>
   );
 }

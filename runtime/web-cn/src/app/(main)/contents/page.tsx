@@ -21,6 +21,7 @@ import { safeErrorText } from '@/lib/api-error';
 import { textDiff } from '@/lib/variant-board';
 import { CONTENT_STATUS_COLORS, contentStatusText, contentTypeText } from '@/lib/status-labels';
 import { MANUAL_PLATFORMS, PUBLISH_CHANNEL_NOTICE } from '@/lib/manual-publish';
+import { WechatPublishDialog } from '@/components/wechat/WechatPublishDialog';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
 import { complianceFromError, parseCompliance, type ComplianceView } from '@/lib/compliance-view';
@@ -809,6 +810,17 @@ function ContentsContent() {
                     </Checkbox>
                 )}
                 {publishError && <p className="mt-2 text-sm text-red-600" role="alert">{publishError}</p>}
+                <WechatPublishDialog
+                    embedded
+                    open={manualFor !== null}
+                    contentId={manualFor?.id || ''}
+                    onClose={() => undefined}
+                    onFinished={(text) => {
+                        message.success(text);
+                        setManualFor(null);
+                        router.push('/publish');
+                    }}
+                />
             </Modal>
 
             <Modal open={versionFor !== null} title="版本历史" onCancel={() => setVersionFor(null)} footer={null} width={720}>
