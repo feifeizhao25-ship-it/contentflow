@@ -11,6 +11,13 @@ describe('内容包钩子和标签', () => {
     expect(surface.hooks).toEqual(['先把灯打开']);
     expect(surface.hashtags).toEqual(['#台灯', '#AI生成内容']);
   });
+
+  it('不把脚本元描述当成钩子', () => {
+    const surface = packSurface('AI 生成\n这是一份可直接用于拍摄的短视频脚本草稿。真正的开场是先把灯打开。然后写作业。', []);
+    expect(surface.hooks).toEqual(['真正的开场是先把灯打开']);
+    const labeled = packSurface('钩子：三秒内说清结论\n后面再展开。', []);
+    expect(labeled.hooks).toEqual(['三秒内说清结论']);
+  });
 });
 
 describe('ContentPackService token accounting', () => {
@@ -20,7 +27,7 @@ describe('ContentPackService token accounting', () => {
     assertTenantDailyBudget: jest.fn(),
     recordGeneration: jest.fn(),
   };
-  const usage: { withAiHold: jest.Mock; last?: { tokens: number; generation?: { userId?: string } | null } } = {
+  const usage: { withAiHold: jest.Mock; last?: { tokens: number; generation?: { userId?: string; status?: string } | null } } = {
     withAiHold: jest.fn(),
   };
   const compliance = { scrubOutput: jest.fn() };
@@ -31,10 +38,19 @@ describe('ContentPackService token accounting', () => {
     jest.clearAllMocks();
     service = new ContentPackService(ai as any, usage as any, compliance as any, rag as any);
     usage.last = undefined;
-    usage.withAiHold.mockImplementation(async (_input: unknown, run: () => Promise<{ tokens: number; generation?: { userId?: string } | null; response: unknown }>) => {
-      const produced = await run();
-      usage.last = produced;
-      return produced.response;
+    usage.withAiHold.mockImplementation(async (_input: unknown, run: () => Promise<{ tokens: number; generation?: { userId?: string; status?: string } | null; response: unknown }>) => {
+      try {
+        const produced = await run();
+        usage.last = produced;
+        return produced.response;
+      } catch (error) {
+        const consumed = error as { produced?: { tokens: number; generation?: { status?: string } | null }; cause?: unknown };
+        if (consumed?.produced && consumed.cause) {
+          usage.last = consumed.produced as { tokens: number; generation?: { userId?: string } | null };
+          throw consumed.cause;
+        }
+        throw error;
+      }
     });
     compliance.scrubOutput.mockImplementation(async (value: string) => value);
     rag.select.mockResolvedValue([]);
@@ -266,7 +282,7 @@ describe('ContentPackService token accounting', () => {
     expect(usage.last).toBeUndefined();
   });
 
-  it('preserves structured compliance rejection and never charges usage', async () => {
+  it('preserves structured compliance rejection and still records the tokens already spent', async () => {
     ai.generateTitlesWithUsage.mockResolvedValue({
       titles: ['A title'],
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
@@ -287,7 +303,26 @@ describe('ContentPackService token accounting', () => {
     ).rejects.toMatchObject({
       response: expect.objectContaining({ code: 'CONTENT_COMPLIANCE_BLOCKED' }),
     });
-    expect(usage.last).toBeUndefined();
+    expect(usage.last?.tokens).toBe(4);
+    expect(usage.last?.generation?.status).toBe('compliance_blocked');
+  });
+
+  it('avoidTerms still in the model output are removed so the rewrite can succeed', async () => {
+    ai.generateTitlesWithUsage.mockResolvedValue({ titles: ['最佳标题'], usage: { total_tokens: 10, prompt_tokens: 4, completion_tokens: 6 } });
+    ai.generateTextForMarket.mockResolvedValue({ content: '这是最佳的国家级方案。', usage: { total_tokens: 20, prompt_tokens: 8, completion_tokens: 12 } });
+    compliance.scrubOutput.mockImplementation(async (value: string) => {
+      if (value.includes('最佳') || value.includes('国家级')) {
+        throw new BadRequestException({ code: 'CONTENT_COMPLIANCE_BLOCKED', message: '未通过', hits: [{ matchedTerms: ['最佳', '国家级'] }] });
+      }
+      return value;
+    });
+    const result = await service.generatePack('tenant-1', { topic: '护肤', avoidTerms: ['最佳', '国家级'] } as any, 'user-1');
+    const script = (result.data as { script: string }).script;
+    const titles = (result.data as { titles: string[] }).titles.join('');
+    expect(script).not.toContain('最佳');
+    expect(script).not.toContain('国家级');
+    expect(titles).not.toContain('最佳');
+    expect(compliance.scrubOutput).toHaveBeenCalled();
   });
 });
 

@@ -135,10 +135,12 @@ describe('手机号 + 短信验证码（接口层）', () => {
       expect(sent).toHaveLength(0);
     });
 
-    it('登录：手机号没有账号 → 同样返回 200（不泄露哪些手机号注册过），但不发短信', async () => {
+    it('登录：手机号没有账号 → 400 明确提示尚未注册，并且不发短信', async () => {
       await boot();
       const res = await sendCode(PHONE, 'login');
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).toContain('尚未注册');
+      expect(JSON.stringify(res.body)).not.toContain('已发送');
       expect(sent).toHaveLength(0);
     });
 

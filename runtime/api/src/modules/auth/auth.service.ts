@@ -108,8 +108,8 @@ export class AuthService {
     const existing = await this.findActiveByPhone(phone);
     if (purpose === 'register' && existing) throw new ConflictException('该手机号已注册，请直接登录');
     if (purpose === 'login' && !existing) {
-      // 不告诉对方「这个手机号没注册过」，也不为不存在的账号花短信费：响应与成功一致，但不发送
-      return { expiresInSeconds: 300, resendAfterSeconds: 60 };
+      // 不假装已经发出验证码。未注册号码明确提示去注册，避免「提示已发送、验证码却过期」。
+      throw new BadRequestException('该手机号尚未注册，请先注册后再用验证码登录');
     }
     return this.smsCodes.send(phone, purpose, clientIp);
   }

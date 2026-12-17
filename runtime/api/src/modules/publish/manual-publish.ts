@@ -42,6 +42,12 @@ export const MANUAL_PLATFORMS: Record<string, { name: string; hosts: readonly st
     publishUrl: 'https://zhuanlan.zhihu.com/write',
     guide: '复制素材包后打开知乎创作中心，自己点发布，再回到这里记录状态。',
   },
+  wechat_mp: {
+    name: '公众号',
+    hosts: ['mp.weixin.qq.com'],
+    publishUrl: 'https://mp.weixin.qq.com/',
+    guide: '这是人工确认发布，不是自动发布。复制文案后自己到公众号后台发表。手机端不承诺一键代发。',
+  },
 };
 
 /** 公众号作品链接仍可回填，但不走人工确认代发。 */

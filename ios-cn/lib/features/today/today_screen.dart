@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import 'daily_focus.dart';
 import '../../core/error_text.dart';
 import '../../core/cn_format.dart';
+import '../publish/manual_schedule.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
 
 class TodayScreen extends ConsumerWidget {
@@ -43,7 +44,7 @@ class TodayScreen extends ConsumerWidget {
 
               schedulesAsync.when(
                 data: (schedules) =>
-                    _buildScheduleList(context, ref, schedules),
+                    _buildScheduleList(context, schedules),
                 loading: () => const SliverToBoxAdapter(
                   child: const CfLoading(),
                 ),
@@ -187,7 +188,6 @@ class TodayScreen extends ConsumerWidget {
 
   Widget _buildScheduleList(
     BuildContext context,
-    WidgetRef ref,
     List<Schedule> schedules,
   ) {
     if (schedules.isEmpty) {
@@ -202,7 +202,7 @@ class TodayScreen extends ConsumerWidget {
           child: const CfEmptyState(
             asset: 'assets/images/cf_empty_tasks.webp',
             title: '今日暂无发布任务',
-            message: '在「创作」里生成内容并安排发布时间，当天的任务会出现在这里。',
+            message: '在「创作」或草稿里加入人工确认发布排期后，任务会出现在这里。这不是一键自动发布。',
           ),
         ),
       );
@@ -210,7 +210,7 @@ class TodayScreen extends ConsumerWidget {
 
     return SliverList(
       delegate: SliverChildBuilderDelegate(
-        (context, index) => _buildScheduleCard(context, ref, schedules[index]),
+        (context, index) => _buildScheduleCard(context, schedules[index]),
         childCount: schedules.length,
       ),
     );
@@ -218,15 +218,9 @@ class TodayScreen extends ConsumerWidget {
 
   Widget _buildScheduleCard(
     BuildContext context,
-    WidgetRef ref,
     Schedule schedule,
   ) {
     final isFailed = schedule.status == ScheduleStatus.failed;
-    final isPending = [
-      ScheduleStatus.pending,
-      ScheduleStatus.scheduled,
-      ScheduleStatus.queued,
-    ].contains(schedule.status);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -288,7 +282,8 @@ class TodayScreen extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            DateFormat('HH:mm').format(schedule.publishTime),
+                            scheduleWhen(schedule.publishTime),
+                            key: ValueKey('schedule-when-${schedule.id}'),
                             style: const TextStyle(
                               color: Colors.grey,
                               fontSize: 14,
@@ -320,39 +315,7 @@ class TodayScreen extends ConsumerWidget {
 
                 const SizedBox(height: 16),
 
-                // Action Buttons
-                Row(
-                  children: [
-                    if (isPending)
-                      Expanded(
-                        child: Tooltip(
-                          message: '已提交发布，正在等平台回执。通常几分钟内出结果，无需操作。',
-                          child: OutlinedButton.icon(
-                            onPressed: null,
-                            icon: const Icon(Icons.schedule_send),
-                            label: const Text('等待回执', overflow: TextOverflow.ellipsis),
-                          ),
-                        ),
-                      ),
-                    if (isFailed)
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final api = ref.read(apiClientProvider);
-                            await api.retryPublish(schedule.id);
-                            ref.invalidate(todaySchedulesProvider);
-                          },
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('修复重试'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orange,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                ScheduleTaskActions(schedule: schedule),
               ],
             ),
           ),
@@ -370,6 +333,7 @@ class TodayScreen extends ConsumerWidget {
         icon = Icons.music_note;
         color = Colors.black;
         break;
+      case 'xhs':
       case 'xiaohongshu':
         icon = Icons.book;
         color = Colors.red;
@@ -474,6 +438,14 @@ class TodayScreen extends ConsumerWidget {
       case ScheduleStatus.canceled:
         color = Colors.grey;
         text = '已取消';
+        break;
+      case ScheduleStatus.manualPending:
+        color = Colors.teal;
+        text = '待手动发布';
+        break;
+      case ScheduleStatus.manualDone:
+        color = Colors.green;
+        text = '已手动发布';
         break;
     }
 

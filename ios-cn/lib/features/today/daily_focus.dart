@@ -20,6 +20,7 @@ bool _isOpenTask(Schedule s) => !const {
       ScheduleStatus.published,
       ScheduleStatus.failed,
       ScheduleStatus.canceled,
+      ScheduleStatus.manualDone,
     }.contains(s.status);
 
 /// 候选项都来自真实数据；按「天数 % 候选数」选一条，所以同一天稳定、隔天轮换。没有候选返回 null（空状态）。
@@ -39,8 +40,11 @@ DailyFocus? pickDailyFocus({
     c.add(DailyFocus('draft', '回看一篇草稿', '《$title》${age <= 0 ? '今天创建' : '创建于 $age 天前'}，今天改一改就可以发布。你共有 ${drafts.length} 篇草稿。'));
   }
   final open = schedules.where((s) {
-    final t = s.publishTime.toLocal();
-    return _isOpenTask(s) && DateTime(t.year, t.month, t.day) == today;
+    if (!_isOpenTask(s)) return false;
+    final when = s.publishTime;
+    if (when == null) return true;
+    final t = when.toLocal();
+    return DateTime(t.year, t.month, t.day) == today;
   }).length;
   if (open > 0) c.add(DailyFocus('tasks', '今天有 $open 条发布任务', '到点前确认内容和平台，别错过发布时间。'));
   final w = overview?.week.publish;

@@ -49,11 +49,11 @@ class _FakeApi implements ApiClient {
   }
 
   @override
-  Future<ContentPack> saveContentPack(ContentPack pack) async {
+  Future<String> saveContentPack(ContentPack pack) async {
     saves++;
     if (saveError != null) throw saveError!;
     saved = pack;
-    return pack;
+    return 'content-1';
   }
 }
 

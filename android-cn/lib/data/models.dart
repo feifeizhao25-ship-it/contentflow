@@ -1,5 +1,19 @@
 // ContentFlow Mobile - Models
 
+class TitleCheck {
+  final String title;
+  final String statusLabel;
+
+  const TitleCheck({required this.title, required this.statusLabel});
+
+  factory TitleCheck.fromJson(Map<String, dynamic> json) {
+    return TitleCheck(
+      title: (json['title'] ?? '').toString(),
+      statusLabel: (json['statusLabel'] ?? json['status_label'] ?? '').toString(),
+    );
+  }
+}
+
 // ============== Content Pack ==============
 class ContentPack {
   final String id;
@@ -10,6 +24,11 @@ class ContentPack {
   final List<String> hashtags;
   final Map<String, PlatformPayload>? platformPayloads;
   final DateTime createdAt;
+  final String? complianceLevel;
+  final String? complianceMode;
+  final String? sourcesStatus;
+  final String? sourcesNote;
+  final List<TitleCheck> titleChecks;
 
   ContentPack({
     required this.id,
@@ -20,7 +39,23 @@ class ContentPack {
     required this.hashtags,
     this.platformPayloads,
     required this.createdAt,
+    this.complianceLevel,
+    this.complianceMode,
+    this.sourcesStatus,
+    this.sourcesNote,
+    this.titleChecks = const [],
   });
+
+  /// 生成成功时也要能看懂合规结论，不只在被 400 拦住时才出现。
+  String get complianceBanner {
+    if (sourcesStatus == 'review_required') return '规则库待人工复核，当前为保守模式';
+    if (complianceLevel == 'clear' || complianceLevel == 'ok') return '合规通过';
+    if (complianceLevel == 'risk') return '有风险提示，发布前请人工核对';
+    if (complianceLevel == 'violation') return '未通过合规检查';
+    if (sourcesStatus == 'verified') return '合规通过';
+    if (sourcesStatus == 'none') return '本次未引用外部合规资料，发布前请自行核对';
+    return '';
+  }
 
   /// 服务端没给出任何可用内容（标题、钩子、正文、标签全空或只有空白）。
   /// 这种结果不能当成「已生成」展示，也不能保存。
@@ -31,6 +66,8 @@ class ContentPack {
       hashtags.every((h) => h.trim().isEmpty);
 
   factory ContentPack.fromJson(Map<String, dynamic> json) {
+    final compliance = json['compliance'] is Map ? Map<String, dynamic>.from(json['compliance'] as Map) : const <String, dynamic>{};
+    final checks = json['title_compliance'] ?? json['titleCompliance'];
     return ContentPack(
       id: json['id'] ?? '',
       topic: json['topic'] ?? '',
@@ -40,6 +77,13 @@ class ContentPack {
       hashtags: List<String>.from(json['hashtags'] ?? []),
       platformPayloads: PlatformPayload.mapFromJson(json),
       createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
+      complianceLevel: (compliance['level'] ?? json['compliance_level'])?.toString(),
+      complianceMode: (compliance['mode'] ?? json['compliance_mode'])?.toString(),
+      sourcesStatus: (json['sources_status'] ?? json['sourcesStatus'])?.toString(),
+      sourcesNote: (json['sources_note'] ?? json['sourcesNote'])?.toString(),
+      titleChecks: checks is List
+          ? checks.whereType<Map>().map((item) => TitleCheck.fromJson(Map<String, dynamic>.from(item))).toList()
+          : const [],
     );
   }
 
@@ -55,6 +99,12 @@ class ContentPack {
         (k, v) => MapEntry(k, v.toJson()),
       ),
       'created_at': createdAt.toIso8601String(),
+      if (complianceLevel != null || complianceMode != null)
+        'compliance': {'level': complianceLevel, 'mode': complianceMode},
+      if (sourcesStatus != null) 'sources_status': sourcesStatus,
+      if (sourcesNote != null) 'sources_note': sourcesNote,
+      if (titleChecks.isNotEmpty)
+        'title_compliance': titleChecks.map((item) => {'title': item.title, 'statusLabel': item.statusLabel}).toList(),
     };
   }
 }
@@ -147,6 +197,8 @@ enum ScheduleStatus {
   failed,
   retrying,
   canceled,
+  manualPending,
+  manualDone,
 }
 
 class Schedule {
@@ -154,9 +206,11 @@ class Schedule {
   final String contentPackId;
   final String? title;
   final String platform;
-  final DateTime publishTime;
+  final DateTime? publishTime;
   final ScheduleStatus status;
   final String? errorMessage;
+  final String body;
+  final List<String> hashtags;
 
   Schedule({
     required this.id,
@@ -166,6 +220,8 @@ class Schedule {
     required this.publishTime,
     required this.status,
     this.errorMessage,
+    this.body = '',
+    this.hashtags = const [],
   });
 
   factory Schedule.fromJson(Map<String, dynamic> json) {
@@ -175,25 +231,39 @@ class Schedule {
     final account = json['platform_account'] is Map<String, dynamic>
         ? json['platform_account'] as Map<String, dynamic>
         : const <String, dynamic>{};
+    final platformContent = json['platform_content'] is Map
+        ? Map<String, dynamic>.from(json['platform_content'] as Map)
+        : const <String, dynamic>{};
     final rawStatus = json['status']?.toString() ?? '';
     final normalizedStatus = switch (rawStatus) {
       'processing' => 'publishing',
       'submitted_unconfirmed' => 'pending',
       'cancelled' => 'canceled',
+      'manual_pending' => 'manualPending',
+      'manual_done' => 'manualDone',
       _ => rawStatus,
     };
+    final scheduledRaw = json['scheduled_at'];
+    final tags = platformContent['hashtags'] ?? content['tags'] ?? json['hashtags'];
     return Schedule(
       id: json['id'] ?? '',
       contentPackId: json['content_id'] ?? '',
-      title: content['title'],
-      platform: account['platform'] ?? '',
-      publishTime:
-          DateTime.tryParse(json['scheduled_at'] ?? '') ?? DateTime.now(),
+      title: content['title'] ?? platformContent['title'],
+      platform: _firstText([
+        account['platform'],
+        platformContent['platform'],
+        json['platform'],
+      ]),
+      publishTime: scheduledRaw == null || '$scheduledRaw'.trim().isEmpty
+          ? null
+          : DateTime.tryParse('$scheduledRaw'),
       status: ScheduleStatus.values.firstWhere(
         (e) => e.name == normalizedStatus,
         orElse: () => ScheduleStatus.pending,
       ),
       errorMessage: json['error_message'],
+      body: (platformContent['body'] ?? content['body'] ?? '').toString(),
+      hashtags: tags is List ? tags.map((e) => '$e').where((e) => e.isNotEmpty).toList() : const [],
     );
   }
 
@@ -225,8 +295,47 @@ class Schedule {
         return '重试中';
       case ScheduleStatus.canceled:
         return '已取消';
+      case ScheduleStatus.manualPending:
+        return '待手动发布';
+      case ScheduleStatus.manualDone:
+        return '已手动发布';
     }
   }
+}
+
+class ManualKit {
+  final String title;
+  final String body;
+  final List<String> hashtags;
+  final String guide;
+  final String platformName;
+
+  const ManualKit({
+    required this.title,
+    required this.body,
+    required this.hashtags,
+    required this.guide,
+    required this.platformName,
+  });
+
+  factory ManualKit.fromJson(Map<String, dynamic> json) {
+    final tags = json['hashtags'];
+    return ManualKit(
+      title: (json['title'] ?? '').toString(),
+      body: (json['body'] ?? '').toString(),
+      hashtags: tags is List ? tags.map((e) => '$e').toList() : const [],
+      guide: (json['guide'] ?? '').toString(),
+      platformName: (json['platformName'] ?? json['platform_name'] ?? '').toString(),
+    );
+  }
+}
+
+String _firstText(List<dynamic> values) {
+  for (final value in values) {
+    final text = value?.toString().trim() ?? '';
+    if (text.isNotEmpty) return text;
+  }
+  return '';
 }
 
 // ============== Asset ==============

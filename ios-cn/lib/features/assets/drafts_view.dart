@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../../core/error_text.dart';
+import '../publish/manual_schedule.dart';
 import '../voice/voice.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
 
@@ -187,6 +188,18 @@ void _openDetail(BuildContext context, ContentDraft draft) {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: ValueKey('draft-schedule-${draft.id}'),
+                onPressed: () => showManualScheduleSheet(
+                  context: sheetContext,
+                  ensureContentId: () async => draft.id,
+                ),
+                icon: const Icon(Icons.event_available_outlined),
+                label: const Text('加入发布排期（人工确认）'),
+              ),
+              const SizedBox(height: 8),
+              Text(kManualScheduleNotice, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
               const SizedBox(height: 12),
               Row(
                 children: [

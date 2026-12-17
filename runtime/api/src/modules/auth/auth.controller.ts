@@ -48,7 +48,7 @@ export class AuthController {
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: '发送短信验证码（注册 / 登录）' })
-  @ApiResponse({ status: 200, description: '已发送（登录用途下，未注册的手机号也返回成功但不发送）' })
+  @ApiResponse({ status: 200, description: '已发送。登录用途下，未注册手机号返回 400，不发送短信' })
   @ApiResponse({ status: 429, description: '获取太频繁' })
   @ApiResponse({ status: 503, description: '短信服务未配置' })
   async sendSmsCode(@Body() dto: SendSmsCodeDto, @Req() req: any) {

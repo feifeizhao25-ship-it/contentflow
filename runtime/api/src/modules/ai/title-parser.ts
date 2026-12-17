@@ -10,6 +10,7 @@
  * 拿不到任何有效标题时抛错（fail closed），由上层转成生成失败，
  * 而不是把脏数据带给用户。
  */
+import { stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 
 /** 说明性/寒暄性行的特征：出现在开头即视为非标题行 */
 const META_LINE_PATTERNS: RegExp[] = [
@@ -73,7 +74,7 @@ function cleanTitleLine(rawLine: string): string {
   let s = rawLine.replace(/^\s*#{1,6}\s+/, '');
   // "**4. 标题**"：序号被加粗包住，先把开头的强调记号拿掉，序号才认得出来
   s = s.replace(/^\s*(?:\*\*|__)(\s*\d{1,2}\s*[.、)）:：])/, '$1');
-  return stripMarkup(stripListMarker(s));
+  return stripDomesticPlatformPrefix(stripMarkup(stripListMarker(s)));
 }
 
 function isMetaLine(line: string): boolean {

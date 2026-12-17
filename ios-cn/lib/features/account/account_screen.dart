@@ -202,12 +202,12 @@ class AccountScreen extends ConsumerWidget {
     String subtitle, {
     VoidCallback? onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      child: Material(
+      color: AppColors.card(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
@@ -224,14 +224,18 @@ class AccountScreen extends ConsumerWidget {
             : const Icon(Icons.chevron_right, color: Colors.grey),
         onTap: onTap,
       ),
+      ),
     );
   }
 
   /// 隐私政策 / 用户协议：显示网页地址并可复制（App 暂未引入浏览器跳转依赖）。
   Widget _buildLinkItem(BuildContext context, IconData icon, String title, String url) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      decoration: BoxDecoration(color: AppColors.card(context), borderRadius: BorderRadius.circular(12)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      child: Material(
+      color: AppColors.card(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: Icon(icon, color: Theme.of(context).primaryColor),
         title: Text(title),
@@ -258,20 +262,25 @@ class AccountScreen extends ConsumerWidget {
           ),
         ),
       ),
+      ),
     );
   }
 
   /// 注销账号：调用后端已有的注销接口（不可恢复）。手机号注册或需要短信验证的账号，引导到网页端注销。
   Widget _buildDeleteAccountItem(BuildContext context, WidgetRef ref) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      decoration: BoxDecoration(color: AppColors.card(context), borderRadius: BorderRadius.circular(12)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      child: Material(
+      color: AppColors.card(context),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      clipBehavior: Clip.antiAlias,
       child: ListTile(
         leading: const Icon(Icons.person_remove_outlined, color: Colors.red),
         title: const Text('注销账号', style: TextStyle(color: Colors.red)),
         subtitle: const Text('永久删除账号与个人信息，不可恢复'),
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
         onTap: () => _confirmDeleteAccount(context, ref),
+      ),
       ),
     );
   }
