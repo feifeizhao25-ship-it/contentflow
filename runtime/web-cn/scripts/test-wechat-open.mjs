@@ -67,7 +67,7 @@ check('账号连接、设置和工作台都有绑定与草稿发布入口，其�
   assert.match(accounts, /WechatAccountPanel/);
   assert.match(settings, /WechatAccountPanel/);
   assert.match(accounts, /\/auth-url/);
-  assert.doesNotMatch(accounts, /请粘贴 Cookie|sessionid=/);
+  assert.doesNotMatch(accounts, /cookieInput|sessionid=/);
   assert.match(dialog, /保存到公众号草稿箱/);
   assert.match(dialog, /确认并发布到公众号/);
   assert.match(dialog, /wechatDraftRequest/);
