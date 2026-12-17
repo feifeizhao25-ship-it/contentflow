@@ -78,20 +78,38 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   return { platform, title: '', body: packed.text, hashtags: tags, char_count: packed.text.length, notes, rule_version: PLATFORM_ADAPT_RULE_VERSION };
 }
 
-/** 在标点处截断，不新增用词。结果的字数不超过 limit。 */
+/** 句读。破折号、省略号和间隔号也算，避免只认逗号时把标题切得过短。 */
+const TITLE_BREAK = /[，。！？、；：,.!?…—–·]/;
+
+/**
+ * 在标点处截断，不新增用词。结果的字数不超过 limit。
+ * 上限内若有靠近上限的句读（小红书 20 字时大约落在 14–20 字），就停在那里。
+ * 只有很靠前的句读时，保留上限内的原文，不再退回到几个字。
+ */
 export function shortenToLimit(text: string, limit: number): string {
   const chars = [...String(text ?? '').trim()];
   if (!limit || chars.length <= limit) return chars.join('');
-  const slice = chars.slice(0, limit);
-  let end = slice.length;
-  for (let i = slice.length - 1; i >= 4; i -= 1) {
-    if (/[，。！？、；：,.!?]/.test(slice[i])) {
-      end = i;
-      break;
-    }
+  const window = chars.slice(0, limit);
+  const minKeep = limit >= 20 ? 14 : Math.max(4, Math.ceil(limit * 0.7));
+  let breakAt = -1;
+  for (let i = window.length - 1; i >= 4; i -= 1) {
+    if (!TITLE_BREAK.test(window[i])) continue;
+    breakAt = i;
+    break;
   }
-  const cut = slice.slice(0, end).join('').trim();
-  return cut || slice.join('');
+  if (breakAt >= minKeep) {
+    const atBreak = window.slice(0, breakAt).join('').trim();
+    if (atBreak) return atBreak;
+  }
+  let end = window.length;
+  while (end > minKeep && TITLE_BREAK.test(window[end - 1])) end -= 1;
+  const kept = window.slice(0, end).join('').trim();
+  if ([...kept].length >= minKeep) return kept;
+  if (breakAt >= 4) {
+    const early = window.slice(0, breakAt).join('').trim();
+    if (early) return early;
+  }
+  return kept || window.join('');
 }
 
 /** 标识、正文、确认句和话题拼在一起后不超过上限。先缩短正文，仍放不下时再丢掉话题。 */

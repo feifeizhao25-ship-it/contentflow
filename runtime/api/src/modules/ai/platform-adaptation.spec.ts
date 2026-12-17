@@ -30,10 +30,34 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect(variant.title.length).toBeGreaterThan(0);
     expect(variant.body.length).toBeLessThanOrEqual(1000);
     expect(variant.body).toContain('按小红书改写');
-    expect(shortenToLimit(title, 20)).not.toBe(title);
+    const shortened = shortenToLimit(title, 20);
+    expect(shortened).not.toBe(title);
+    expect(title.startsWith(shortened)).toBe(true);
+    expect([...shortened].length).toBeGreaterThanOrEqual(14);
+    expect([...shortened].length).toBeLessThanOrEqual(20);
     const douyin = adaptOnePlatform(body, 'douyin', '巡检', undefined, title);
     expect([...douyin.title].length).toBeLessThanOrEqual(50);
     expect(douyin.body.length).toBeLessThanOrEqual(300);
+  });
+
+  it('34 字小红书标题停在靠近 20 字的句读，不退回只有 9 字', () => {
+    const earlyOnly = '一二三四五六七八九，后半句一直写到三十四个字不再出现句读符号啊啊啊啊';
+    expect([...earlyOnly].length).toBe(34);
+    const kept = shortenToLimit(earlyOnly, 20);
+    expect(earlyOnly.startsWith(kept)).toBe(true);
+    expect([...kept].length).toBeGreaterThanOrEqual(14);
+    expect([...kept].length).toBeLessThanOrEqual(20);
+    expect([...kept].length).toBeGreaterThan(9);
+
+    const nearer = '一二三四五六七八九，十一十二十三，十五十六七八九十继续写完标题啊啊啊';
+    expect([...nearer].length).toBe(34);
+    expect(shortenToLimit(nearer, 20)).toBe('一二三四五六七八九，十一十二十三');
+    const overFifty = `${'一二三四五六七八九，'}${'十'.repeat(50)}`;
+    const withinFifty = shortenToLimit(overFifty, 50);
+    expect([...withinFifty].length).toBeGreaterThanOrEqual(14);
+    expect([...withinFifty].length).toBeLessThanOrEqual(50);
+    expect([...withinFifty].length).toBeGreaterThan(9);
+    expect(shortenToLimit('短标题', 20)).toBe('短标题');
   });
 
   it('国际版的规则版本说明是英文', () => {

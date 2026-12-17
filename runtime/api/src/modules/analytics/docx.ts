@@ -6,20 +6,28 @@ function border(tag: string): string {
   return `<w:${tag} w:val="single" w:sz="4" w:space="0" w:color="1F4D4F"/>`;
 }
 
-/** 与周报同一份表格结构的 docx。首行作表头：浅底、加粗；单元格有边框和内边距。 */
+/** 概览是「名称 + 数字」，第一行是数据。内容、发布、互动表才有真正的表头。 */
+function rowIsHeader(row: Cell[] | undefined, columns: number): boolean {
+  if (!row || columns < 3 || row.length !== columns) return false;
+  return row.every((cell) => typeof cell === 'string' && cell.trim() !== '');
+}
+
+/** 与周报同一份表格结构的 docx。真正的表头浅底、加粗，并在跨页时重复。 */
 function tableXml(rows: Cell[][]): string {
   const columns = Math.max(1, ...rows.map((row) => row.length));
   const width = Math.floor(TABLE_WIDTH / columns);
   const grid = Array.from({ length: columns }, () => `<w:gridCol w:w="${width}"/>`).join('');
+  const hasHeader = rowIsHeader(rows[0], columns);
   const body = rows.map((row, rowIndex) => {
-    const header = rowIndex === 0;
+    const header = hasHeader && rowIndex === 0;
     const cells = Array.from({ length: columns }, (_, index) => {
       const text = escapeXml(cellText(row[index]));
       const shade = header ? '<w:shd w:val="clear" w:color="auto" w:fill="E6F4F1"/>' : '';
       const bold = header ? '<w:rPr><w:b/></w:rPr>' : '';
       return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${shade}</w:tcPr><w:p><w:r>${bold}<w:t xml:space="preserve">${text}</w:t></w:r></w:p></w:tc>`;
     }).join('');
-    return `<w:tr>${cells}</w:tr>`;
+    const repeat = header ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
+    return `<w:tr>${repeat}${cells}</w:tr>`;
   }).join('');
   const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('');
   return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${borders}</w:tblBorders>` +

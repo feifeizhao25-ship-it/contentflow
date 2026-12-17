@@ -167,16 +167,15 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
     [text.cancelled, data.publish.cancelled],
     [text.generations, data.ai.generations],
     [text.saved, data.ai.savedAsContent],
+    [text.savedScope],
     [text.approved, data.ai.approvedOrPublished],
+    [text.approvedScope],
   ];
   for (const row of data.ai.byType) summary.push([row.label, row.count]);
   if (data.publish.total === 0) summary.push([text.noPublish]);
   if (data.truncated) {
     summary.push([data.lang === 'en' ? 'Row lists are capped at 500 stored records.' : '明细最多列出 500 条已保存记录。']);
   }
-  summary.push([]);
-  summary.push([text.savedScope]);
-  summary.push([text.approvedScope]);
 
   const content: Cell[][] = [text.contentHeaders.slice()];
   if (!data.contents.length) content.push([text.noContent]);

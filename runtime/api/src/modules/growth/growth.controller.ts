@@ -51,7 +51,7 @@ export class GrowthController {
     const open = this.usage ? await this.usage.checkQuota(req.user.tenantId, ResourceType.TOKENS, 1) : false;
     if (!open) throw quotaExceededException();
     const input = body.input && typeof body.input === 'object' ? (body.input as Record<string, unknown>) : body;
-    return this.traffic.draft(id, input);
+    return { ...this.traffic.draft(id, input), review_status: '待审核' as const };
   }
 
   @Get('rag/status')

@@ -173,9 +173,17 @@ describe('weekly report times (2026-11-22)', () => {
     const approvedAt = zh[0].rows.findIndex((row) => row[0] === '已通过或已发布');
     const scopeAt = zh[0].rows.findIndex((row) => String(row[0] ?? '').startsWith('这一项只数来源标记为 AI 的稿'));
     const approvedScopeAt = zh[0].rows.findIndex((row) => String(row[0] ?? '').startsWith('这一项同样只数来源标记为 AI'));
-    expect(approvedAt).toBe(savedAt + 1);
-    expect(scopeAt).toBeGreaterThan(approvedAt);
-    expect(approvedScopeAt).toBe(scopeAt + 1);
+    expect(scopeAt).toBe(savedAt + 1);
+    expect(approvedAt).toBe(scopeAt + 1);
+    expect(approvedScopeAt).toBe(approvedAt + 1);
+    const tables = docx.split('<w:tbl>').slice(1);
+    expect(tables[0]).not.toContain('w:fill="E6F4F1"');
+    expect(tables[0]).not.toContain('<w:tblHeader/>');
+    const platformTable = tables.find((table) => table.includes('平台') && table.includes('计划时间'));
+    expect(platformTable).toContain('<w:tblHeader/>');
+    expect(platformTable).toContain('w:fill="E6F4F1"');
+    const dataCell = platformTable?.split('<w:tc>').find((cell) => cell.includes('小红书'));
+    expect(dataCell).not.toContain('w:fill="E6F4F1"');
     expect(docx).toContain('小红书');
   });
 

@@ -66,8 +66,9 @@ export function AiUsage({ period, label }: { period: AnalyticsPeriod; label: str
             <h2 className="text-base font-black">{label} AI 生成与采纳</h2>
             <p className="mt-3 text-sm text-zinc-700">
                 生成 <b className="tabular-nums">{ai.generations}</b> 次；保存进内容库 <b className="tabular-nums">{ai.savedAsContent}</b> 篇，
-                其中已通过审核或已发布 <b className="tabular-nums">{ai.approvedOrPublished}</b> 篇。
+                其中已通过或已发布 <b className="tabular-nums">{ai.approvedOrPublished}</b> 篇。
             </p>
+            <p className="mt-2 text-xs leading-5 text-zinc-600">「已通过或已发布」只数来源标记为 AI、且状态为已通过或已发布的稿。内容表列出这段时间保存的全部稿件，所以这一项为 0 时，内容表仍可能有「已通过」。</p>
             {ai.byType.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
                     {ai.byType.map((t) => (

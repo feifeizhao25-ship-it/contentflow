@@ -2,8 +2,18 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { TRAFFIC_SKILLS } from './catalog';
 import { renderSkillDraft, runSkillEvals } from './render';
+import { GrowthTrafficService } from '../growth-traffic.service';
 
 describe('流量技能库', () => {
+  it('技能目录的审核状态一律是待审核', () => {
+    const skills = new GrowthTrafficService({} as never).listSkills();
+    expect(skills.length).toBe(TRAFFIC_SKILLS.length);
+    for (const skill of skills) {
+      expect(skill.review_status).toBe('待审核');
+    }
+    expect(JSON.stringify(skills)).not.toMatch(/已核验|已审核/);
+  });
+
   it('每个技能有版本、变更记录，并通过固定评测', () => {
     expect(TRAFFIC_SKILLS.length).toBeGreaterThanOrEqual(6);
     for (const skill of TRAFFIC_SKILLS) {
