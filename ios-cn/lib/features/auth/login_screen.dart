@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
 import 'china_mobile.dart';
+import 'register_panel.dart';
 import 'sms_resend_countdown.dart';
 
 enum _LoginMode { sms, email }
@@ -28,6 +29,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _cooldown = SmsResendCountdown();
 
   _LoginMode _mode = _LoginMode.sms;
+  bool _registering = false;
   bool _loading = false;
   bool _sendingCode = false;
   bool _showTeamCode = false;
@@ -219,113 +221,151 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 child: Padding(
                   padding: EdgeInsets.all(wide ? 32 : 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Image.asset(
-                          'assets/images/cf_login_hero.webp',
-                          height: 150,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              const SizedBox(height: 150),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '分发侠',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: wide ? 18 : 14,
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '欢迎登录',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: wide ? 32 : 24,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _mode == _LoginMode.sms ? '使用手机号验证码登录' : '使用邮箱和密码登录',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.muted(context),
-                          fontSize: wide ? 16 : 14,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ChoiceChip(
-                            key: const ValueKey('login-mode-sms'),
-                            label: const Text('手机号验证码登录'),
-                            selected: _mode == _LoginMode.sms,
-                            onSelected: busy
-                                ? null
-                                : (_) => _switchMode(_LoginMode.sms),
-                          ),
-                          ChoiceChip(
-                            key: const ValueKey('login-mode-email'),
-                            label: const Text('邮箱密码登录'),
-                            selected: _mode == _LoginMode.email,
-                            onSelected: busy
-                                ? null
-                                : (_) => _switchMode(_LoginMode.email),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (_mode == _LoginMode.sms)
-                        ..._smsFields()
-                      else
-                        ..._emailFields(),
-                      if (_error != null) ...[
-                        const SizedBox(height: 12),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _error!,
-                            key: const ValueKey('login-error'),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+                  child: _registering
+                      ? RegisterPanel(
+                          initialPhone: _phoneController.text,
+                          onClose: () => setState(() {
+                            _registering = false;
+                            _error = null;
+                          }),
+                          onRegistered: () {
+                            ref.invalidate(authStateProvider);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('注册成功，已登录')),
+                            );
+                          },
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image.asset(
+                                'assets/images/cf_login_hero.webp',
+                                height: 150,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const SizedBox(height: 150),
+                              ),
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        key: const ValueKey('login-submit'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        onPressed: _loading ? null : _submit,
-                        child: _loading
-                            ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onPrimary,
+                            const SizedBox(height: 16),
+                            Text(
+                              '分发侠',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: wide ? 18 : 14,
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '欢迎登录',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: wide ? 32 : 24,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _mode == _LoginMode.sms
+                                  ? '使用手机号验证码登录'
+                                  : '使用邮箱和密码登录',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppColors.muted(context),
+                                fontSize: wide ? 16 : 14,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                ChoiceChip(
+                                  key: const ValueKey('login-mode-sms'),
+                                  label: const Text('手机号验证码登录'),
+                                  selected: _mode == _LoginMode.sms,
+                                  onSelected: busy
+                                      ? null
+                                      : (_) => _switchMode(_LoginMode.sms),
                                 ),
-                              )
-                            : const Text('登录'),
-                      ),
-                    ],
-                  ),
+                                ChoiceChip(
+                                  key: const ValueKey('login-mode-email'),
+                                  label: const Text('邮箱密码登录'),
+                                  selected: _mode == _LoginMode.email,
+                                  onSelected: busy
+                                      ? null
+                                      : (_) => _switchMode(_LoginMode.email),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            if (_mode == _LoginMode.sms)
+                              ..._smsFields()
+                            else
+                              ..._emailFields(),
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _error!,
+                                  key: const ValueKey('login-error'),
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 24),
+                            FilledButton(
+                              key: const ValueKey('login-submit'),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(48),
+                              ),
+                              onPressed: _loading ? null : _submit,
+                              child: _loading
+                                  ? SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onPrimary,
+                                      ),
+                                    )
+                                  : const Text('登录'),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              key: const ValueKey('register-entry'),
+                              onPressed: busy
+                                  ? null
+                                  : () => setState(() {
+                                      _registering = true;
+                                      _error = null;
+                                    }),
+                              child: const Text('注册新账号'),
+                            ),
+                            if (_error != null && _error!.contains('尚未注册'))
+                              FilledButton.tonal(
+                                key: const ValueKey('register-from-error'),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                ),
+                                onPressed: busy
+                                    ? null
+                                    : () => setState(() => _registering = true),
+                                child: const Text('去注册新账号'),
+                              ),
+                          ],
+                        ),
                 ),
               ),
             ),

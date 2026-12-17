@@ -14,7 +14,13 @@ class ComplianceHit {
   final List<String> matchedTerms;
   final String label;
 
-  const ComplianceHit({required this.ruleId, required this.blocking, required this.reason, this.matchedTerms = const [], this.label = ''});
+  const ComplianceHit({
+    required this.ruleId,
+    required this.blocking,
+    required this.reason,
+    this.matchedTerms = const [],
+    this.label = '',
+  });
 
   static List<ComplianceHit> parseList(Object? raw) {
     if (raw is! List) return const [];
@@ -24,13 +30,19 @@ class ComplianceHit {
       final reason = item['reason'];
       if (reason is! String || reason.isEmpty) continue;
       final terms = item['matchedTerms'];
-      out.add(ComplianceHit(
-        ruleId: item['ruleId'] is String ? item['ruleId'] as String : '',
-        blocking: item['severity'] == 'block',
-        reason: reason,
-        matchedTerms: terms is List ? terms.whereType<String>().toList() : const [],
-        label: item['label'] is String ? (item['label'] as String).trim() : '',
-      ));
+      out.add(
+        ComplianceHit(
+          ruleId: item['ruleId'] is String ? item['ruleId'] as String : '',
+          blocking: item['severity'] == 'block',
+          reason: reason,
+          matchedTerms: terms is List
+              ? terms.whereType<String>().toList()
+              : const [],
+          label: item['label'] is String
+              ? (item['label'] as String).trim()
+              : '',
+        ),
+      );
     }
     return out;
   }
@@ -50,13 +62,19 @@ class ApiException implements Exception {
   /// Retrying cannot help until tomorrow, so the screens turn off generation instead of offering a retry.
   final bool dailyLimit;
 
-  ApiException(this.message, {this.statusCode, this.timedOut = false, this.hits = const [], this.dailyLimit = false});
+  ApiException(
+    this.message, {
+    this.statusCode,
+    this.timedOut = false,
+    this.hits = const [],
+    this.dailyLimit = false,
+  });
 
   /// 响应体是否带每日用量上限错误码：信封 `{error: {code}}`、Nest 原始体 `{error: 'CODE'}` 或 `{code}`。
   static bool _isDailyLimitCode(Object? value) =>
       value == kAiProductDailyLimitCode || value == kAiTenantDailyLimitCode;
 
-    static bool isDailyLimitBody(Object? data) {
+  static bool isDailyLimitBody(Object? data) {
     if (data is! Map) return false;
     final err = data['error'];
     if (err is Map && _isDailyLimitCode(err['code'])) return true;
@@ -94,7 +112,11 @@ class ApiException implements Exception {
     final data = error.response?.data;
     // 每日用量上限：一律用固定中文，不看后端 message（将来可能带数字）。
     if (isDailyLimitBody(data)) {
-      return ApiException(kAiProductDailyLimitMessage, statusCode: statusCode, dailyLimit: true);
+      return ApiException(
+        kAiProductDailyLimitMessage,
+        statusCode: statusCode,
+        dailyLimit: true,
+      );
     }
     // 后端信封是 { success: false, error: { message } }，message 可能是字符串或字符串数组；
     // 只取中文，英文原文不上屏。
@@ -107,18 +129,34 @@ class ApiException implements Exception {
         return ApiException(
           msg,
           statusCode: statusCode,
-          hits: compliance is Map ? ComplianceHit.parseList(compliance['hits']) : const [],
+          hits: compliance is Map
+              ? ComplianceHit.parseList(compliance['hits'])
+              : const [],
         );
       }
     }
 
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
-        return ApiException('连接超时，请检查网络', statusCode: statusCode, timedOut: true);
+        return ApiException(
+          '连接超时，请检查网络',
+          statusCode: statusCode,
+          timedOut: true,
+        );
       case DioExceptionType.sendTimeout:
         return ApiException('请求发送超时', statusCode: statusCode, timedOut: true);
       case DioExceptionType.receiveTimeout:
-        return ApiException('响应超时，请稍后重试', statusCode: statusCode, timedOut: true);
+        return ApiException(
+          '响应超时，请稍后重试',
+          statusCode: statusCode,
+          timedOut: true,
+        );
+      case DioExceptionType.transformTimeout:
+        return ApiException(
+          '响应处理超时，请稍后重试',
+          statusCode: statusCode,
+          timedOut: true,
+        );
       case DioExceptionType.badResponse:
         return ApiException(statusMessage(statusCode), statusCode: statusCode);
       case DioExceptionType.cancel:
@@ -129,8 +167,6 @@ class ApiException implements Exception {
         return ApiException('网络连接失败', statusCode: statusCode);
       case DioExceptionType.unknown:
         return ApiException('请求失败，请稍后再试', statusCode: statusCode);
-      default:
-        return ApiException('响应处理超时，请稍后重试', statusCode: statusCode);
     }
   }
 

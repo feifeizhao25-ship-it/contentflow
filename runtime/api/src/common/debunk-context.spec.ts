@@ -14,6 +14,26 @@ describe('辟谣和引用语境不误杀', () => {
     expect(promo.level).toBe('violation');
   });
 
+  it('辟谣标题里未加引号的根治，以及后文没写辟谣的引号提及，都不拦截', () => {
+    const title = evaluateDomesticContent('网传降糖神药能根治？教你识别套路');
+    expect(title.level).not.toBe('violation');
+    const quoted = '柜台上摆着"国家级认证"的牌子，其实什么都说明不了。';
+    expect(evaluateDomesticContent(quoted).level).toBe('violation');
+    const inContext = evaluateDomesticContent(quoted, { debunkContext: '辟谣：网传降糖神药能根治？教你识别套路' });
+    expect(inContext.level).not.toBe('violation');
+    const article = evaluateDomesticContent('辟谣：网传降糖神药能根治？教你识别套路。\n有人还拿出"国家级认证"当幌子。正规治疗要去医院。');
+    expect(article.level).not.toBe('violation');
+  });
+
+  it('辟谣稿里夹带的真实宣传承诺仍然拦截', () => {
+    expect(evaluateDomesticContent('本品根治糖尿病').level).toBe('violation');
+    expect(evaluateDomesticContent('国家级认证正品').level).toBe('violation');
+    expect(evaluateDomesticContent('鼻炎根治？').level).toBe('violation');
+    const mixed = evaluateDomesticContent('辟谣：网传神药能根治？教你识别套路。本品根治糖尿病，国家级认证正品。');
+    expect(mixed.level).toBe('violation');
+    expect(evaluateDomesticContent('本店全网最低价，吃了包治百病').level).toBe('violation');
+  });
+
   it('否定句里引号中的话术不拦，句外的保证仍拦', () => {
     const negated = evaluateDomesticContent('这不是「全网最低价」，也不是「包治百病」。');
     expect(negated.hits.some((hit) => hit.severity === 'block' && hit.matchedTerms.some((term) => term.includes('包治百病') || term.includes('全网最低价')))).toBe(false);

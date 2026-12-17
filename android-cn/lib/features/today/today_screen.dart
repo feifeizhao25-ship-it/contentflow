@@ -2,7 +2,6 @@ import '../../core/illustrated.dart';
 import '../../core/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'daily_focus.dart';

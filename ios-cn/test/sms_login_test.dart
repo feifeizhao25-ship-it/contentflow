@@ -700,6 +700,115 @@ void main() {
       expect(await TokenStorage(store: store).readToken(), 'email-token');
     });
 
+    testWidgets('未注册手机号看到提示后可以在应用内注册并登录', (tester) async {
+      adapter = ScriptedAdapter((options, body) async {
+        final decoded = body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(body) as Map<String, dynamic>;
+        if (options.uri.path.endsWith('/auth/sms/send') &&
+            decoded['purpose'] == 'login') {
+          return envelope(status: 400, message: '该手机号尚未注册，请先注册后再用验证码登录');
+        }
+        if (options.uri.path.endsWith('/auth/sms/send') &&
+            decoded['purpose'] == 'register') {
+          expect(decoded['phone'], '13800138000');
+          return envelope(
+            status: 200,
+            data: {'expiresInSeconds': 300, 'resendAfterSeconds': 60},
+          );
+        }
+        if (options.uri.path.endsWith('/auth/register/phone')) {
+          expect(decoded, {
+            'phone': '13800138000',
+            'code': '654321',
+            'agreedToTerms': true,
+            'confirmedAge16': true,
+          });
+          return envelope(status: 201, data: {'token': 'new-user-token'});
+        }
+        return envelope(status: 500, message: '未模拟的接口');
+      });
+      await pumpLogin(tester);
+      expect(find.byKey(const ValueKey('register-entry')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('login-phone')),
+        '13800138000',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('login-send-code')));
+      await tester.tap(find.byKey(const ValueKey('login-send-code')));
+      await flush(tester);
+      expect(find.textContaining('尚未注册'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('register-from-error')),
+      );
+      await tester.tap(find.byKey(const ValueKey('register-from-error')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('register-title')), findsOneWidget);
+      expect(find.text('手机号注册'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('register-code')),
+        '654321',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('register-submit')));
+      await tester.tap(find.byKey(const ValueKey('register-submit')));
+      await flush(tester);
+      expect(find.text('请先阅读并同意用户协议和隐私政策'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const ValueKey('register-agree')));
+      await tester.tap(find.byKey(const ValueKey('register-agree')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('register-age')));
+      await tester.tap(find.byKey(const ValueKey('register-age')));
+      await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('register-send-code')),
+      );
+      await tester.tap(find.byKey(const ValueKey('register-send-code')));
+      await flush(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('register-submit')));
+      await tester.tap(find.byKey(const ValueKey('register-submit')));
+      await flush(tester);
+      expect(await TokenStorage(store: store).readToken(), 'new-user-token');
+    });
+
+    testWidgets('邮箱注册勾选协议后调用注册接口并登录', (tester) async {
+      adapter = ScriptedAdapter((options, body) async {
+        if (options.uri.path.endsWith('/auth/register')) {
+          expect(jsonDecode(body), {
+            'email': 'new@example.com',
+            'password': 'secret12',
+            'agreedToTerms': true,
+            'confirmedAge16': true,
+          });
+          return envelope(status: 201, data: {'token': 'email-reg-token'});
+        }
+        return envelope(status: 500, message: '未模拟的接口');
+      });
+      await pumpLogin(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('register-entry')));
+      await tester.tap(find.byKey(const ValueKey('register-entry')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('register-mode-email')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const ValueKey('register-email')),
+        'new@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('register-password')),
+        'secret12',
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('register-agree')));
+      await tester.tap(find.byKey(const ValueKey('register-agree')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('register-age')));
+      await tester.tap(find.byKey(const ValueKey('register-age')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('register-submit')));
+      await tester.tap(find.byKey(const ValueKey('register-submit')));
+      await flush(tester);
+      expect(await TokenStorage(store: store).readToken(), 'email-reg-token');
+    });
+
     testWidgets('窄屏和 200% 字号都不溢出', (tester) async {
       tester.view.physicalSize = const Size(375, 667);
       tester.view.devicePixelRatio = 1;
