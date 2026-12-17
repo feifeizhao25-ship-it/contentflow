@@ -28,6 +28,7 @@ function planDefaults(definition: PlanDefinition | ChinaPlanDefinition) {
     max_images_monthly: typeof cn.monthlyImageQuota === 'number' ? cn.monthlyImageQuota : 0,
     max_tts_chars_monthly: typeof cn.monthlyTtsChars === 'number' ? cn.monthlyTtsChars : 0,
     max_videos_monthly: typeof cn.monthlyVideoQuota === 'number' ? cn.monthlyVideoQuota : 0,
+    max_creation_points_monthly: typeof cn.monthlyCreationPoints === 'number' ? cn.monthlyCreationPoints : 0,
   };
 }
 

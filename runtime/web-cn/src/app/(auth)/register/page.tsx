@@ -145,7 +145,7 @@ export default function RegisterPage() {
         </Form.Item>
     );
 
-    // 「我已满 16 周岁」：必须勾选，服务端同样校验（confirmedAge16 只认布尔 true）
+    // 「我已满 18 周岁」：必须勾选，服务端同样校验（字段名仍是 confirmedAge16，只认布尔 true）
     const failureAlert = formError ? (
         <div
             role="alert"
@@ -170,10 +170,10 @@ export default function RegisterPage() {
             rules={[{
                 validator: (_, value) => value
                     ? Promise.resolve()
-                    : Promise.reject(new Error('请确认您已年满 16 周岁')),
+                    : Promise.reject(new Error('请确认您已年满 18 周岁')),
             }]}
         >
-            <Checkbox>我已满 16 周岁</Checkbox>
+            <Checkbox>我已满 18 周岁</Checkbox>
         </Form.Item>
     );
 

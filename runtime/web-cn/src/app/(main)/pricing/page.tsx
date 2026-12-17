@@ -334,7 +334,7 @@ function PricingContent() {
                         <Radio.Button value="yearly">按年付费</Radio.Button>
                     </Radio.Group>
                 </div>
-                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。专业版的 AI 视频配额已写入套餐，服务即将上线。</p>
+                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。企业定制版按年 ¥29,990 起，联系商务。专业版每月 30 创作点，5 秒 AI 视频尚未开通。</p>
 
                 {/* Plans Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch mb-4">
@@ -419,7 +419,12 @@ function PricingContent() {
 
                 </div>
                 <p className="mb-4 text-xs text-zinc-700">不登录也可以看价格。套餐到期的当时起，账号数、每月发布条数、生成额度和存储按免费版额度。设置页和订阅接口使用同一组数字，不会一边显示付费额度、一边按免费额度拦截。</p>
-                <p className="mb-20 text-xs text-zinc-700">每张卡底部列出尚未开通的卖点，并标成「即将上线」。专业版的 AI 视频就是其中一项。开通前不影响当前价格。</p>
+                <p className="mb-6 text-xs text-zinc-700">每张卡底部列出尚未开通的卖点，并标成「即将上线」。专业版的 5 秒 AI 视频就是其中一项。开通前不影响当前价格。</p>
+                <section className="mb-20 rounded-2xl border border-zinc-200 bg-white p-5 text-sm text-zinc-700" data-testid="creation-point-packs">
+                    <h2 className="text-base font-black text-zinc-900">创作点增购</h2>
+                    <p className="mt-1">¥30 / 150 点，¥98 / 550 点，¥298 / 1,800 点。这里只展示档位。购买仍走现有的模拟支付，不会新增真实扣款。</p>
+                    <p className="mt-2">团队版可增购席位，¥49/人/月。企业定制版不能在本页开通。</p>
+                </section>
 
                 <Modal
                     open={checkoutPlan !== null}

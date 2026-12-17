@@ -11,6 +11,7 @@ import { normalizeIdempotencyKey } from '../system/usage.service';
 import { ComplianceService, globalReviewHint } from './compliance.service';
 import { ProvenanceService } from '../../common/provenance/provenance.service';
 import { planCoverCarousel } from './cover-carousel';
+import { aiClipPlan, asrPlan, slideVideoPlan } from './media-plan';
 import { ContentPackService } from './content-pack.service';
 import { skillGuidanceForPrompt } from '../growth/skills/skill-guidance';
 
@@ -236,10 +237,31 @@ export class AIController {
     if (!text) throw new BadRequestException({ message: '没有可朗读的文字', error: 'AI_TTS_EMPTY' });
     if (text.length > 3000) throw new BadRequestException({ message: '一次最多朗读 3000 字，请分段朗读', error: 'AI_TTS_TOO_LONG' });
     await this.allowance.assertTtsChars(req.user.tenantId, text.length);
-    const out = await this.aiService.synthesizeSpeech(req.user.tenantId, text);
+    const voice = typeof body?.voice === 'string' ? body.voice : undefined;
+    const out = await this.aiService.synthesizeSpeech(req.user.tenantId, text, voice);
     await this.allowance.noteTtsChars(req.user.tenantId, text.length);
     // 直接写二进制，绕过全局 JSON 包装（第一次实测返回了 201 + JSON）。
     res.status(200).set({ 'Content-Type': 'audio/mpeg', 'Content-Length': String(out.buffer.length), 'Cache-Control': 'no-store' }).send(out.buffer);
+  }
+
+  @Get('asr/status')
+  @ApiOperation({ summary: '语音识别配置。没有阿里云密钥时使用浏览器识别' })
+  asrStatus() {
+    return asrPlan(process.env);
+  }
+
+  @Get('media/plan')
+  @ApiOperation({ summary: '图文配音与 5 秒视频的配置状态' })
+  mediaPlan() {
+    return { slide: slideVideoPlan(process.env), clip: aiClipPlan() };
+  }
+
+  @Post('generate/slide-video')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '图文加配音的轻量合成。未启用或没有 FFmpeg 时只返回说明' })
+  slideVideo() {
+    return slideVideoPlan(process.env);
   }
 
   @Post('generate/video')

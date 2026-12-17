@@ -14,6 +14,7 @@ import { evaluateDomesticContent } from '../../common/domestic-content-complianc
 import { evaluateInternationalContent } from '../../common/international-content-compliance';
 import { estimateImageCost, estimateTextCost, estimateTtsCost } from './model-pricing';
 import { resolveMinimaxConfig, minimaxImage, minimaxTts, MinimaxError, type MinimaxConfig } from './minimax-provider';
+import { resolveTtsVoiceId, ttsProviderPlan } from './media-plan';
 import { resolveCnImageTestProvider, parseOpenRouterImage, openRouterCostUsd, OPENROUTER_IMAGE_URL, type CnImageTestConfig } from './cn-image-test-provider';
 import { MediaStore } from '../../common/provenance/media-store';
 import { loadProvenanceConfig } from '../../common/provenance/provenance.config';
@@ -1127,15 +1128,22 @@ ${content}
 
   /** 朗读是否已开通（界面据此显示中文提示）。 */
   ttsStatus() {
-    return { enabled: this.minimax.ttsEnabled, provider: this.minimax.ttsEnabled ? 'minimax' : null, model: this.minimax.ttsEnabled ? this.minimax.ttsModel : null };
+    const plan = ttsProviderPlan(process.env);
+    const enabled = plan.provider === 'minimax' ? this.minimax.ttsEnabled : plan.cosyvoiceConfigured;
+    return { enabled, provider: plan.provider, model: enabled ? (plan.provider === 'minimax' ? this.minimax.ttsModel : plan.model) : null, voices: plan.voices, message: plan.message };
   }
 
   /** MiniMax 同步语音合成，返回 mp3；按 usage_characters 与官方单价记成本台账（人民币）。 */
-  async synthesizeSpeech(tenantId: string, text: string): Promise<{ buffer: Buffer; costCny: number; characters: number }> {
+  async synthesizeSpeech(tenantId: string, text: string, voice?: string): Promise<{ buffer: Buffer; costCny: number; characters: number }> {
+    const plan = ttsProviderPlan(process.env);
+    if (plan.provider === 'cosyvoice') {
+      throw aiUnavailable(plan.cosyvoiceConfigured ? '阿里云 CosyVoice 已预留配置，当前版本仍使用 MiniMax 朗读。' : '待填入：阿里云 CosyVoice 密钥。未配置时不调用该服务。', 'AI_TTS_NOT_CONFIGURED');
+    }
     if (!this.minimax.ttsEnabled) throw aiUnavailable('朗读服务未开通：管理员还没有配置语音服务密钥。', 'AI_TTS_NOT_CONFIGURED');
+    const voiceId = resolveTtsVoiceId(process.env, voice);
     let out: { buffer: Buffer; characters: number };
     try {
-      out = await minimaxTts(this.minimax, text);
+      out = await minimaxTts({ ...this.minimax, voiceId }, text);
     } catch (error) {
       const e = error instanceof MinimaxError ? error : null;
       this.logger.error(`MiniMax 朗读失败：${error instanceof Error ? error.message : 'error'}`);

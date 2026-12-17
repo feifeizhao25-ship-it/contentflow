@@ -36,11 +36,11 @@ describe('BillingController', () => {
     const controller = new BillingController({} as any, {} as any);
     const result = controller.getPlans('cn');
     expect(result.market).toBe('cn');
-    expect(result.plans.map((plan) => plan.id)).toEqual(['free', 'creator', 'pro', 'team']);
-    expect(CN_PLANS.map((plan) => plan.priceMonthlyCny)).toEqual([0, 59, 99, 299]);
-    expect(CN_PLANS.map((plan) => plan.priceYearlyCny)).toEqual([0, 590, 990, 2990]);
+    expect(result.plans.map((plan) => plan.id)).toEqual(['free', 'creator', 'pro', 'team', 'enterprise']);
+    expect(CN_PLANS.map((plan) => plan.priceMonthlyCny)).toEqual([0, 59, 99, 299, null]);
+    expect(CN_PLANS.map((plan) => plan.priceYearlyCny)).toEqual([0, 590, 990, 2990, 29990]);
     expect(CN_PLANS[0].monthlyPostQuota).toBe(5);
-    expect(CN_PLANS.find((plan) => plan.id === 'pro')?.monthlyImageQuota).toBe(100);
+    expect(CN_PLANS.find((plan) => plan.id === 'pro')?.monthlyImageQuota).toBe(120);
     expect(CN_PLANS.find((plan) => plan.id === 'pro')?.videoLaunch).toBe('coming_soon');
     expect(CN_PLANS.find((plan) => plan.id === 'creator')?.monthlyVideoQuota).toBe(0);
     expect(result.plans.map((plan) => plan.priceMonthlyCny)).not.toEqual(expect.arrayContaining([499, 1999]));

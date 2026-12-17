@@ -373,7 +373,7 @@ describe('手机号 + 短信验证码（接口层）', () => {
     });
   });
 
-  describe('必须确认年满 16 周岁（2026-10-31，待法务复核）', () => {
+  describe('必须确认年满 18 周岁', () => {
     it('手机号注册：缺少 / false / 字符串 \'true\' → 400，不建账号；true → 201', async () => {
       await boot();
       await sendCode(PHONE, 'register');
@@ -381,19 +381,19 @@ describe('手机号 + 短信验证码（接口层）', () => {
       for (const confirmedAge16 of [undefined, false, 'true', 1]) {
         const res = await http().post('/api/v1/auth/register/phone').send({ phone: PHONE, code, agreedToTerms: true, ...(confirmedAge16 === undefined ? {} : { confirmedAge16 }) });
         expect(res.status).toBe(400);
-        expect(JSON.stringify(res.body)).toContain('16');
+        expect(JSON.stringify(res.body)).toContain('18');
       }
       expect(db.users).toHaveLength(0);
       expect((await http().post('/api/v1/auth/register/phone').send(registerBody({ code }))).status).toBe(201);
     });
 
-    it('邮箱注册：缺少 / false → 400，提示里有「16 周岁」', async () => {
+    it('邮箱注册：缺少 / false → 400，提示里有「18 周岁」', async () => {
       await boot();
       const base = { email: 'age@example.com', password: 'secret12', agreedToTerms: true };
       for (const body of [base, { ...base, confirmedAge16: false }, { ...base, confirmedAge16: 'true' }]) {
         const res = await http().post('/api/v1/auth/register').send(body);
         expect(res.status).toBe(400);
-        expect(JSON.stringify(res.body)).toContain('16 周岁');
+        expect(JSON.stringify(res.body)).toContain('18 周岁');
       }
       expect(db.users).toHaveLength(0);
     });

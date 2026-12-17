@@ -1,3 +1,5 @@
+import { resolveTtsVoiceId } from './media-plan';
+
 /**
  * 国内版 AI 封面与朗读：MiniMax（主人 2026-12-12 决定，t517u）。
  *
@@ -45,7 +47,7 @@ export function resolveMinimaxConfig(env: Record<string, string | undefined>): M
     ttsEnabled: Boolean(apiKey) && on('CN_TTS_PROVIDER'),
     imageModel: v('MINIMAX_IMAGE_MODEL') || MINIMAX_DEFAULT_IMAGE_MODEL,
     ttsModel: v('MINIMAX_TTS_MODEL') || MINIMAX_DEFAULT_TTS_MODEL,
-    voiceId: v('MINIMAX_TTS_VOICE') || MINIMAX_DEFAULT_VOICE,
+    voiceId: resolveTtsVoiceId(env),
   };
 }
 

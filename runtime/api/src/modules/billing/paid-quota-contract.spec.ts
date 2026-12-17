@@ -89,16 +89,16 @@ describe('付费额度必须大于免费（订阅接口）', () => {
     for (const key of PAID_KEYS) expect(me.limits[key]).toBe(sub.limits[key]);
   });
 
-  it('国内个人版，tenant.limits 仍是注册时的免费额度：按个人版下发 10 / 200 / 2500000', async () => {
+  it('国内专业版，tenant.limits 仍是注册时的免费额度：按专业版下发 20 / 500 / 4000000', async () => {
     const { me, sub } = await both('cn', {
       plan: 'pro',
       plan_expires_at: '2099-01-01T00:00:00Z',
       limits: signupLimits('cn'),
     });
     expect(sub.plan).toBe('pro');
-    expect(sub.limits.max_accounts).toBe(10);
-    expect(sub.limits.max_publishes_monthly).toBe(200);
-    expect(sub.limits.max_ai_tokens_monthly).toBe(2500000);
+    expect(sub.limits.max_accounts).toBe(20);
+    expect(sub.limits.max_publishes_monthly).toBe(500);
+    expect(sub.limits.max_ai_tokens_monthly).toBe(4000000);
     for (const key of PAID_KEYS) expect(me.limits[key]).toBe(sub.limits[key]);
   });
 

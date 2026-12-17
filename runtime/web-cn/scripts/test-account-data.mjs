@@ -195,14 +195,14 @@ await check('注册页的同意由后端留痕：两种注册都把 agreedToTerm
   assert.equal((page.match(/agreedToTerms: values\.agreement === true/g) || []).length, 2);
 });
 
-await check('注册页必须勾选「我已满 16 周岁」：两种注册都提交 confirmedAge16，且表单有必填校验', () => {
+await check('注册页必须勾选「我已满 18 周岁」：两种注册都提交 confirmedAge16，且表单有必填校验', () => {
   const lib = fs.readFileSync(path.join(ROOT, 'src/lib/auth-service.ts'), 'utf8');
   assert.equal((lib.match(/confirmedAge16: input\.confirmedAge16/g) || []).length, 2);
   const page = fs.readFileSync(path.join(ROOT, 'src/app/(auth)/register/page.tsx'), 'utf8');
   assert.equal((page.match(/confirmedAge16: values\.ageConfirmed === true/g) || []).length, 2);
   assert.equal((page.match(/\{ageItem\}/g) || []).length, 2);
-  assert.match(page, /我已满 16 周岁/);
-  assert.match(page, /请确认您已年满 16 周岁/);
+  assert.match(page, /我已满 18 周岁/);
+  assert.match(page, /请确认您已年满 18 周岁/);
 });
 
 await check('备案号没配置就不显示，自动续费只说明当前不会扣款', () => {

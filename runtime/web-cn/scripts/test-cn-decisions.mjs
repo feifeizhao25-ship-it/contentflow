@@ -14,14 +14,22 @@ const publish = read('src/app/(main)/publish/page.tsx') + read('src/lib/manual-p
 const developer = read('src/app/(main)/developer/page.tsx') + read('src/app/(main)/settings/developer/page.tsx');
 const registry = JSON.parse(read('src/lib/entitlements.json'));
 
-assert.deepEqual(Object.keys(registry.tiers), ['free', 'creator', 'pro', 'team']);
+assert.deepEqual(Object.keys(registry.tiers), ['free', 'creator', 'pro', 'team', 'enterprise']);
 assert.equal(registry.tiers.creator.priceMonthlyCny, 59);
 assert.equal(registry.tiers.creator.priceYearlyCny, 590);
 assert.equal(registry.tiers.pro.priceYearlyCny, 990);
 assert.equal(registry.tiers.team.priceMonthlyCny, 299);
 assert.equal(registry.tiers.team.priceYearlyCny, 2990);
-assert.equal(registry.tiers.pro.quotas.monthlyImages, 100);
-assert.equal(registry.tiers.pro.quotas.monthlyVideos, 10);
+assert.equal(registry.tiers.enterprise.priceYearlyCny, 29990);
+assert.equal(registry.tiers.enterprise.priceMonthlyCny, null);
+assert.equal(registry.tiers.pro.quotas.platformAccounts, 20);
+assert.equal(registry.tiers.pro.quotas.monthlyPosts, 500);
+assert.equal(registry.tiers.pro.quotas.monthlyAiTokens, 4000000);
+assert.equal(registry.tiers.pro.quotas.monthlyImages, 120);
+assert.equal(registry.tiers.pro.quotas.monthlyTtsChars, 60000);
+assert.equal(registry.tiers.pro.quotas.monthlyCreationPoints, 30);
+assert.equal(registry.tiers.team.quotas.monthlyCreationPoints, 100);
+assert.equal(registry.tiers.pro.quotas.monthlyVideos, 0);
 assert.equal(registry.tiers.creator.quotas.monthlyTtsChars, 30000);
 assert.equal(registry.entitlementStatus['quotas.monthlyVideos'].status, 'coming_soon');
 assert.match(home, /月付/);

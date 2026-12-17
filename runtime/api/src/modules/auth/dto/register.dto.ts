@@ -40,7 +40,7 @@ export class RegisterDto {
   @Equals(true, { message: '请先阅读并同意用户协议和隐私政策' })
   agreedToTerms: boolean;
 
-  @ApiProperty({ description: '已确认年满 16 周岁（必须为 true）' })
+  @ApiProperty({ description: '已确认年满 18 周岁（必须为 true）' })
   // 同上：取原始值，只认布尔 true
   @Transform(({ obj }) => obj.confirmedAge16)
   @IsBoolean({ message: AGE_CONFIRMATION_MESSAGE })

@@ -8,7 +8,15 @@ const FAQ = [
   { q: '周报统计哪一周？', a: '导出的周报默认是上一完整周（北京时间周一 0 点到下一周一 0 点之前）。刚到周一不会把还没有记录的新一周当成这份报告。' },
 ];
 
+function filled(raw: string | undefined): string | null {
+  const text = String(raw ?? '').trim();
+  return text || null;
+}
+
 export default function HelpPage() {
+  const email = filled(process.env.NEXT_PUBLIC_SUPPORT_EMAIL);
+  const wecom = filled(process.env.NEXT_PUBLIC_SUPPORT_WECOM_URL);
+  const hotline = filled(process.env.NEXT_PUBLIC_SUPPORT_HOTLINE);
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 text-zinc-900">
       <h1 className="text-2xl font-black">帮助</h1>
@@ -21,6 +29,14 @@ export default function HelpPage() {
           </div>
         ))}
       </dl>
+      <section className="mt-8 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 text-sm leading-6">
+        <h2 className="text-base font-black">客服</h2>
+        <p>工作时间：工作日 9:00–18:00（北京时间）。工单在 2 个工作小时内给出首次回复。</p>
+        <p>提交工单：<Link href="/report" className="font-bold text-indigo-700">打开举报投诉页</Link>。提交需要登录。</p>
+        <p>客服邮箱：{email ?? '待填入：客服邮箱'}</p>
+        <p>企业微信客服：{wecom && wecom.startsWith('https://') ? <a href={wecom} className="font-bold text-indigo-700">打开企业微信客服</a> : '待填入：企业微信客服链接'}</p>
+        <p>400 热线待付费用户超过一万后开通。{hotline ? `已配置热线 ${hotline}` : '待填入：客服热线'}。未配置时不展示号码。</p>
+      </section>
       <p className="mt-8 text-sm"><Link href="/report">我要举报或投诉</Link></p>
     </main>
   );

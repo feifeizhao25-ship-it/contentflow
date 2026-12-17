@@ -117,7 +117,7 @@ describe('BillingService', () => {
     expect(result.duplicate).toBe(false);
     expect(tx.subscription.upsert).toHaveBeenCalled();
     expect(tx.tenant.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ plan: 'pro', limits: expect.objectContaining({ max_publishes_monthly: hasSnapshot ? 200 : 500 }) }),
+      data: expect.objectContaining({ plan: 'pro', limits: expect.objectContaining({ max_publishes_monthly: 500 }) }),
     }));
     expect(tx.paymentOrder.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ subscription_id: 'sub-1' }),
