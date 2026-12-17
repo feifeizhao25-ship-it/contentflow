@@ -1,4 +1,4 @@
-import { PLATFORM_ADAPT_RULE_VERSION, adaptBodyForPlatform, adaptForPlatforms, adaptTitleForPlatform, shortTopicTags, shortenToLimit } from './platform-adaptation';
+import { PLATFORM_ADAPT_RULE_VERSION, adaptBodyForPlatform, adaptForPlatforms, adaptTitleForPlatform, sanitizePublishableBody, shortTopicTags, shortenToLimit } from './platform-adaptation';
 import { adaptOnePlatform } from './variant-edit';
 describe('platform-adaptation（批2 正文逐平台改写）', () => {
   const body = 'AI 生成：本文由人工智能生成\n第一段讲结论。\n第二段讲细节，内容比较长需要展开说明。';
@@ -189,6 +189,170 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     delete process.env.MARKET_REGION;
     expect(adaptTitleForPlatform('蜂蜜', '正文。', 'douyin', ['国家级认证”保健品别急着信'])).toBe('“国家级认证”保健品别急着信');
     expect(adaptTitleForPlatform('蜂蜜', '【开场钩子】国家级认证”别急着信。', 'xhs')).toBe('“国家级认证”别急着信');
+  });
+
+  it('视频号正文压缩后不留下连续的空小节标题', () => {
+    delete process.env.MARKET_REGION;
+    const blocked = `${'位置和动线要顺着人流走镜头才跟得上这段故意写长'.repeat(20)}。`;
+    const warm = `${'温是为了不刺激肠胃太烫太凉都不合适这段同样写长'.repeat(20)}。`;
+    const raw = [
+      'AI 生成：本文由人工智能生成',
+      '午饭后拍温蜂蜜水，先看怎么走、水怎么喝。',
+      '第一个关键是位置和动线。',
+      blocked,
+      '第二个关键是“温”这个字。',
+      warm,
+      '首先，位置和动线。',
+      blocked,
+      '其次，水温。',
+      warm,
+    ].join('\n');
+    for (const platform of ['weixin', 'douyin']) {
+      const variant = adaptBodyForPlatform(raw, platform, '温蜂蜜水');
+      expect(variant.body).toContain('午饭后拍温蜂蜜水，先看怎么走、水怎么喝。');
+      expect(variant.body).not.toContain('第一个关键是位置和动线');
+      expect(variant.body).not.toContain('第二个关键是“温”这个字');
+      expect(variant.body).not.toContain('首先，位置和动线');
+      expect(variant.body).not.toContain('其次，水温');
+      expect(variant.body).toContain('你遇到过类似情况吗？评论区聊聊。');
+      expect(variant.body.length).toBeLessThanOrEqual(300);
+      const prose = variant.body.split('\n').map((line) => line.trim()).filter((line) => line && !/^AI\s*生成|人工智能生成/.test(line) && !/^按.+改写。/.test(line) && !/^#/.test(line));
+      expect(prose[prose.length - 1]).toMatch(/[。！？]$/);
+    }
+  });
+
+  it('视频号正文不留下要点标题和截断残句', () => {
+    delete process.env.MARKET_REGION;
+    const blocked = `${'是产地工艺还是某张检测报告广告通常不会写出来这段继续写长'.repeat(40)}。`;
+    const raw = [
+      'AI 生成：本文由人工智能生成',
+      '保健品广告里的“国家级”三个字，常常什么都没写清楚。',
+      '第一点，先弄明白“国家级”这三个字在广告里有多模糊。',
+      '认的什么？',
+      blocked,
+    ].join('\n');
+    for (const platform of ['weixin', 'douyin', 'xhs']) {
+      const variant = adaptBodyForPlatform(raw, platform, '广告用词');
+      expect(variant.body).toContain('常常什么都没写清楚。');
+      expect(variant.body).not.toContain('第一点，先弄明白');
+      expect(variant.body).not.toContain('认的什么');
+      expect(variant.body.length).toBeLessThanOrEqual(platform === 'xhs' ? 1000 : 300);
+    }
+  });
+
+  it('小红书正文不以没有下文的要点标题收尾', () => {
+    delete process.env.MARKET_REGION;
+    const blocked = `${'看广告有没有写明部门批号和标准名称这段故意写长放不进正文'.repeat(40)}。`;
+    const raw = [
+      'AI 生成：本文由人工智能生成',
+      '保健品广告里的“国家级”不能当成效果承诺。',
+      '第四点，教你几个当场能用的识别动作。',
+      blocked,
+      '第三步，先看配料表。',
+      blocked,
+      '第五招，当场问三句话。',
+      blocked,
+      '第一条，别只看形容词。',
+      blocked,
+    ].join('\n');
+    for (const platform of ['xhs', 'weixin', 'douyin']) {
+      const variant = adaptBodyForPlatform(raw, platform, '广告用词');
+      expect(variant.body).toContain('不能当成效果承诺。');
+      expect(variant.body).not.toContain('第四点，教你几个当场能用的识别动作');
+      expect(variant.body).not.toContain('第三步，先看配料表');
+      expect(variant.body).not.toContain('第五招，当场问三句话');
+      expect(variant.body).not.toContain('第一条，别只看形容词');
+      expect(variant.body.length).toBeLessThanOrEqual(platform === 'xhs' ? 1000 : 300);
+    }
+  });
+
+  it('实测里的悬空引导句和残句在清洗后停在上一句完整正文', () => {
+    const closing = '你遇到过类似情况吗？评论区聊聊。';
+    const stacked = sanitizePublishableBody([
+      'AI 生成：本文由人工智能生成',
+      '午饭后拍温蜂蜜水，先看怎么走、水怎么喝。',
+      '第一个关键是位置和动线。',
+      '第二个关键是“温”这个字。',
+      closing,
+      '按视频号改写。请人工确认这一版后再发布。',
+    ].join('\n'));
+    expect(stacked).toContain('午饭后拍温蜂蜜水，先看怎么走、水怎么喝。');
+    expect(stacked).not.toContain('第一个关键是位置和动线');
+    expect(stacked).not.toContain('第二个关键是“温”这个字');
+    expect(stacked).toContain(closing);
+    expect(stacked).toContain('按视频号改写。');
+
+    const fragment = sanitizePublishableBody([
+      '保健品广告里的“国家级”三个字，常常什么都没写清楚。',
+      '第一点，先弄明白“国家级”这三个字在广告里有多模糊。',
+      '认的什么？',
+    ].join('\n'));
+    expect(fragment).toBe('保健品广告里的“国家级”三个字，常常什么都没写清楚。');
+
+    const half = sanitizePublishableBody([
+      '保健品广告里的“国家级”三个字，常常什么都没写清楚。',
+      '第一点，先弄明白“国家级”这三个字在广告里有多模糊。',
+      '镜头才跟到这',
+    ].join('\n'));
+    expect(half).toBe('保健品广告里的“国家级”三个字，常常什么都没写清楚。');
+
+    const xhs = sanitizePublishableBody([
+      '保健品广告里的“国家级”不能当成效果承诺。',
+      '第四点，教你几个当场能用的识别动作。',
+    ].join('\n'));
+    expect(xhs).toBe('保健品广告里的“国家级”不能当成效果承诺。');
+
+    const discourse = sanitizePublishableBody([
+      '午饭后先看两件事。',
+      '首先，位置和动线。',
+      '其次，水温。',
+      '最后。',
+      '另外：',
+    ].join('\n'));
+    expect(discourse).toBe('午饭后先看两件事。');
+  });
+
+  it('有下文的引导句和自带解释的单句会留下', () => {
+    delete process.env.MARKET_REGION;
+    const kept = sanitizePublishableBody([
+      '第一个关键是位置和动线。',
+      '人往哪走，镜头就往哪放。',
+      '第二个关键是“温”这个字。',
+      '水温要刚好能入口。',
+    ].join('\n'));
+    expect(kept).toContain('第一个关键是位置和动线。');
+    expect(kept).toContain('人往哪走，镜头就往哪放。');
+    expect(kept).toContain('第二个关键是“温”这个字。');
+    expect(kept).toContain('水温要刚好能入口。');
+    const stackedOnBody = sanitizePublishableBody([
+      '第一个关键是位置和动线。',
+      '第二个关键是“温”这个字。',
+      '水温要刚好能入口。',
+    ].join('\n'));
+    expect(stackedOnBody).not.toContain('第一个关键是位置和动线');
+    expect(stackedOnBody).toContain('第二个关键是“温”这个字。');
+    expect(stackedOnBody).toContain('水温要刚好能入口。');
+
+    const explained = '第一个关键是把插座留在桌下，汤面十分钟就能取。';
+    expect(sanitizePublishableBody(explained)).toBe(explained);
+    const sole = '第四点，教你几个当场能用的识别动作。';
+    expect(sanitizePublishableBody(sole)).toBe(sole);
+    expect(sanitizePublishableBody('你中午一般怎么吃？')).toBe('你中午一般怎么吃？');
+    expect(sanitizePublishableBody('第一点五毫升就够，不必再加。')).toBe('第一点五毫升就够，不必再加。');
+
+    for (const platform of ['weixin', 'douyin', 'xhs']) {
+      const withBody = adaptBodyForPlatform([
+        'AI 生成：本文由人工智能生成',
+        '第四点，教你几个当场能用的识别动作。',
+        '先看有没有部门，再看批号，最后看标准名。',
+      ].join('\n'), platform, '识别');
+      expect(withBody.body).toContain('第四点，教你几个当场能用的识别动作。');
+      expect(withBody.body).toContain('先看有没有部门，再看批号，最后看标准名。');
+      const single = adaptBodyForPlatform(`AI 生成：本文由人工智能生成\n${explained}`, platform, '午饭');
+      expect(single.body).toContain(explained);
+      const onlyLead = adaptBodyForPlatform(`AI 生成：本文由人工智能生成\n${sole}`, platform, '识别');
+      expect(onlyLead.body).toContain(sole);
+    }
   });
 
   it('国际版的规则版本说明是英文', () => {
