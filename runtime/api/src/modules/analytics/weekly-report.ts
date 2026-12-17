@@ -53,7 +53,8 @@ const COPY = {
     manualDone: '已人工发布',
     cancelled: '已取消',
     generations: 'AI 生成次数',
-    saved: '保存进内容库',
+    saved: '来源为 AI 的稿保存进内容库',
+    savedScope: '这一项只数来源标记为 AI 的稿。内容表列出这段时间保存的全部稿件，所以这一项为 0 时，内容表仍可能有记录。',
     approved: '已通过或已发布',
     noPublish: '本周没有保存任何发布任务。',
     contentHeaders: ['标题', '类型', '状态', '创建时间（北京时间）'],
@@ -82,7 +83,8 @@ const COPY = {
     manualDone: 'Published by a person',
     cancelled: 'Cancelled',
     generations: 'AI generations',
-    saved: 'Saved into the library',
+    saved: 'AI-sourced drafts saved into the library',
+    savedScope: 'This count includes only drafts stored with source AI. The content sheet lists every saved draft in the window, so zero here can still sit above other rows.',
     approved: 'Approved or published',
     noPublish: 'No publish tasks were stored this week.',
     contentHeaders: ['Title', 'Type', 'Status', 'Created at (UTC+8)'],
@@ -163,6 +165,7 @@ export function weeklySheets(data: WeeklyReportData): Sheet[] {
     [text.cancelled, data.publish.cancelled],
     [text.generations, data.ai.generations],
     [text.saved, data.ai.savedAsContent],
+    [text.savedScope],
     [text.approved, data.ai.approvedOrPublished],
   ];
   for (const row of data.ai.byType) summary.push([row.label, row.count]);

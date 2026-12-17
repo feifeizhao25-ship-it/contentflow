@@ -53,7 +53,7 @@ check('创作页对每个标题调用合规检查，并在标题旁标出中文�
   const page = read('app/(main)/studio/page.tsx');
   assert.match(page, /requestedTitleCount\(topic,\s*10\)/);
   assert.match(page, /cleanDisplayedTitles\(/);
-  assert.match(page, /apiClient\.post\('\/ai\/compliance\/check',\s*\{\s*text:\s*title\s*\}\)/);
+  assert.match(page, /apiClient\.post\('\/ai\/compliance\/check',\s*\{\s*text:\s*title,\s*automatic:\s*true\s*\}\)/);
   assert.match(page, /titleStatusLabel\(/);
   assert.match(page, /data-testid="title-compliance-status"/);
   assert.match(page, /违规/);

@@ -165,6 +165,9 @@ describe('weekly report times (2026-11-22)', () => {
     expect(zh[2].rows[1][0]).toBe('小红书');
     const docx = buildDocx(zh).toString('utf8');
     expect(docx).toContain('<w:tbl>');
+    expect(docx).toContain('<w:tblBorders>');
+    expect(docx).toContain('w:fill="E6F4F1"');
+    expect(docx).toContain('<w:b/>');
     expect(docx).toContain('小红书');
   });
 

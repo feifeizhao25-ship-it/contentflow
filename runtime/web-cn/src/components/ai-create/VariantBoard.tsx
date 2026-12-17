@@ -48,7 +48,7 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
     const timer = window.setTimeout(() => {
       void Promise.all(cards.map(async (card) => {
         try {
-          const res = await apiClient.post<any>('/ai/compliance/check', { text: card.body });
+          const res = await apiClient.post<any>('/ai/compliance/check', { text: card.body, automatic: true });
           return { platform: card.platform, hits: Number(res?.hitCounts?.total ?? (Array.isArray(res?.hits) ? res.hits.length : 0)) };
         } catch {
           return { platform: card.platform, hits: card.hits };

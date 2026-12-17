@@ -88,6 +88,12 @@ function platformName(value: string): string {
     return PLATFORM_ZH[value] || value;
 }
 
+function engagementSource(value: string): string {
+    if (value === 'user' || value === '用户填写' || value === '你填写的') return '用户填写';
+    if (value === 'wechat_mp' || value === '公众号接口') return '公众号接口';
+    return '来源未标明';
+}
+
 export function UserEngagement({ data }: { data: AnalyticsOverview['userEngagement'] }) {
     const rows = data?.rows ?? [];
     return (
@@ -98,7 +104,7 @@ export function UserEngagement({ data }: { data: AnalyticsOverview['userEngageme
                 <ul className="mt-3 space-y-2 text-sm">
                     {rows.map((row, index) => (
                         <li key={`${row.platform}-${index}`} className="break-words text-zinc-700">
-                            {platformName(row.platform)} · {row.source === 'user' ? '你填写的' : row.source === 'wechat_mp' ? '公众号接口' : '来源未标明'} · 阅读 {row.views} · 点赞 {row.likes} · 评论 {row.comments} · 收藏 {row.saves} · 转发 {row.shares} · 涨粉 {row.followers}
+                            {platformName(row.platform)} · {engagementSource(row.source)} · 阅读 {row.views} · 点赞 {row.likes} · 评论 {row.comments} · 收藏 {row.saves} · 转发 {row.shares} · 涨粉 {row.followers}
                             {row.recordedAt ? ` · ${formatCnDate(row.recordedAt, true) || '时间未知'}（北京时间）` : ''}
                         </li>
                     ))}

@@ -103,7 +103,7 @@ function ContentsContent() {
         }
         let cancelled = false;
         const timer = window.setTimeout(() => {
-            apiClient.post('/ai/compliance/check', { text }).then((res) => {
+            apiClient.post('/ai/compliance/check', { text, automatic: true }).then((res) => {
                 if (!cancelled) setEditorCompliance(parseCompliance(res));
             }).catch(() => {
                 if (!cancelled) setEditorCompliance(null);
@@ -246,7 +246,7 @@ function ContentsContent() {
         }
         const text = [manualFor.title, manualFor.body].filter(Boolean).join('\n');
         let cancelled = false;
-        apiClient.post('/ai/compliance/check', { text }).then((res) => {
+        apiClient.post('/ai/compliance/check', { text, automatic: true }).then((res) => {
             if (!cancelled) setCompliance(parseCompliance(res));
         }).catch(() => {
             if (!cancelled) setCompliance(null);

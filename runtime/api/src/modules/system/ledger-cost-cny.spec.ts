@@ -8,6 +8,10 @@ describe('成本台账按人民币记账（第3轮：cost_est_usd 全为 0）', 
     const r = ledgerCostCny({ modelName: 'deepseek-flash', tokensInput: 1000, tokensOutput: 2000 } as never);
     expect(r.cost_est_cny).toBeCloseTo((1000 * 2 + 2000 * 8) / 1_000_000, 6);
   });
+  it('本地测试桩即使带了 token 也不记真实费用', () => {
+    const r = ledgerCostCny({ modelProvider: 'local', modelName: 'local-stub', costAmount: 0, tokensInput: 1000, tokensOutput: 2000 } as never);
+    expect(r).toEqual({ cost_est_cny: 0, model_name: 'local-stub' });
+  });
   it('没有生成记录时为 0', () => {
     expect(ledgerCostCny(null)).toEqual({ cost_est_cny: 0, model_name: null });
   });

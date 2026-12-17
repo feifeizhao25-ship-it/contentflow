@@ -119,8 +119,11 @@ export type AiReserveOutcome =
  */
 export function ledgerCostCny(draft: AiGenerationDraft | null | undefined): { cost_est_cny: number; model_name: string | null } {
   if (!draft) return { cost_est_cny: 0, model_name: null };
+  const model = draft.modelName ?? null;
+  // 本地测试桩没有调用付费模型。costAmount 记 0 时不能再按 token 现算成一笔真实费用。
+  if (draft.modelProvider === 'local' || model === 'local-stub') return { cost_est_cny: 0, model_name: model };
   const recorded = Number(draft.costAmount);
-  if (Number.isFinite(recorded) && recorded > 0) return { cost_est_cny: recorded, model_name: draft.modelName ?? null };
+  if (Number.isFinite(recorded) && recorded > 0) return { cost_est_cny: recorded, model_name: model };
   const est = estimateTextCost(String(draft.modelName || ''), Number(draft.tokensInput) || 0, Number(draft.tokensOutput) || 0);
   return { cost_est_cny: est.cny, model_name: draft.modelName ?? null };
 }

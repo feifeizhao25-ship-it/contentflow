@@ -19,6 +19,8 @@ export interface TodaySignals {
   scheduled_upcoming: number;
   materials: number;
   active_goals: number;
+  /** 近 7 天生成成功、但内容库还没有新稿时大于 0。 */
+  generated_unsaved?: number;
 }
 
 export interface NextStep {
@@ -59,8 +61,45 @@ const T = {
   },
 } as const;
 
+export interface TodayProfileHint {
+  industry?: string;
+  jobRole?: string;
+  platforms?: string;
+  planLabel?: string;
+}
+
+function profileBits(hint?: TodayProfileHint): string[] {
+  return [
+    hint?.industry ? `行业「${hint.industry}」` : '',
+    hint?.jobRole ? `岗位「${hint.jobRole}」` : '',
+    hint?.platforms ? `平台「${hint.platforms}」` : '',
+    hint?.planLabel ? `套餐「${hint.planLabel}」` : '',
+  ].filter(Boolean);
+}
+
+/** 第 1 天还没有保存稿件时，按注册画像和「生成了但没保存」分开写，避免五个画像同一句。 */
+function zhCreateStep(s: TodaySignals, hint?: TodayProfileHint): readonly string[] {
+  const bits = profileBits(hint);
+  const basis = bits.length ? `依据你填的${bits.join('、')}` : '近 7 天你没有保存新内容';
+  if ((s.generated_unsaved ?? 0) > 0) {
+    return [
+      bits.length ? `先保存这篇，再按${bits[0]}往下写` : '先把刚生成的文案保存下来',
+      '创作页里已经有生成结果，还没写进内容库。保存后才算近 7 天的新内容。AI 生成的内容会带“AI 生成”标识。',
+      basis,
+    ];
+  }
+  if (bits.length) {
+    return [
+      `按你的${bits[0]}写一条`,
+      '近 7 天还没有保存的新内容。从一个和你资料有关的话题开始，AI 生成的内容会带“AI 生成”标识。',
+      basis,
+    ];
+  }
+  return T.zh.create_content;
+}
+
 /** 优先级固定：先解决阻塞（没账号 > 发布失败 > 待审核 > 已通过未发布），再创作，最后目标。 */
-export function nextStep(s: TodaySignals, lang: Lang, goalsEnabled: boolean, opts?: { bindingAvailable?: boolean }): NextStep {
+export function nextStep(s: TodaySignals, lang: Lang, goalsEnabled: boolean, opts?: { bindingAvailable?: boolean; profile?: TodayProfileHint }): NextStep {
   const t = T[lang];
   const mk = (id: NextStep['id'], v: readonly string[], href: string): NextStep => ({ id, title: v[0], description: v[1], reason: v[2], href });
   const h = HREF[lang];
@@ -70,7 +109,7 @@ export function nextStep(s: TodaySignals, lang: Lang, goalsEnabled: boolean, opt
   if (s.pending_review > 0) return mk('review_content', t.review_content(s.pending_review), h.contents);
   if (s.approved_unpublished > 0) return mk('publish_approved', t.publish_approved(s.approved_unpublished), h.publish);
   if (s.scheduled_upcoming > 0) return mk('manual_waiting', t.manual_waiting(s.scheduled_upcoming), h.publish);
-  if (s.content_7d === 0) return mk('create_content', t.create_content, h.create);
+  if (s.content_7d === 0) return mk('create_content', lang === 'zh' ? zhCreateStep(s, opts?.profile) : t.create_content, h.create);
   if (goalsEnabled && s.active_goals === 0) return mk('set_goal', t.set_goal, h.growth);
   if (s.published_7d <= 0) return mk('no_publishes', t.no_publishes, h.publish);
   return mk('keep_going', t.keep_going(s.published_7d), h.create);
