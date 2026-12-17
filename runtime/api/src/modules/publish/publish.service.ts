@@ -13,6 +13,8 @@ import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normal
 import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
 import { adaptBodyForPlatform } from '../ai/platform-adaptation';
+import { stripDomesticPlatformPrefix } from '../../common/platform-prefix';
+import { REVIEWER_ROLES, SELF_CONFIRM_LABEL } from '../content/content.service';
 import { SAME_MINUTE_CONFLICT } from './reschedule';
 import { bulkPublishBlockReason } from './bulk-identical';
 import { WebhookService } from '../developer/webhook.service';
@@ -289,16 +291,74 @@ export class PublishService {
    * 只记录任务（manual_pending），由用户复制文案、下载封面后自己到平台发出。
    * 计入每月发布条数（与自动发布同一口径）。
    */
+  /**
+   * 单人工作区没有别的审核人时，所有者（或内容作者本人）可以直接创建人工确认排期，
+   * 不走「作者不能审核自己」那条 403。多人团队仍必须先由其他审核人通过。
+   */
+  private async allowSoloManualSchedule(tenantId: string, userId: string, content: { created_by?: string | null }): Promise<boolean> {
+    const users = (this.prisma as { user?: { count?: (args: unknown) => Promise<number>; findUnique?: (args: unknown) => Promise<{ role?: string } | null> } }).user;
+    if (typeof users?.count !== 'function') return false;
+    const otherReviewers = await users.count({
+      where: { tenant_id: tenantId, status: 'active', role: { in: [...REVIEWER_ROLES] }, id: { not: userId } },
+    });
+    if (otherReviewers > 0) return false;
+    let role = '';
+    if (typeof users.findUnique === 'function') {
+      const me = await users.findUnique({ where: { id: userId }, select: { role: true } });
+      role = me?.role ?? '';
+    }
+    if (role === 'owner') return true;
+    return Boolean(content.created_by && content.created_by === userId);
+  }
+
+  private async markSoloSelfConfirm(contentId: string, userId: string): Promise<void> {
+    const update = this.prisma.content?.update;
+    if (typeof update !== 'function') return;
+    const comment = `${SELF_CONFIRM_LABEL}（人工确认发布，不是自动发布）`;
+    try {
+      await update({
+        where: { id: contentId },
+        data: { status: 'approved', reviewed_by: userId, reviewed_at: new Date(), review_comment: comment },
+      });
+      const log = (this.prisma as { reviewLog?: { create?: (args: unknown) => Promise<unknown> } }).reviewLog?.create;
+      if (typeof log === 'function') {
+        await log({ data: { content_id: contentId, reviewer_id: userId, action: 'self_confirm', comment } });
+      }
+    } catch {
+      // 留痕失败不阻断排期。这里不调用 review()，避免 403「不能审核自己」。
+    }
+  }
+
+  private async loadManualContent(tenantId: string, userId: string, contentId: string, riskAcknowledged: boolean) {
+    const content = await this.prisma.content.findFirst({ where: { id: contentId, tenant_id: tenantId } });
+    if (!content) throw new NotFoundException('内容不存在');
+    const approved = content.status === 'approved' || content.status === 'published';
+    if (!approved) {
+      const solo = await this.allowSoloManualSchedule(tenantId, userId, content);
+      if (!solo) {
+        throw new BadRequestException('内容未通过审核。工作区里还有其他审核人时，请让他们审核通过后再创建人工确认发布任务。这不是自动发布。');
+      }
+      await this.markSoloSelfConfirm(content.id, userId);
+    }
+    await this.assertDomesticCompliance(
+      [content.title, content.body, content.body_html].filter(Boolean).join('\n'),
+      riskAcknowledged,
+    );
+    return content;
+  }
+
   async createManualTasks(tenantId: string, userId: string, data: { contentId: string; platforms: string[]; scheduledAt?: Date; riskAcknowledged?: boolean }) {
     const platforms = [...new Set(data.platforms || [])];
     if (!platforms.length) throw new BadRequestException('请至少选择一个平台');
-    if (platforms.includes('wechat_mp')) throw new BadRequestException(wechatMpReady().ready ? '公众号请使用 freepublish 发布' : WECHAT_MP_AUTH_HINT);
     const unsupported = platforms.filter((p) => !isManualPlatform(p));
-    if (unsupported.length) throw new BadRequestException('人工确认发布支持抖音、小红书、B站、视频号、微博、知乎。公众号需企业主体并完成公众号认证后走 freepublish');
-    const scheduledAt = data.scheduledAt ? new Date(data.scheduledAt) : new Date();
-    if (Number.isNaN(scheduledAt.getTime())) throw new BadRequestException('计划发布时间格式不正确');
+    if (unsupported.length) throw new BadRequestException('人工确认发布支持抖音、小红书、B站、视频号、微博、知乎、公众号。这里只创建人工确认任务，不会一键自动发布');
+    let scheduledAt: Date | null = null;
+    if (data.scheduledAt) {
+      scheduledAt = new Date(data.scheduledAt);
+      if (Number.isNaN(scheduledAt.getTime())) throw new BadRequestException('计划发布时间格式不正确');
+    }
     await this.assertRealNameIfRequired(userId);
-    const content = await this.loadPublishableContent(tenantId, data.contentId, data.riskAcknowledged === true);
+    const content = await this.loadManualContent(tenantId, userId, data.contentId, data.riskAcknowledged === true);
     if (!(await this.tenantService.checkQuota(tenantId, 'publish', platforms.length))) {
       throw quotaExceededException(PUBLISH_MONTHLY_QUOTA_MESSAGE);
     }
@@ -307,7 +367,7 @@ export class PublishService {
     const snapshots = platforms.map((platform) => {
       const variant = adaptBodyForPlatform(body, platform, content.title || '');
       const snapshot = aiGenerated ? labelAiGeneratedText(variant.body) : variant.body;
-      return { platform, snapshot };
+      return { platform, snapshot, title: stripDomesticPlatformPrefix(variant.title || content.title || '') };
     });
     const region = this.config.get<string>('MARKET_REGION', 'cn') === 'global' ? 'global' as const : 'cn' as const;
     if (region === 'cn') {
@@ -325,13 +385,13 @@ export class PublishService {
     );
     if (blocked) throw new BadRequestException(blocked);
     const tasks = [];
-    for (const { platform, snapshot } of snapshots) {
+    for (const { platform, snapshot, title } of snapshots) {
       // 按平台留一份文案快照（AI 生成的内容必须带显式标识）
       // 批2/批3：按平台改写后的正文快照（抖音/B站也是人工确认发布，不是自动发布）
       const platformContent = await this.prisma.platformContent.upsert({
         where: { content_id_platform: { content_id: content.id, platform } },
-        create: { content_id: content.id, platform, title: content.title, body: snapshot, cover_url: content.cover_url },
-        update: { title: content.title, body: snapshot, cover_url: content.cover_url },
+        create: { content_id: content.id, platform, title, body: snapshot, cover_url: content.cover_url },
+        update: { title, body: snapshot, cover_url: content.cover_url },
       });
       tasks.push(await this.prisma.publishTask.create({
         data: {
@@ -377,6 +437,7 @@ export class PublishService {
       coverUrl: task.platform_content?.cover_url ?? task.content?.cover_url ?? null,
       aiGenerated,
       aiLabel: aiGenerated ? aiTextLabel() : null,
+      hashtags: (body.match(/#[^\s#]{1,16}/g) ?? []).slice(0, 5),
       // 隐式标识要素：下载封面时写入图片元数据
       contentId: task.content_id,
       providerCode: aigcProviderCode(),

@@ -130,8 +130,8 @@ class ApiClient {
     return t.length > 200 ? t.substring(0, 200) : t;
   }
 
-  Future<ContentPack> saveContentPack(ContentPack pack) async {
-    await _handle(
+  Future<String> saveContentPack(ContentPack pack) async {
+    final saved = await _handle(
       () => _dio.post(
         '/contents',
         data: {
@@ -145,7 +145,9 @@ class ApiClient {
       ),
       (payload) => _extractMap(payload),
     );
-    return pack;
+    final id = (saved['id'] ?? '').toString();
+    if (id.isEmpty) throw ApiException('草稿已保存，但没有返回内容编号，暂时不能加入排期');
+    return id;
   }
 
   Future<List<ContentPack>> getContentPacks() async {
@@ -171,6 +173,36 @@ class ApiClient {
     return _handle(
       () => _dio.post('/publish/tasks/$scheduleId/retry'),
       (payload) => _extractMap(payload).isNotEmpty,
+    );
+  }
+
+  /// 创建人工确认发布任务。不传排期时间时服务端记为未排期。
+  Future<void> createManualTasks({
+    required String contentId,
+    required List<String> platforms,
+    DateTime? scheduledAt,
+  }) async {
+    await _handle(
+      () => _dio.post('/publish/manual-tasks', data: {
+        'contentId': contentId,
+        'platforms': platforms,
+        if (scheduledAt != null) 'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+      }),
+      (payload) => payload,
+    );
+  }
+
+  Future<ManualKit> getManualKit(String taskId) async {
+    return _handle(
+      () => _dio.get('/publish/tasks/$taskId/manual-kit'),
+      (payload) => ManualKit.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<void> confirmManualPublished(String taskId) async {
+    await _handle(
+      () => _dio.post('/publish/tasks/$taskId/manual-done', data: const {}),
+      (payload) => payload,
     );
   }
 
@@ -313,7 +345,7 @@ class ApiClient {
   /// 请求体 `{ "phone": "13800138000", "purpose": "login" }`。
   /// 200 的 data 为 `{ "expiresInSeconds": 300, "resendAfterSeconds": 60 }`。
   ///
-  /// 未注册的手机号也会返回同样的 200（不泄露是否注册过），调用方仍应进入倒计时。
+  /// 未注册的手机号返回 400「尚未注册」，不会假装验证码已发出。
   /// 开发环境 SMS_PROVIDER=dev 不发真实短信，验证码固定为 123456；生产环境禁止该实现。
   /// 这里只提交调用方传入的号码，不内置测试码，也不接触短信供应商。
   Future<SmsCodeTicket> sendLoginSmsCode({required String phone}) async {

@@ -2,6 +2,7 @@
  * 单平台改写。语气调整只改已有用词，不新增事实。
  * 模型未配置时走本地规则，额度为 0。
  */
+import { stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 import { adaptBodyForPlatform, platformRule, platformTitleLimit, shortenToLimit, type PlatformVariant } from './platform-adaptation';
 
 export type VariantTone = 'colloquial' | 'professional' | 'shorter';
@@ -24,8 +25,10 @@ export function adaptOnePlatform(body: string, platform: string, topic = '', ton
   const variant = adaptBodyForPlatform(source, platform, topic);
   const rule = platformRule(platform);
   const maxTitle = platformTitleLimit(platform);
-  const titleChars = [...String(title ?? '').trim()];
-  const nextTitle = maxTitle > 0 && titleChars.length > maxTitle ? shortenToLimit(title, maxTitle) : String(title ?? '').trim();
+  const supplied = stripDomesticPlatformPrefix(String(title ?? '').trim());
+  const base = supplied || stripDomesticPlatformPrefix(variant.title);
+  const titleChars = [...base];
+  const nextTitle = maxTitle > 0 && titleChars.length > maxTitle ? shortenToLimit(base, maxTitle) : base;
   if (nextTitle !== String(title ?? '').trim() && nextTitle) {
     variant.notes = [...variant.notes, globalNote(maxTitle)];
   }

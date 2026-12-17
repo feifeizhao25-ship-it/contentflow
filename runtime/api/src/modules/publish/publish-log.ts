@@ -53,13 +53,13 @@ export function channelUnavailableReason(
   const name = publishPlatformName(code);
   const verb = action === 'retry' ? '重试' : '创建自动发布任务';
   if (String(code) === 'wechat_mp') {
-    return '公众号发布需企业主体并完成公众号认证。没配好之前不能代发。可以取消这条任务，完成企业认证后再试。';
+    return '公众号发布需企业主体并完成公众号认证。没配好之前不能代发。可以取消这条任务，或改用人工确认发布，自己到公众号后台发表。';
   }
   if (kind === 'no_account') {
-    return `这条任务没有绑定平台账号，不能${verb}。可以取消这条任务，到内容库点「发布」重新创建（抖音、小红书、B站、视频号、微博、知乎走人工确认发布）。`;
+    return `这条任务没有绑定平台账号，不能${verb}。可以取消这条任务，在创作页或草稿里选择「加入发布排期（人工确认）」重新创建（抖音、小红书、B站、视频号、微博、知乎、公众号都要自己复制文案后发布）。`;
   }
   if (MANUAL_CAPABLE.has(String(code))) {
-    return `${name}不支持自动发布，不能${verb}。可以取消这条任务，到内容库点「发布」改用人工确认发布（复制文案、下载带 AI 标识的封面后自己发）。`;
+    return `${name}不支持自动发布，不能${verb}。可以取消这条任务，改用人工确认发布：在「今日」复制文案，自己到${name}发布后再点「我已手动发布」。`;
   }
   if (kind === 'not_live') {
     return `${name}自动发布还没有开通（开放平台接入未完成），不能${verb}。可以取消这条任务，先在${name} App 或创作者中心自己发布。`;

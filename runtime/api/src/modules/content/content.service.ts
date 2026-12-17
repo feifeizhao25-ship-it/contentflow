@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
 import { labelAiGeneratedText } from "../../common/ai-content-label";
+import { stripDomesticPlatformPrefix } from "../../common/platform-prefix";
 import { evaluateDomesticContent } from "../../common/domestic-content-compliance";
 import { normalizePaging } from "../../common/pagination";
 
@@ -301,7 +302,7 @@ export class ContentService {
       data: {
         tenant_id: tenantId,
         created_by: userId,
-        title: data.title,
+        title: stripDomesticPlatformPrefix(data.title || ""),
         body: label(data.body),
         content_type: data.content_type,
         cover_url: data.cover_url,
@@ -338,6 +339,7 @@ export class ContentService {
     for (const field of ["title", "body", "summary", "body_html", "category", "tags"] as const) {
       if (patch[field] !== undefined) assertEnglishDraft(patch[field], field);
     }
+    if (typeof patch.title === "string") patch.title = stripDomesticPlatformPrefix(patch.title);
     // AI 生成的内容：编辑不能删掉「AI 生成」显式标识
     if (existing.source === "ai") {
       for (const field of ["body"] as const) {

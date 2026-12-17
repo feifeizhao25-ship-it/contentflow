@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'platform_options.dart';
 import 'generate_status.dart';
+import '../publish/manual_schedule.dart';
 import '../voice/voice.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
@@ -29,6 +30,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   final Set<String> _platforms = {...kDefaultPlatforms};
   bool _saving = false;
   bool _saved = false;
+  String? _savedContentId;
   String? _generateError;
   // 今天的 AI 额度已用完（AI_PRODUCT_DAILY_LIMIT）：停用生成按钮，直到离开本页再进来。
   bool _dailyLimit = false;
@@ -116,10 +118,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     if (pack == null || _saving || _saved) return;
     setState(() => _saving = true);
     try {
-      await ref.read(apiClientProvider).saveContentPack(pack);
+      final id = await ref.read(apiClientProvider).saveContentPack(pack);
       ref.invalidate(contentDraftsProvider);
       if (mounted) {
-        setState(() => _saved = true);
+        setState(() {
+          _saved = true;
+          _savedContentId = id;
+        });
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('已保存为云端草稿')));
@@ -309,6 +314,23 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             ),
           ]),
           const SizedBox(height: 12),
+          if (pack.complianceBanner.isNotEmpty)
+            Container(
+              key: const ValueKey('compliance-banner'),
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF3),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(pack.complianceBanner, style: const TextStyle(fontSize: 13, height: 1.4)),
+            ),
+          if (pack.sourcesNote != null && pack.sourcesNote!.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(pack.sourcesNote!, style: TextStyle(fontSize: 12, color: Colors.grey.shade700)),
+            ),
           Wrap(spacing: 8, runSpacing: 8, children: [
             chip(Icons.title, '${pack.titles.length} 个标题'),
             chip(Icons.bolt, '${pack.hooks.length} 个钩子'),
@@ -455,6 +477,32 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('open-manual-schedule'),
+            onPressed: _saving
+                ? null
+                : () => showManualScheduleSheet(
+                      context: context,
+                      ensureContentId: () async {
+                        final existing = _savedContentId;
+                        if (existing != null && existing.isNotEmpty) return existing;
+                        final current = _generatedPack;
+                        if (current == null) throw ApiException('请先生成内容');
+                        final id = await ref.read(apiClientProvider).saveContentPack(current);
+                        ref.invalidate(contentDraftsProvider);
+                        if (mounted) {
+                          setState(() {
+                            _saved = true;
+                            _savedContentId = id;
+                          });
+                        }
+                        return id;
+                      },
+                    ),
+            icon: const Icon(Icons.event_available_outlined),
+            label: const Text('加入发布排期（人工确认）'),
           ),
         ],
       ),

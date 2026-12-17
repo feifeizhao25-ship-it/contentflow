@@ -631,9 +631,24 @@ export function locateHitTerms(content: string, terms: readonly string[]): Array
   return out.sort((a, b) => a.index - b.index);
 }
 
+/**
+ * 辟谣、科普或否定句里，引号中的违规话术是在引用或否定，不是在宣传承诺。
+ * 扫描前把这类引号抹成等长空白；引号外的承诺用语仍会命中。
+ */
+const DEBUNK_CUE = /辟谣|谣言|误传|误区|科普|所谓|不要相信|别信|澄清|不实|假的|并不|并非|不是|不存在|没有科学|否定|划掉|远离|别买|不要买/;
+const QUOTED_SPAN = /[「“"‘『'][^」”"’』'\n]{1,40}[」”"’』']/g;
+
+export function maskNonPromotionalMentions(text: string): string {
+  return String(text || '').split(/(?<=[。！？\n])/).map((sentence) => {
+    if (!DEBUNK_CUE.test(sentence) || !/[「“"‘『']/.test(sentence)) return sentence;
+    return sentence.replace(QUOTED_SPAN, (span) => ' '.repeat([...span].length));
+  }).join('');
+}
+
 export function evaluateDomesticContent(content: string, options?: { conservative?: boolean; candidatePreview?: boolean }): DomesticComplianceResult {
   // P0-13：词表与功效类检查只看去掉「提醒别用某词」段落后的正文；标识、披露类检查仍看原文。
-  const scan = stripAvoidanceMentions(String(content || ''));
+  // 辟谣/科普里引号内的提及也先抹掉，避免把正常辟谣稿误杀。
+  const scan = stripAvoidanceMentions(maskNonPromotionalMentions(String(content || '')));
   const normalized = scan.normalize('NFKC').toLowerCase();
   const preview = candidatePreviewRequested(options);
   const hits: DomesticComplianceHit[] = RULES.flatMap((rule) => {

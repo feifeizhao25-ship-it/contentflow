@@ -834,7 +834,7 @@ ${content}
       return;
     }
     const aggregate = await this.prisma.aIGeneration.aggregate({
-      where: { status: 'success', created_at: { gte: chinaDayStart() } },
+      where: { status: { in: ['success', 'compliance_blocked'] }, created_at: { gte: chinaDayStart() } },
       _sum: { cost_amount: true },
     });
     const spent = Number(aggregate._sum.cost_amount || 0);
@@ -880,7 +880,7 @@ ${content}
     }
     const dayStart = chinaDayStart();
     const aggregate = await this.prisma.aIGeneration.aggregate({
-      where: { tenant_id: tenantId, status: 'success', created_at: { gte: dayStart } },
+      where: { tenant_id: tenantId, status: { in: ['success', 'compliance_blocked'] }, created_at: { gte: dayStart } },
       _sum: { cost_amount: true },
     });
     const spent = Number(aggregate._sum.cost_amount || 0);

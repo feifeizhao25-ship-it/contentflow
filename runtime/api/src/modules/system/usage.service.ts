@@ -98,6 +98,20 @@ export interface AiSettlement {
   attachContentId: 'text' | 'image' | null;
 }
 
+/** 模型已经扣了 token，但结果因合规被拦。预占要入账，不能退回。 */
+export class AiUsageConsumedError extends Error {
+  constructor(
+    readonly produced: ReservationProduct<unknown>,
+    readonly cause: unknown,
+  ) {
+    super('AI usage was consumed before the result was rejected');
+  }
+}
+
+export function costLedgerSource(status?: string | null): string {
+  return status === 'compliance_blocked' ? 'compliance_blocked' : 'ai';
+}
+
 export interface ReservationProduct<T> {
   tokens: number;
   images?: number;
@@ -332,6 +346,24 @@ export class UsageService {
     try {
       produced = await run();
     } catch (error) {
+      if (error instanceof AiUsageConsumedError) {
+        const consumed = error.produced;
+        const settlement: AiSettlement = {
+          tokens: Number(consumed.tokens) || 0,
+          images: Number(consumed.images ?? 0) || 0,
+          type: input.kind,
+          generation: consumed.generation ?? null,
+          response: consumed.response,
+          attachContentId: consumed.attachContentId ?? null,
+        };
+        await this.saveAiSettlementWithRetry(begun.reservationId, settlement);
+        try {
+          await this.commitAiReservation(begun.reservationId);
+        } catch (commitError) {
+          this.logger.error(`合规拦截后的 AI 费用入账失败 ${begun.reservationId}：${commitError instanceof Error ? commitError.message : commitError}`);
+        }
+        throw error.cause;
+      }
       await this.releaseAiReservation(begun.reservationId).catch((releaseError) => {
         this.logger.error(`退回 AI 额度预占失败 ${begun.reservationId}：${releaseError instanceof Error ? releaseError.message : releaseError}`);
       });
@@ -412,7 +444,7 @@ export class UsageService {
         const existingLedger = await tx.costLedger.findFirst({ where: { tenant_id: row.tenant_id, ref_id: row.id } });
         if (!existingLedger) {
           await tx.costLedger.create({
-            data: { tenant_id: row.tenant_id, source: 'ai', tokens_used: charge, cost_est_usd: 0, ...ledgerCostCny(settlement.generation), ref_id: row.id },
+            data: { tenant_id: row.tenant_id, source: costLedgerSource(settlement.generation?.status), tokens_used: charge, cost_est_usd: 0, ...ledgerCostCny(settlement.generation), ref_id: row.id },
           });
         }
       }

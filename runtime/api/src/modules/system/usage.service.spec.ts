@@ -2,7 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { chinaMonthPeriod } from '../../common/china-period';
 import { PrismaService } from '../../database/prisma.service';
 import { currentUsageStats, TenantService } from '../tenant/tenant.service';
-import { ResourceType, UsageService } from './usage.service';
+import { BadRequestException } from '@nestjs/common';
+import { AiUsageConsumedError, ResourceType, UsageService, costLedgerSource } from './usage.service';
 
 describe('UsageService', () => {
   let service: UsageService;
@@ -70,6 +71,37 @@ describe('UsageService', () => {
   it.each([-1, 0.5, NaN, Infinity, 2147483648])('rejects invalid amount %s before writes', async (amount) => {
     await expect(service.trackUsage('tenant_1', ResourceType.TOKENS, amount)).rejects.toThrow(RangeError);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('marks compliance-blocked ledger rows and still commits the hold', async () => {
+    expect(costLedgerSource('compliance_blocked')).toBe('compliance_blocked');
+    expect(costLedgerSource('success')).toBe('ai');
+    const produced = {
+      tokens: 12,
+      generation: {
+        userId: 'u',
+        generationType: 'content_pack',
+        inputParams: {},
+        status: 'compliance_blocked',
+        modelName: 'deepseek-chat',
+        costAmount: 0.01,
+        tokensInput: 8,
+        tokensOutput: 4,
+      },
+      response: { success: false },
+    };
+    jest.spyOn(service, 'reserveAiTokens').mockResolvedValue({ action: 'reserved', reservationId: 'r1' });
+    const save = jest.spyOn(service as unknown as { saveAiSettlementWithRetry: () => Promise<void> }, 'saveAiSettlementWithRetry').mockResolvedValue(undefined);
+    const commit = jest.spyOn(service, 'commitAiReservation').mockResolvedValue({ generationId: 'g', response: {}, chargedTokens: 12 });
+    const release = jest.spyOn(service, 'releaseAiReservation').mockResolvedValue({ released: true });
+    const cause = new BadRequestException({ code: 'CONTENT_COMPLIANCE_BLOCKED', message: '未通过发布前合规检查' });
+    await expect(service.withAiHold(
+      { tenantId: 'tenant_1', holdTokens: 100, kind: 'content_pack', idempotencyKey: 'k' },
+      async () => { throw new AiUsageConsumedError(produced, cause); },
+    )).rejects.toBe(cause);
+    expect(save).toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledWith('r1');
+    expect(release).not.toHaveBeenCalled();
   });
 
   it('does not write zero usage', async () => {

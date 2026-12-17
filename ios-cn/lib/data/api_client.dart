@@ -9,12 +9,24 @@ import 'token_storage.dart';
 /// take longer than the 30 s default used everywhere else.
 const Duration kGenerateTimeout = Duration(seconds: 150);
 
+/// POST /auth/sms/send 成功体（TransformInterceptor 包在 data 里）。
+class SmsCodeTicket {
+  final int expiresInSeconds;
+  final int resendAfterSeconds;
+
+  const SmsCodeTicket({
+    required this.expiresInSeconds,
+    required this.resendAfterSeconds,
+  });
+}
+
 class ApiClient {
   final Dio _dio;
   final TokenStorage _tokenStorage;
 
   /// [baseUrl] is for tests that build a fake client; the app always uses the validated AppConfig value.
-  ApiClient(this._tokenStorage, {String? baseUrl})
+  /// [httpClientAdapter] 同样只给测试替换传输层，应用不传入。
+  ApiClient(this._tokenStorage, {String? baseUrl, HttpClientAdapter? httpClientAdapter})
     : _dio = Dio(
         BaseOptions(
           baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
@@ -23,6 +35,9 @@ class ApiClient {
           headers: {'Content-Type': 'application/json', 'X-Client': 'mobile'},
         ),
       ) {
+    if (httpClientAdapter != null) {
+      _dio.httpClientAdapter = httpClientAdapter;
+    }
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -112,8 +127,8 @@ class ApiClient {
     return t.length > 200 ? t.substring(0, 200) : t;
   }
 
-  Future<ContentPack> saveContentPack(ContentPack pack) async {
-    await _handle(
+  Future<String> saveContentPack(ContentPack pack) async {
+    final saved = await _handle(
       () => _dio.post(
         '/contents',
         data: {
@@ -127,7 +142,9 @@ class ApiClient {
       ),
       (payload) => _extractMap(payload),
     );
-    return pack;
+    final id = (saved['id'] ?? '').toString();
+    if (id.isEmpty) throw ApiException('草稿已保存，但没有返回内容编号，暂时不能加入排期');
+    return id;
   }
 
   Future<List<ContentPack>> getContentPacks() async {
@@ -153,6 +170,36 @@ class ApiClient {
     return _handle(
       () => _dio.post('/publish/tasks/$scheduleId/retry'),
       (payload) => _extractMap(payload).isNotEmpty,
+    );
+  }
+
+  /// 创建人工确认发布任务。不传排期时间时服务端记为未排期。
+  Future<void> createManualTasks({
+    required String contentId,
+    required List<String> platforms,
+    DateTime? scheduledAt,
+  }) async {
+    await _handle(
+      () => _dio.post('/publish/manual-tasks', data: {
+        'contentId': contentId,
+        'platforms': platforms,
+        if (scheduledAt != null) 'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+      }),
+      (payload) => payload,
+    );
+  }
+
+  Future<ManualKit> getManualKit(String taskId) async {
+    return _handle(
+      () => _dio.get('/publish/tasks/$taskId/manual-kit'),
+      (payload) => ManualKit.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<void> confirmManualPublished(String taskId) async {
+    await _handle(
+      () => _dio.post('/publish/tasks/$taskId/manual-done', data: const {}),
+      (payload) => payload,
     );
   }
 
@@ -281,6 +328,37 @@ class ApiClient {
       throw ApiException('登录失败，未返回令牌');
     }
     await persistToken(token);
+  }
+
+  /// 登录验证码。未注册手机号由服务端返回「尚未注册」，这里不假装已经发出。
+  Future<SmsCodeTicket> sendLoginSmsCode({required String phone}) async {
+    final payload = await _handle(
+      () => _dio.post('/auth/sms/send', data: {'phone': phone, 'purpose': 'login'}),
+      (data) => data,
+    );
+    final map = _extractMap(payload);
+    return SmsCodeTicket(
+      expiresInSeconds: _positiveSeconds(map['expiresInSeconds'], 300),
+      resendAfterSeconds: _positiveSeconds(map['resendAfterSeconds'], 60),
+    );
+  }
+
+  Future<void> loginWithSms({required String phone, required String code}) async {
+    final payload = await _handle(
+      () => _dio.post('/auth/login/sms', data: {'phone': phone, 'code': code}),
+      (data) => data,
+    );
+    final token = _extractToken(payload);
+    if (token == null || token.isEmpty) {
+      throw ApiException('登录失败，未返回令牌');
+    }
+    await persistToken(token);
+  }
+
+  static int _positiveSeconds(dynamic value, int fallback) {
+    final parsed = value is num ? value.toInt() : int.tryParse('${value ?? ''}');
+    if (parsed == null || parsed <= 0) return fallback;
+    return parsed;
   }
 
   String? _extractToken(dynamic payload) {
