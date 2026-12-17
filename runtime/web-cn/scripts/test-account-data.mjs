@@ -205,7 +205,7 @@ await check('注册页必须勾选「我已满 18 周岁」：两种注册都提
   assert.match(page, /请确认您已年满 18 周岁/);
 });
 
-await check('备案号没配置就不显示，自动续费只说明当前不会扣款', () => {
+await check('六个备案位没配置时都显示待填入，自动续费只说明当前不会扣款', () => {
   assert.equal(filingNumber(''), null);
   assert.equal(filingNumber('京ICP备00000000号'), '京ICP备00000000号');
   assert.match(NO_AUTO_RENEW_NOTE, /不会按周期扣款/);
@@ -215,10 +215,16 @@ await check('备案号没配置就不显示，自动续费只说明当前不会�
   const home = fs.readFileSync(path.join(ROOT, 'src/app/page.tsx'), 'utf8');
   assert.match(settings, /NO_AUTO_RENEW_NOTE/);
   assert.match(settings, /撤销平台授权/);
-  assert.match(footer, /备案号/);
+  for (const label of ['ICP 备案号', '算法备案', '生成式人工智能备案', '公安联网备案', 'ICP 经营许可证', '已备案大模型清单']) {
+    assert.match(footer, new RegExp(label));
+  }
+  assert.match(footer, /filingSlot/);
   assert.doesNotMatch(footer, /ICP备\d/);
-  assert.match(home, /filingNumber/);
+  assert.match(home, /FilingFooter/);
   assert.doesNotMatch(home, /ICP备\d/);
+  for (const rel of ['src/app/help/page.tsx', 'src/app/terms/page.tsx', 'src/app/privacy/page.tsx', 'src/app/(auth)/login/page.tsx', 'src/app/(auth)/register/page.tsx']) {
+    assert.match(fs.readFileSync(path.join(ROOT, rel), 'utf8'), /FilingFooter/);
+  }
 });
 
 if (failures) { console.error(`\n${failures} failed`); process.exit(1); }

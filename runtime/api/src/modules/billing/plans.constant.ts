@@ -104,7 +104,7 @@ export const CN_PLANS: ChinaPlanDefinition[] = [
     monthlyImageQuota: 120, monthlyTtsChars: 60000, monthlyVideoQuota: 0, monthlyCreationPoints: 30, videoLaunch: 'coming_soon',
     approvalWorkflow: false,
     custom: false,
-    features: ['最多20个平台账号', '每月500篇发布', '每月400万AI令牌', 'AI 图片 120 张/月', '朗读 6 万汉字/月', '30 创作点/月（5 秒 AI 视频即将上线）', '成员1人'],
+    features: ['最多20个平台账号', '每月500篇发布', '每月400万AI令牌', 'AI 图片 120 张/月', '朗读 6 万汉字/月', '30 创作点/月', '5 秒 AI 视频按创作点计费，尚未开通', '成员1人'],
   },
   {
     id: 'team', name: '团队版', priceMonthlyCny: 299, priceYearlyCny: 2990,

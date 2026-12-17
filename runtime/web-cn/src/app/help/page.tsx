@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FilingFooter } from '@/components/layout/FilingFooter';
 
 const FAQ = [
   { q: '不登录能看价格吗？', a: '可以。定价页和首页的会员方案用的是同一套已发布的档位，不登录也能打开、也能看。付款才需要登录。举报投诉页同样不登录也能打开，提交时才需要登录。' },
@@ -38,6 +39,7 @@ export default function HelpPage() {
         <p>400 热线待付费用户超过一万后开通。{hotline ? `已配置热线 ${hotline}` : '待填入：客服热线'}。未配置时不展示号码。</p>
       </section>
       <p className="mt-8 text-sm"><Link href="/report">我要举报或投诉</Link></p>
+      <FilingFooter />
     </main>
   );
 }

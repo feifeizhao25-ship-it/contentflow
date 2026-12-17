@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { CN_TTS_ROUTES, joinVoiceText, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, voiceLabelsZh } from '@/lib/voice-speech';
+import { CN_TTS_ROUTES, joinVoiceText, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, TTS_VOICE_OPTIONS, voiceLabelsZh, type TtsVoiceId } from '@/lib/voice-speech';
 
 /**
  * 网页自己的语音控件，不照搬手机卡片。
@@ -189,6 +189,7 @@ export function SpeakButton({ text }: { text: string }) {
   const id = useId();
   const playing = useSpeechActive(id);
   const [note, setNote] = useState('');
+  const [voice, setVoice] = useState<TtsVoiceId>('neutral-female');
   const spoken = prepareSpeechText(text);
   const label = playing ? voiceLabelsZh.stop : voiceLabelsZh.speak;
   const empty = !text.trim();
@@ -210,9 +211,10 @@ export function SpeakButton({ text }: { text: string }) {
       routes: CN_TTS_ROUTES,
       fetchImpl: (url, init) => fetch(url, init),
       browserAvailable: false,
+      voice,
     });
     if (plan.source !== 'tts-route') {
-      setNote(voiceLabelsZh.notOpened);
+      setNote(plan.source === 'unavailable' && plan.message ? plan.message : voiceLabelsZh.notOpened);
       return;
     }
     if (plan.source === 'tts-route') {
@@ -234,6 +236,12 @@ export function SpeakButton({ text }: { text: string }) {
 
   return (
     <div className="flex flex-col items-end gap-1">
+      <label className="text-xs text-zinc-600">
+        音色
+        <select aria-label="朗读音色" className="ml-1 rounded border border-zinc-300 bg-white px-1 py-0.5" value={voice} onChange={(event) => setVoice(event.target.value === 'neutral-male' ? 'neutral-male' : 'neutral-female')}>
+          {TTS_VOICE_OPTIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>
       <button type="button" className={buttonClass(playing, 'speak')} aria-pressed={playing} aria-label={label} disabled={empty} onClick={() => void toggle()}>
         <SpeakerIcon stop={playing} />
       </button>

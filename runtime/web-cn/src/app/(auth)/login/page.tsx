@@ -11,6 +11,7 @@ import { isValidChinaMobile, loginWithPassword, loginWithSms, sendSmsCode } from
 import { passwordVisibilityIcon } from '@/components/a11y/password-icon';
 import { SmsCodeInput } from '@/components/auth/SmsCodeInput';
 import { safeErrorText } from '@/lib/api-error';
+import { FilingFooter } from '@/components/layout/FilingFooter';
 
 export default function LoginPage() {
     const [loading, setLoading] = useState(false);
@@ -192,6 +193,7 @@ export default function LoginPage() {
                     </Link>
                 </div>
             </Card>
+            <div className="mx-auto mt-6 w-full max-w-[450px]"><FilingFooter /></div>
         </main>
     );
 }

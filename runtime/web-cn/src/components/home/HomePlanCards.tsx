@@ -26,7 +26,9 @@ export function HomePlanCards({ plans }: { plans: HomePlanCard[] }) {
       <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => {
           const amount = yearly ? plan.priceYearlyCny : plan.priceMonthlyCny;
-          const price = amount == null ? '联系咨询' : `¥${amount}${amount ? (yearly ? '/年' : '/月') : ''}`;
+          const price = plan.id === 'enterprise' && plan.priceYearlyCny != null
+            ? `¥${plan.priceYearlyCny.toLocaleString('zh-CN')}/年起`
+            : amount == null ? '联系咨询' : `¥${amount.toLocaleString('zh-CN')}${amount ? (yearly ? '/年' : '/月') : ''}`;
           return (
             <article key={plan.id} className={`relative rounded-2xl border p-6 ${plan.recommended ? 'border-indigo-500 shadow-xl shadow-indigo-100' : 'border-slate-200'}`}>
               {plan.recommended && <span className="absolute -top-3 left-5 rounded-full bg-indigo-600 px-3 py-1 text-xs font-bold text-white">团队协作方案</span>}
@@ -36,7 +38,7 @@ export function HomePlanCards({ plans }: { plans: HomePlanCard[] }) {
                 {plan.features.filter((feature) => !plan.comingSoonFeatures.includes(feature)).map((feature) => <li key={feature}>✓ {feature}</li>)}
               </ul>
               {plan.comingSoonFeatures.length > 0 && <p className="mt-3 text-xs leading-5 text-amber-700">即将上线：{plan.comingSoonFeatures.join('、')}</p>}
-              <Link href={yearly ? '/pricing?cycle=yearly' : '/pricing'} className={`mt-6 block rounded-xl px-4 py-2.5 text-center text-sm font-bold ${plan.recommended ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'}`}>查看{plan.name}权益</Link>
+              <Link href={yearly ? '/pricing?cycle=yearly' : '/pricing'} className={`mt-6 block rounded-xl px-4 py-2.5 text-center text-sm font-bold ${plan.recommended ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'}`}>{plan.id === 'enterprise' ? '联系顾问' : `查看${plan.name}权益`}</Link>
             </article>
           );
         })}

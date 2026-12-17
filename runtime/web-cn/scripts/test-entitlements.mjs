@@ -116,7 +116,10 @@ check('即将上线的权益会出现在套餐卡上（专业版：AI 视频、�
     assert.doesNotMatch(free, /去水印|批量导出/, '免费版没有的权益不该列出');
     const team = buildFallbackPlans(registry).find((p) => p.id === 'team');
     const proPlan = buildFallbackPlans(registry).find((p) => p.id === 'pro');
-    assert.ok(proPlan.comingSoonFeatures.includes('30 创作点/月（5 秒 AI 视频即将上线）'));
+    assert.ok(proPlan.features.includes('30 创作点/月'));
+    assert.ok(!proPlan.comingSoonFeatures.includes('30 创作点/月'));
+    assert.ok(proPlan.comingSoonFeatures.includes('5 秒 AI 视频按创作点计费，尚未开通'));
+    assert.ok(team.features.includes('100 创作点/月'));
     assert.ok(!team.comingSoonFeatures.some((feature) => feature.includes('平台账号') || feature === '团队协作与审批'));
     assert.ok(team.features.includes('团队协作与审批'));
     assert.ok(team.features.includes('每月1000万AI令牌'));
@@ -131,7 +134,9 @@ check('定价页与首页把未执行的权益标「即将上线」，年付按�
         assert.ok(src.includes(note), `${rel} 缺年付说明`);
     }
     const pricing = readSrc('src/app/(main)/pricing/page.tsx');
-    assert.match(pricing, /联系我们/);
+    assert.match(pricing, /联系顾问/);
+    assert.match(pricing, /¥\$\{shown\.toLocaleString\('zh-CN'\)\}/);
+    assert.match(pricing, /\/年起/);
     assert.doesNotMatch(pricing, /quotaStatus === 'unconfirmed' \? '立即开通'/);
 });
 

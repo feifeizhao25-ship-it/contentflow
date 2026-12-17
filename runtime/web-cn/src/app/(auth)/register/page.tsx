@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { isValidChinaMobile, registerWithEmail, registerWithPhone, sendSmsCode } from '@/lib/auth-service';
 import { SmsCodeInput } from '@/components/auth/SmsCodeInput';
 import { safeErrorText } from '@/lib/api-error';
+import { FilingFooter } from '@/components/layout/FilingFooter';
 import { apiClient } from '@/lib/api-client';
 import { signupProfileBody } from '@/lib/signup-profile';
 import { parseSignupSourceOptions, signupSourceField, SignupSourceOption } from '@/lib/signup-source';
@@ -365,6 +366,7 @@ export default function RegisterPage() {
                     </Link>
                 </div>
             </Card>
+            <div className="mx-auto mt-6 w-full max-w-[450px]"><FilingFooter /></div>
         </div>
     );
 }
