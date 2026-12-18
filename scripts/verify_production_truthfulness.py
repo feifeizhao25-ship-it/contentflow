@@ -115,11 +115,11 @@ require(
     ),
 )
 # 创作工作室：额度读不到时不编数字（describeAiAllowance(null) 只说「暂时无法读取」），
-# 额度来自与 AI 接口额度闸同一来源的 /billing/subscription；视频生成未开通时不可点、不调用接口。
-# （原来要求的「系统不会用模拟进度或占位视频冒充结果」是视频预览区的文案，视频生成入口已改为「暂未开放」。）
+# 额度来自与 AI 接口额度闸同一来源的 /billing/subscription。
+# ≤20 秒短视频走单独计费的 ShortVideoPanel，不再用「暂未开放」占位，也不调用旧的 /ai/generate/video。
 require(
     "runtime/web-cn/src/app/(main)/studio/page.tsx",
-    ("describeAiAllowance(null)", "'/billing/subscription'", "暂未开放"),
+    ("describeAiAllowance(null)", "'/billing/subscription'", "ShortVideoPanel"),
 )
 forbid(
     "runtime/web-cn/src/app/(main)/studio/page.tsx",
