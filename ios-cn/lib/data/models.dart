@@ -29,6 +29,9 @@ class ContentPack {
   final String? sourcesStatus;
   final String? sourcesNote;
   final List<TitleCheck> titleChecks;
+  final List<PlatformImage> images;
+  final String? coverImageUrl;
+  final String? complianceWarning;
 
   ContentPack({
     required this.id,
@@ -44,10 +47,15 @@ class ContentPack {
     this.sourcesStatus,
     this.sourcesNote,
     this.titleChecks = const [],
+    this.images = const [],
+    this.coverImageUrl,
+    this.complianceWarning,
   });
 
   /// 生成成功时也要能看懂合规结论，不只在被 400 拦住时才出现。
   String get complianceBanner {
+    final warning = complianceWarning?.trim() ?? '';
+    if (warning.isNotEmpty) return warning;
     if (sourcesStatus == 'review_required') return '规则库待人工复核，当前为保守模式';
     if (complianceLevel == 'clear' || complianceLevel == 'ok') return '合规通过';
     if (complianceLevel == 'risk') return '有风险提示，发布前请人工核对';
@@ -84,6 +92,9 @@ class ContentPack {
       titleChecks: checks is List
           ? checks.whereType<Map>().map((item) => TitleCheck.fromJson(Map<String, dynamic>.from(item))).toList()
           : const [],
+      images: PlatformImage.listFrom(json['images']),
+      coverImageUrl: (json['coverImageUrl'] ?? json['cover_image_url'])?.toString(),
+      complianceWarning: (json['complianceWarning'] ?? json['compliance_warning'])?.toString(),
     );
   }
 
@@ -105,8 +116,60 @@ class ContentPack {
       if (sourcesNote != null) 'sources_note': sourcesNote,
       if (titleChecks.isNotEmpty)
         'title_compliance': titleChecks.map((item) => {'title': item.title, 'statusLabel': item.statusLabel}).toList(),
+      if (images.isNotEmpty) 'images': images.map((image) => image.toJson()).toList(),
+      if (coverImageUrl != null) 'coverImageUrl': coverImageUrl,
+      if (complianceWarning != null) 'complianceWarning': complianceWarning,
     };
   }
+}
+
+class PlatformImage {
+  final String platform;
+  final String platformName;
+  final String aspectRatio;
+  final String prompt;
+  final String url;
+  final String aiGeneratedLabel;
+
+  const PlatformImage({
+    required this.platform,
+    this.platformName = '',
+    this.aspectRatio = '1:1',
+    this.prompt = '',
+    required this.url,
+    this.aiGeneratedLabel = '本配图由 AI 生成',
+  });
+
+  static List<PlatformImage> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <PlatformImage>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final image = PlatformImage.fromJson(Map<String, dynamic>.from(item));
+      if (image.url.isNotEmpty) out.add(image);
+    }
+    return out;
+  }
+
+  factory PlatformImage.fromJson(Map<String, dynamic> json) {
+    return PlatformImage(
+      platform: (json['platform'] ?? '').toString(),
+      platformName: (json['platformName'] ?? json['platform_name'] ?? '').toString(),
+      aspectRatio: (json['aspectRatio'] ?? json['aspect_ratio'] ?? '1:1').toString(),
+      prompt: (json['prompt'] ?? '').toString(),
+      url: (json['url'] ?? '').toString(),
+      aiGeneratedLabel: (json['aiGeneratedLabel'] ?? json['ai_generated_label'] ?? '本配图由 AI 生成').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'platform': platform,
+        'platformName': platformName,
+        'aspectRatio': aspectRatio,
+        'prompt': prompt,
+        'url': url,
+        'aiGeneratedLabel': aiGeneratedLabel,
+      };
 }
 
 class PlatformPayload {
@@ -114,6 +177,8 @@ class PlatformPayload {
   final String? adaptedTitle;
   final String? adaptedContent;
   final String? coverImage;
+  final String aspectRatio;
+  final String aiGeneratedLabel;
   final List<String> hashtags;
   final int? charCount;
   final List<String> notes;
@@ -123,6 +188,8 @@ class PlatformPayload {
     this.adaptedTitle,
     this.adaptedContent,
     this.coverImage,
+    this.aspectRatio = '',
+    this.aiGeneratedLabel = '',
     this.hashtags = const [],
     this.charCount,
     this.notes = const [],
@@ -162,7 +229,9 @@ class PlatformPayload {
       platform: json['platform'] ?? '',
       adaptedTitle: json['adapted_title'] ?? (json['title'] is String && (json['title'] as String).isNotEmpty ? json['title'] : null),
       adaptedContent: json['adapted_content'] ?? json['body'],
-      coverImage: json['cover_image'],
+      coverImage: (json['cover_image'] ?? json['coverImage'])?.toString(),
+      aspectRatio: (json['aspect_ratio'] ?? json['aspectRatio'] ?? '').toString(),
+      aiGeneratedLabel: (json['ai_generated_label'] ?? json['aiGeneratedLabel'] ?? '').toString(),
       hashtags: tags is List ? tags.map((e) => '$e').toList() : const [],
       charCount: count is num ? count.toInt() : null,
       notes: notes is List ? notes.map((e) => '$e').toList() : const [],
@@ -175,6 +244,8 @@ class PlatformPayload {
       'adapted_title': adaptedTitle,
       'adapted_content': adaptedContent,
       'cover_image': coverImage,
+      'aspect_ratio': aspectRatio,
+      'ai_generated_label': aiGeneratedLabel,
       'hashtags': hashtags,
       'char_count': charCount,
       'notes': notes,
@@ -309,6 +380,9 @@ class ManualKit {
   final List<String> hashtags;
   final String guide;
   final String platformName;
+  final String? coverImageUrl;
+  final String aspectRatio;
+  final List<PlatformImage> images;
 
   const ManualKit({
     required this.title,
@@ -316,16 +390,24 @@ class ManualKit {
     required this.hashtags,
     required this.guide,
     required this.platformName,
+    this.coverImageUrl,
+    this.aspectRatio = '',
+    this.images = const [],
   });
 
   factory ManualKit.fromJson(Map<String, dynamic> json) {
     final tags = json['hashtags'];
+    final images = PlatformImage.listFrom(json['images']);
+    final matched = images.where((image) => image.url.isNotEmpty).cast<PlatformImage?>().firstOrNull;
     return ManualKit(
       title: (json['title'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
       hashtags: tags is List ? tags.map((e) => '$e').toList() : const [],
       guide: (json['guide'] ?? '').toString(),
       platformName: (json['platformName'] ?? json['platform_name'] ?? '').toString(),
+      coverImageUrl: (json['coverImageUrl'] ?? json['cover_url'] ?? matched?.url)?.toString(),
+      aspectRatio: matched?.aspectRatio ?? '',
+      images: images,
     );
   }
 }
@@ -584,6 +666,8 @@ String planIdFromUserJson(Map<String, dynamic> json) {
 class User {
   final String id;
   final String name;
+  final String? email;
+  final String? phone;
   final String? avatar;
   final String plan; // free, pro, enterprise
   final int apiUsage;
@@ -594,6 +678,8 @@ class User {
   User({
     required this.id,
     required this.name,
+    this.email,
+    this.phone,
     this.avatar,
     required this.plan,
     required this.apiUsage,
@@ -605,14 +691,37 @@ class User {
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      avatar: json['avatar'],
+      name: (json['name'] ?? '').toString(),
+      email: publicAccountEmail(json['email']?.toString()),
+      phone: json['phone']?.toString(),
+      avatar: json['avatar'] ?? json['avatar_url'],
       plan: planIdFromUserJson(json),
       apiUsage: json['api_usage'] ?? 0,
       apiLimit: json['api_limit'] ?? 1000,
       storageUsage: json['storage_usage'] ?? 0,
       storageLimit: json['storage_limit'] ?? 500,
     );
+  }
+
+  /// 头像和套餐徽章之间显示的名字。没有昵称时用邮箱或打码手机号，避免空一行。
+  String get identityLine {
+    final nickname = name.trim();
+    if (nickname.isNotEmpty) return nickname;
+    final mail = (email ?? '').trim();
+    if (mail.isNotEmpty) return mail;
+    final masked = maskAccountPhone(phone);
+    if (masked.isNotEmpty) return masked;
+    return '已登录';
+  }
+
+  /// 昵称下面再补邮箱和打码手机号，已经当作标题显示的不再重复。
+  String get contactLine {
+    final parts = <String>[];
+    final mail = (email ?? '').trim();
+    final masked = maskAccountPhone(phone);
+    if (mail.isNotEmpty && mail != identityLine) parts.add(mail);
+    if (masked.isNotEmpty && masked != identityLine) parts.add(masked);
+    return parts.join(' · ');
   }
 
   String get planText {
@@ -629,13 +738,92 @@ class User {
   }
 }
 
+/// 首页接口里的一条选题。只保留服务端已经写好的标题和理由，本地不补句子。
+class HomeSuggestion {
+  final String title;
+  final String reason;
+  const HomeSuggestion({required this.title, required this.reason});
+}
+
+/// 首页上待审核的一条内容。
+class HomePendingItem {
+  final String id;
+  final String title;
+  const HomePendingItem({required this.id, required this.title});
+}
+
+class HomeBrief {
+  final List<HomeSuggestion> suggestions;
+  final List<HomePendingItem> pending;
+  const HomeBrief({this.suggestions = const [], this.pending = const []});
+  static const empty = HomeBrief();
+
+  factory HomeBrief.fromJson(Map<String, dynamic> json) {
+    final suggestions = <HomeSuggestion>[];
+    final rawSuggestions = json['suggestions'];
+    if (rawSuggestions is List) {
+      for (final item in rawSuggestions) {
+        if (item is! Map) continue;
+        final title = item['title']?.toString().trim() ?? '';
+        if (title.isEmpty) continue;
+        suggestions.add(HomeSuggestion(title: title, reason: item['reason']?.toString().trim() ?? ''));
+      }
+    }
+    final pending = <HomePendingItem>[];
+    final rawPending = json['pending_items'];
+    if (rawPending is List) {
+      for (final item in rawPending) {
+        if (item is! Map) continue;
+        final title = item['title']?.toString().trim() ?? '';
+        final id = item['id']?.toString().trim() ?? '';
+        if (title.isEmpty || id.isEmpty) continue;
+        pending.add(HomePendingItem(id: id, title: title));
+      }
+    }
+    return HomeBrief(suggestions: suggestions, pending: pending);
+  }
+}
+
 /// A saved content (what "Save to content pack" creates). Only the fields the Assets tab needs.
+String publicAccountEmail(String? email) {
+  final value = (email ?? '').trim();
+  if (value.isEmpty || value.toLowerCase().endsWith('@phone.invalid')) return '';
+  return value;
+}
+
+String maskAccountPhone(String? phone) {
+  final raw = (phone ?? '').trim();
+  if (raw.isEmpty) return '';
+  final digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.length < 7) return raw.contains('*') ? raw : '';
+  return '${digits.substring(0, 3)}****${digits.substring(digits.length - 4)}';
+}
+
+String contentStatusLabel(String status, {String? fromServer}) {
+  final given = (fromServer ?? '').trim();
+  if (given.isNotEmpty) return given;
+  switch (status) {
+    case 'published':
+      return '已手动发布';
+    case 'approved':
+      return '已通过';
+    case 'pending_review':
+      return '待审核';
+    case 'scheduled':
+      return '已排期';
+    default:
+      return '草稿';
+  }
+}
+
 class ContentDraft {
   final String id;
   final String title;
   final String body;
   final String source;
   final String status;
+  final String statusLabel;
+  final String? coverUrl;
   final DateTime createdAt;
 
   ContentDraft({
@@ -644,16 +832,21 @@ class ContentDraft {
     required this.body,
     required this.source,
     required this.status,
+    this.statusLabel = '草稿',
+    this.coverUrl,
     required this.createdAt,
   });
 
   factory ContentDraft.fromJson(Map<String, dynamic> json) {
+    final status = (json['status'] ?? '').toString();
     return ContentDraft(
       id: (json['id'] ?? '').toString(),
       title: (json['title'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
       source: (json['source'] ?? '').toString(),
-      status: (json['status'] ?? '').toString(),
+      status: status,
+      statusLabel: contentStatusLabel(status, fromServer: json['status_label']?.toString()),
+      coverUrl: (json['cover_image_url'] ?? json['cover_url'])?.toString(),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ?? DateTime.now(),
     );
   }

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../../core/error_text.dart';
+import '../create/platform_cover.dart';
 import '../publish/manual_schedule.dart';
 import '../voice/voice.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
@@ -101,6 +102,10 @@ class _DraftCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if ((draft.coverUrl ?? '').isNotEmpty) ...[
+                    PlatformCover(url: draft.coverUrl, aspectRatio: '3:4'),
+                    const SizedBox(height: 8),
+                  ],
                   Text(
                     title,
                     maxLines: 2,
@@ -124,6 +129,18 @@ class _DraftCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 0, 4, 4),
             child: Row(
               children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    draft.statusLabel,
+                    style: TextStyle(fontSize: 11, color: theme.primaryColor),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(

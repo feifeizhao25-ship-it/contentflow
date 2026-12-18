@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../core/cn_format.dart';
 import '../../core/error_text.dart';
 import '../../core/providers.dart';
+import '../../core/refresh_workspace.dart';
+import '../create/platform_cover.dart';
 import '../../data/models.dart';
 
 /// 手机端只做人工确认排期，不承诺全平台一键自动发布。
@@ -89,7 +91,7 @@ class _ManualScheduleSheetState extends ConsumerState<ManualScheduleSheet> {
             platforms: _platforms.toList(),
             scheduledAt: _when,
           );
-      ref.invalidate(todaySchedulesProvider);
+      refreshWorkspace(ref);
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -214,12 +216,16 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
     var body = widget.schedule.body;
     var tags = widget.schedule.hashtags;
     var guide = '请复制文案后自己到${platformName(widget.schedule.platform)}发布。这是人工确认发布，不是自动发布。';
+    var cover = '';
+    var ratio = '3:4';
     try {
       final kit = await ref.read(apiClientProvider).getManualKit(widget.schedule.id);
       title = kit.title.isEmpty ? title : kit.title;
       body = kit.body.isEmpty ? body : kit.body;
       if (kit.hashtags.isNotEmpty) tags = kit.hashtags;
       if (kit.guide.isNotEmpty) guide = kit.guide;
+      cover = kit.coverImageUrl ?? '';
+      if (kit.aspectRatio.isNotEmpty) ratio = kit.aspectRatio;
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -234,6 +240,7 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: SingleChildScrollView(
@@ -246,6 +253,19 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
               Text('人工发布素材 · ${platformName(widget.schedule.platform)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(guide, style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              if (cover.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                PlatformCover(url: cover, aspectRatio: ratio),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('copy-manual-image'),
+                    onPressed: () => copyPlatformImage(sheetContext, cover),
+                    icon: const Icon(Icons.save_alt, size: 18),
+                    label: const Text('复制配图'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(title.isEmpty ? '（无标题）' : title, style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
@@ -275,7 +295,7 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
     setState(() => _busy = true);
     try {
       await ref.read(apiClientProvider).confirmManualPublished(widget.schedule.id);
-      ref.invalidate(todaySchedulesProvider);
+      refreshWorkspace(ref);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已记录为手动发布')));
     } catch (error) {

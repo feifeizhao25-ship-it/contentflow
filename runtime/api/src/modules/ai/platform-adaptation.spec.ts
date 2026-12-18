@@ -483,6 +483,31 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect(sanitizePublishableBody(explained)).toBe(explained);
   });
 
+  it('视频号压缩保留第一招，不会直接跳到后面的解释', () => {
+    delete process.env.MARKET_REGION;
+    const filler = '先把窗户缝贴严，再看暖气片是否被家具挡住。';
+    const body = [
+      '【本内容由 AI 生成】',
+      `下面这5个方法，能让北方的屋子暖和又不干燥。${filler.repeat(6)}`,
+      '第一招，进门先把温度调到二十二度左右。',
+      '很多人习惯一进屋就把温度调到很高，房间反而更干。',
+      '第二招，在暖气片旁边放一盆清水。',
+      '清水会慢慢补上室内的湿度。',
+      '第三招，睡觉前再把温度降两度。',
+    ].join('\n');
+    const variant = adaptBodyForPlatform(body, 'weixin', '冬季室内取暖');
+    expect(variant.body.length).toBeLessThanOrEqual(300);
+    const lead = variant.body.indexOf('第一招');
+    const habit = variant.body.indexOf('很多人习惯一进屋就把温度调到很高');
+    const second = variant.body.indexOf('第二招');
+    if (habit >= 0 || second >= 0) {
+      expect(lead).toBeGreaterThanOrEqual(0);
+      if (habit >= 0) expect(lead).toBeLessThan(habit);
+      if (second >= 0) expect(lead).toBeLessThan(second);
+    }
+    expect(variant.body).toContain('下面这5个方法');
+  });
+
   it('国际版的规则版本说明是英文', () => {
     const previous = process.env.MARKET_REGION;
     process.env.MARKET_REGION = 'global';

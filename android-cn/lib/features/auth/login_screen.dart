@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
 import 'china_mobile.dart';
+import 'legal_links.dart';
 import 'register_panel.dart';
 import 'sms_resend_countdown.dart';
 
@@ -342,6 +343,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     )
                                   : const Text('登录'),
                             ),
+                            const LegalLinkRow(),
                             const SizedBox(height: 8),
                             TextButton(
                               key: const ValueKey('register-entry'),

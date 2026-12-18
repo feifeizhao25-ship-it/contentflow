@@ -7,6 +7,9 @@ export interface PlatformVariantView {
   char_count: number;
   notes: string[];
   rule_version: string;
+  coverImage: string;
+  aspectRatio: string;
+  aiGeneratedLabel: string;
 }
 
 export const PLATFORM_NAMES_ZH: Record<string, string> = {
@@ -33,6 +36,9 @@ export function parsePlatformVariants(response: unknown): { titles: string[]; va
       char_count: Number.isFinite(v.char_count) ? v.char_count : v.body.length,
       notes: Array.isArray(v.notes) ? v.notes.filter((n: unknown) => typeof n === 'string') : [],
       rule_version: typeof v.rule_version === 'string' ? v.rule_version : '',
+      coverImage: typeof v.cover_image === 'string' ? v.cover_image : '',
+      aspectRatio: typeof v.aspect_ratio === 'string' ? v.aspect_ratio : '',
+      aiGeneratedLabel: typeof v.ai_generated_label === 'string' ? v.ai_generated_label : '',
     }));
   return { titles, variants };
 }

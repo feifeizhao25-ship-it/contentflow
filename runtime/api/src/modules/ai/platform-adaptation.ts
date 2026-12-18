@@ -143,7 +143,14 @@ function assembleComplete(sentences: string[], joiner: string, budget: number): 
       }
       continue;
     }
-    if (bareLeadInWithoutBody(sentence, sentences, index, pieces, budget, reserve, joiner)) continue;
+    if (bareLeadInWithoutBody(sentence, sentences, index, pieces, budget, reserve, joiner)) {
+      // 编号要点和它的解释必须一起留下。放不下时停住，不能丢掉「第一招」再接上后面的解释或第二点。
+      if (pieces.length > 0 && POINT_MARKER.test(sentence.trim())) {
+        stopped = true;
+        break;
+      }
+      continue;
+    }
     pieces.push(sentence);
   }
   stripTrailingOpeners(pieces, stopped);

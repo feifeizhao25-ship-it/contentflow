@@ -66,6 +66,17 @@ describe('人工确认发布闭环', () => {
     expect(store[task.id].platform_post_url).toBe('https://www.xiaohongshu.com/explore/abc');
   });
 
+  it('确认手动发布后把内容标成已发布，素材库仍能读到', async () => {
+    const { service, prisma } = build();
+    prisma.content.update = jest.fn(async () => ({}));
+    const [task] = await service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['xhs'] });
+    await service.confirmManualPublished(task.id, 't');
+    expect(prisma.content.update).toHaveBeenCalledWith({
+      where: { id: 'c1' },
+      data: expect.objectContaining({ status: 'published' }),
+    });
+  });
+
   it('不回填链接也可以确认；别的工作区的任务不存在', async () => {
     const { service } = build();
     const [task] = await service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['weixin'] });

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { materialsFromContents } from '../ai/platform-images';
 
 @Injectable()
 export class MaterialsService {
@@ -8,7 +9,21 @@ export class MaterialsService {
   async getList(tenantId: string, type?: string) {
     const where: any = { tenant_id: tenantId };
     if (type) where.material_type = type;
-    return this.prisma.material.findMany({ where, orderBy: { created_at: 'desc' } });
+    const rows = await this.prisma.material.findMany({ where, orderBy: { created_at: 'desc' } });
+    if (type && type !== 'image') return rows;
+    const findContents = (this.prisma as { content?: { findMany?: (args: unknown) => Promise<unknown[]> } }).content?.findMany;
+    if (typeof findContents !== 'function') return rows;
+    try {
+      const contents = await findContents({
+        where: { tenant_id: tenantId, status: { not: 'deleted' } },
+        select: { id: true, title: true, created_at: true, ai_params: true, cover_url: true },
+        orderBy: { created_at: 'desc' },
+        take: 50,
+      });
+      return [...materialsFromContents(Array.isArray(contents) ? contents as never : []), ...rows];
+    } catch {
+      return rows;
+    }
   }
 
   async upload(tenantId: string, data: any) {
