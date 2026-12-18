@@ -283,7 +283,9 @@ await check('创作工作室：不再显示签到积分与写死的「单次消�
   assert.match(studio, /'\/billing\/subscription'/);
   assert.match(studio, /describeAiAllowance/);
   assert.doesNotMatch(studio, /测试版|智能视频生成|\/ai\/generate\/video|handleGenerateVideo/);
-  assert.match(studio, /视频生成[\s\S]{0,80}暂未开放/);
+  assert.match(studio, /ShortVideoPanel/);
+  assert.match(src('components/video/ShortVideoPanel.tsx'), /不列入会员，单独计费，单条最长 20 秒/);
+  assert.match(src('components/video/ShortVideoPanel.tsx'), /当前为模拟支付，未接入真实扣款/);
   // 页面上不能有没有 onClick 的「重新生成」
   assert.doesNotMatch(studio, /<Button(?![^>]*onClick)[^>]*>重新生成<\/Button>/);
 });

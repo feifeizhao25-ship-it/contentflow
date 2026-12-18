@@ -227,6 +227,56 @@ class ApiClient {
     );
   }
 
+  Future<VideoWallet> getVideoWallet() {
+    return _handle(
+      () => _dio.get('/video/wallet'),
+      (payload) => VideoWallet.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<List<VideoJob>> listVideoJobs() {
+    return _handle(
+      () => _dio.get('/video/jobs'),
+      (payload) {
+        final map = _extractMap(payload);
+        final jobs = map['jobs'];
+        final list = jobs is List ? jobs : _extractList(payload);
+        return list.map((item) => VideoJob.fromJson(Map<String, dynamic>.from(item as Map))).toList();
+      },
+    );
+  }
+
+  Future<void> purchaseVideo(String sku) {
+    return _handle(
+      () => _dio.post('/video/purchase', data: {'sku': sku}),
+      (payload) => payload,
+    );
+  }
+
+  Future<VideoJob> generateVideo({
+    required String prompt,
+    required int durationSeconds,
+    required String platform,
+    required String aspectRatio,
+    String? contentId,
+  }) {
+    return _handle(
+      () => _dio.post(
+        '/video/generate',
+        data: {
+          'prompt': prompt,
+          'durationSeconds': durationSeconds,
+          'platform': platform,
+          'aspectRatio': aspectRatio,
+          'confirmFee': true,
+          if (contentId != null && contentId.isNotEmpty) 'contentId': contentId,
+        },
+        options: Options(receiveTimeout: kGenerateTimeout),
+      ),
+      (payload) => VideoJob.fromJson(_extractMap(payload)),
+    );
+  }
+
   /// Saved content-pack drafts, newest first.
   Future<List<ContentDraft>> getContentDrafts() async {
     return _handle(

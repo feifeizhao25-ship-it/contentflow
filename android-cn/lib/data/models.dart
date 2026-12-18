@@ -851,3 +851,71 @@ class ContentDraft {
     );
   }
 }
+
+class VideoWallet {
+  final int balanceSeconds;
+  final String notice;
+  final String paymentNotice;
+  final bool includedInMembership;
+
+  const VideoWallet({
+    required this.balanceSeconds,
+    required this.notice,
+    required this.paymentNotice,
+    required this.includedInMembership,
+  });
+
+  factory VideoWallet.fromJson(Map<String, dynamic> json) {
+    return VideoWallet(
+      balanceSeconds: (json['balanceSeconds'] as num?)?.toInt() ?? 0,
+      notice: (json['notice'] ?? '不列入会员，单独计费，单条最长 20 秒').toString(),
+      paymentNotice: (json['paymentNotice'] ?? '当前为模拟支付，未接入真实扣款').toString(),
+      includedInMembership: json['includedInMembership'] == true,
+    );
+  }
+}
+
+class VideoJob {
+  final String id;
+  final String status;
+  final int durationSeconds;
+  final String aspectRatio;
+  final String? posterUrl;
+  final String? videoUrl;
+  final String aiGeneratedLabel;
+
+  const VideoJob({
+    required this.id,
+    required this.status,
+    required this.durationSeconds,
+    required this.aspectRatio,
+    this.posterUrl,
+    this.videoUrl,
+    required this.aiGeneratedLabel,
+  });
+
+  factory VideoJob.fromJson(Map<String, dynamic> json) {
+    return VideoJob(
+      id: (json['id'] ?? '').toString(),
+      status: (json['status'] ?? '').toString(),
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      aspectRatio: (json['aspectRatio'] ?? '').toString(),
+      posterUrl: json['posterUrl']?.toString(),
+      videoUrl: json['videoUrl']?.toString(),
+      aiGeneratedLabel: (json['aiGeneratedLabel'] ?? '本视频由 AI 生成').toString(),
+    );
+  }
+
+  String get statusLabel {
+    switch (status) {
+      case 'completed':
+        return '已完成';
+      case 'processing':
+        return '生成中';
+      case 'failed':
+        return '未完成';
+      default:
+        return '处理中';
+    }
+  }
+}

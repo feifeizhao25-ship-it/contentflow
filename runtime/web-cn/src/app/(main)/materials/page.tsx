@@ -31,6 +31,7 @@ import registry from '@/lib/entitlements.json';
 import clsx from 'clsx';
 import { safeErrorText } from '@/lib/api-error';
 import { formatCnDate } from '@/lib/cn-display';
+import { ShortVideoPanel } from '@/components/video/ShortVideoPanel';
 
 const { Search } = Input;
 const { Title, Text, Paragraph } = Typography;
@@ -208,6 +209,10 @@ export default function MaterialsPage() {
                             上传素材
                         </Button>
                     </Upload>
+                </div>
+
+                <div className="mb-6">
+                    <ShortVideoPanel />
                 </div>
 
                 <Row gutter={24}>

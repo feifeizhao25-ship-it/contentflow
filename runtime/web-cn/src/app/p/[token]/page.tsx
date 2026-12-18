@@ -13,6 +13,7 @@ interface Pack {
   hashtags: string[];
   coverUrl: string | null;
   aiLabel: string | null;
+  videos?: Array<{ id: string; durationSeconds: number; posterUrl: string | null; videoUrl: string | null; aiGeneratedLabel: string }>;
 }
 
 export default function HandoffPage() {
@@ -43,6 +44,13 @@ export default function HandoffPage() {
       <section><h2 className="text-sm font-bold">话题</h2><p>{pack.hashtags.join(' ') || '没有话题'}</p><Button onClick={() => void copy(pack.hashtags.join(' '))}>复制话题</Button></section>
       {pack.aiLabel ? <section><h2 className="text-sm font-bold">显式标识</h2><p>{pack.aiLabel}</p><Button onClick={() => void copy(pack.aiLabel || '')}>复制标识</Button></section> : null}
       {pack.coverUrl ? <section><h2 className="text-sm font-bold">封面</h2><a href={pack.coverUrl}>保存图片</a></section> : <p className="text-sm text-zinc-500">没有可保存的封面</p>}
+      {(pack.videos ?? []).map((video) => (
+        <section key={video.id}>
+          <h2 className="text-sm font-bold">短视频 {video.durationSeconds} 秒</h2>
+          <p className="text-xs">{video.aiGeneratedLabel || '本视频由 AI 生成'}</p>
+          {video.videoUrl ? <video className="mt-2 w-full" controls poster={video.posterUrl || undefined} src={video.videoUrl} /> : null}
+        </section>
+      ))}
     </main>
   );
 }

@@ -120,7 +120,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     const [confirmTask, setConfirmTask] = useState<PublishTask | null>(null);
     const [postUrl, setPostUrl] = useState('');
     const [confirming, setConfirming] = useState(false);
-    const [handoff, setHandoff] = useState<{ title: string; body: string; hashtags: string[]; aiLabel: string | null; coverUrl: string | null; url: string } | null>(null);
+    const [handoff, setHandoff] = useState<{ title: string; body: string; hashtags: string[]; aiLabel: string | null; coverUrl: string | null; url: string; videos: Array<{ id: string; durationSeconds: number; posterUrl: string | null; videoUrl: string | null; aiGeneratedLabel: string }> } | null>(null);
 
     const openHandoff = async (task: PublishTask) => {
         try {
@@ -134,6 +134,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                 aiLabel: pack.aiLabel,
                 coverUrl: pack.coverUrl,
                 url: `${window.location.origin}/p/${res.token}`,
+                videos: Array.isArray(pack.videos) ? pack.videos : [],
             });
         } catch (error) {
             message.error(safeErrorText(error, '发布材料没有生成'));
@@ -222,6 +223,12 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                         <div><div className="font-bold">话题</div><p>{handoff.hashtags.join(' ') || '没有话题'}</p><Button size="small" onClick={() => void copyPiece(handoff.hashtags.join(' '))}>复制话题</Button></div>
                         {handoff.aiLabel && <div><div className="font-bold">显式标识</div><p>{handoff.aiLabel}</p><Button size="small" onClick={() => void copyPiece(handoff.aiLabel || '')}>复制标识</Button></div>}
                         {handoff.coverUrl ? <a href={handoff.coverUrl} download>下载封面</a> : <p>没有封面</p>}
+                        {handoff.videos.map((video) => (
+                            <div key={video.id}>
+                                <p>{video.durationSeconds} 秒 · {video.aiGeneratedLabel || '本视频由 AI 生成'}</p>
+                                {video.videoUrl ? <video className="w-full" controls poster={video.posterUrl || undefined} src={video.videoUrl} /> : null}
+                            </div>
+                        ))}
                         <div>
                             <p className="mb-2">手机扫码后可复制。链接 15 分钟后失效。</p>
                             <QRCode value={handoff.url} />

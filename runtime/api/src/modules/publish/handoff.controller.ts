@@ -12,8 +12,10 @@ function packFromKit(kit: {
   aiGenerated: boolean;
   aiLabel: string | null;
   platformName: string;
+  videos?: Array<{ id: string; durationSeconds: number; aspectRatio: string; posterUrl: string | null; videoUrl: string | null; aiGeneratedLabel: string; status: string }>;
 }) {
   const hashtags = sanitizeHashtags(kit.body.match(/#[^\s#]{1,30}/g) ?? []);
+  const videos = (kit.videos ?? []).filter((item) => item.videoUrl && /^(https:|data:video\/)/i.test(item.videoUrl));
   return {
     platformName: kit.platformName,
     title: kit.title,
@@ -21,6 +23,7 @@ function packFromKit(kit: {
     hashtags,
     coverUrl: kit.coverUrl && /^https:\/\//i.test(kit.coverUrl) ? kit.coverUrl : null,
     aiLabel: kit.aiGenerated ? (kit.aiLabel || '【本内容由 AI 生成】') : null,
+    videos,
   };
 }
 

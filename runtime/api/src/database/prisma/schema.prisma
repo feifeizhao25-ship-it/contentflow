@@ -1491,3 +1491,68 @@ model CatalogHumanReviewLog {
   @@index([review_id])
   @@map("catalog_human_review_logs")
 }
+
+// 视频秒数、订单和成片。与会员 AI 令牌、图片额度分开记账。
+model VideoOrder {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  user_id        String
+  order_no       String   @unique
+  sku            String
+  product_name   String
+  seconds        Int
+  amount_cny     Float    @default(0)
+  currency       String   @default("CNY")
+  payment_mode   String   @default("mock")
+  payment_notice String
+  status         String   @default("paid")
+  paid_at        DateTime @default(now())
+  created_at     DateTime @default(now())
+
+  @@index([tenant_id, created_at])
+  @@map("video_orders")
+}
+
+model VideoCreditLot {
+  id            String    @id @default(uuid())
+  tenant_id     String
+  user_id       String?
+  order_id      String
+  sku           String
+  kind          String
+  seconds_total Int
+  seconds_left  Int
+  price_cny     Float     @default(0)
+  expires_at    DateTime?
+  created_at    DateTime  @default(now())
+
+  @@index([tenant_id, expires_at])
+  @@map("video_credit_lots")
+}
+
+model VideoJob {
+  id                 String   @id @default(uuid())
+  tenant_id          String
+  user_id            String
+  content_id         String?
+  platform           String?
+  prompt             String
+  duration_seconds   Int
+  aspect_ratio       String
+  status             String
+  provider           String
+  provider_task_id   String?
+  video_url          String?
+  poster_url         String?
+  ai_generated_label String
+  cost_cny           Float    @default(0)
+  seconds_charged    Int      @default(0)
+  price_cny          Float    @default(0)
+  error_message      String?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@index([tenant_id, created_at])
+  @@index([tenant_id, content_id])
+  @@map("video_jobs")
+}

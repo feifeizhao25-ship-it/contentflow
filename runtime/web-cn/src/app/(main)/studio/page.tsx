@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import NextImage from 'next/image';
 import { Button, Card, Input, Select, Tag, Steps, Divider, DatePicker, TimePicker, Skeleton } from 'antd';
 import { message } from '@/lib/antd-app';
-import { Sparkles, Send, Image as ImageIcon, CalendarClock, Layers, PlayCircle } from 'lucide-react';
+import { Sparkles, Send, Image as ImageIcon, CalendarClock, Layers } from 'lucide-react';
+import { ShortVideoPanel } from '@/components/video/ShortVideoPanel';
 import Link from 'next/link';
 import dayjs from 'dayjs';
 import clsx from 'clsx';
@@ -114,6 +115,7 @@ function StudioContent() {
   // 本次会话里的内容 / 封面是 AI 生成的：保存到内容库时标记 source=ai，分发时才会保留 AI 生成标识
   const [scriptIsAi, setScriptIsAi] = useState(false);
   const [coverIsAi, setCoverIsAi] = useState(false);
+  const [linkedContentId, setLinkedContentId] = useState('');
   const [visualPrompts, setVisualPrompts] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationError, setGenerationError] = useState('');
@@ -201,6 +203,7 @@ function StudioContent() {
   useEffect(() => {
     const contentId = searchParams.get('contentId');
     if (!contentId) return;
+    setLinkedContentId(contentId);
 
     const loadTemplate = async () => {
       try {
@@ -378,6 +381,7 @@ function StudioContent() {
       if (!contentId) {
         throw new Error('内容创建失败');
       }
+      setLinkedContentId(String(contentId));
 
       try {
         const assets: Array<{ type: string; url: string; label: string; meta?: any }> = [
@@ -640,12 +644,8 @@ function StudioContent() {
 
           <Divider className="my-6" />
 
-          {/* 视频生成：国内版还没有接入境内视频模型，只说明暂未开放且不可点 */}
-          <div className="flex items-center justify-between gap-3 text-sm text-zinc-700" aria-disabled="true">
-            <span className="flex items-center gap-2"><PlayCircle className="w-4 h-4" />视频生成</span>
-            <Tag className="m-0">暂未开放</Tag>
-          </div>
-          <p className="text-[11px] text-zinc-700 mt-1">图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。5 秒 AI 视频按创作点计费，模型尚未配置。数字人口播为企业定制版专属，尚未开通。</p>
+          <ShortVideoPanel contentId={linkedContentId || undefined} promptHint={topic || script} />
+          <p className="text-[11px] text-zinc-700 mt-2">图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。数字人口播为企业定制版专属，尚未开通。</p>
         </Card>
 
         <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">
