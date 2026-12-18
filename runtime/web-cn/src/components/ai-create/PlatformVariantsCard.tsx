@@ -63,6 +63,12 @@ export function PlatformVariantsCard({ topic, platforms, disabled }: { topic: st
               label: platformNameZh(v.platform),
               children: (
                 <div className="space-y-2 text-sm" data-testid={`variant-${v.platform}`}>
+                  {v.coverImage ? (
+                    <figure className="m-0">
+                      <img src={v.coverImage} alt={`${platformNameZh(v.platform)}配图`} className="w-full max-h-72 rounded-lg object-cover bg-zinc-100" style={v.aspectRatio.includes(':') ? { aspectRatio: v.aspectRatio.replace(':', ' / ') } : undefined} />
+                      {v.aiGeneratedLabel ? <figcaption className="mt-1 text-xs text-zinc-600">{v.aiGeneratedLabel}</figcaption> : null}
+                    </figure>
+                  ) : null}
                   {v.title && <div className="font-semibold">{v.title}{titleLimitNote(v.title, v.platform) ? <span className="ml-2 text-xs font-normal text-red-700">{titleLimitNote(v.title, v.platform)}</span> : null}</div>}
                   <div className="whitespace-pre-wrap break-words bg-zinc-50 rounded-lg p-3">{v.body}</div>
                   <div className="flex flex-wrap gap-1">{v.hashtags.map((h) => <Tag key={h}>{h}</Tag>)}</div>

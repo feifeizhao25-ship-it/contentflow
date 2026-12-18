@@ -145,6 +145,20 @@ export function utcMonthStart(now: Date | number = Date.now()): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 }
 
+/**
+ * 本周/本月的发布任务：创建、完成、计划发布时间落在窗口里都算。
+ * 不能只在 scheduled_at 为空时才看 created_at，否则已排期或已手动发布的任务会从复盘里消失。
+ */
+export function publishTaskInWindow(range: { start: Date; end: Date }) {
+  return {
+    OR: [
+      { created_at: { gte: range.start, lt: range.end } },
+      { completed_at: { gte: range.start, lt: range.end } },
+      { scheduled_at: { gte: range.start, lt: range.end } },
+    ],
+  };
+}
+
 export function overviewWindows(now: Date | number = Date.now(), region: 'cn' | 'global' = 'cn') {
   if (region === 'global') {
     const weekStart = utcWeekStart(now);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/models.dart';
 import '../voice/voice.dart';
+import 'platform_cover.dart';
 
 /// 国内版：服务端有改写规则的平台（每个平台一条规则）。
 const List<MapEntry<String, String>> kPlatforms = [
@@ -73,9 +74,11 @@ class PlatformAdapterSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
     return SafeArea(
+      top: true,
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, top > 0 ? 8 : 12, 20, 20),
         child: payloads.isEmpty
             ? const Text(
                 '本次生成未返回平台适配内容，请重新生成或先保存草稿。',
@@ -130,6 +133,22 @@ class PlatformAdapterSheet extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 6),
+                            if ((entry.value.coverImage ?? '').isNotEmpty) ...[
+                              PlatformCover(
+                                url: entry.value.coverImage,
+                                aspectRatio: entry.value.aspectRatio.isEmpty ? '3:4' : entry.value.aspectRatio,
+                                label: entry.value.aiGeneratedLabel.isEmpty ? '本配图由 AI 生成' : entry.value.aiGeneratedLabel,
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () => copyPlatformImage(context, entry.value.coverImage ?? ''),
+                                  icon: const Icon(Icons.save_alt, size: 18),
+                                  label: const Text('复制配图'),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
                             SelectableText(entry.value.adaptedContent ?? '暂无适配正文'),
                             for (final n in entry.value.notes)
                               Padding(

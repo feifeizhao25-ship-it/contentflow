@@ -284,6 +284,18 @@ export class AIController {
     return planCoverCarousel(count, configured, quotaOk);
   }
 
+  @Post('generate-images')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '按国内平台比例生成配图' })
+  async generatePlatformImages(@Request() req: any, @Body() body: { topic?: string; script?: string; platforms?: string[] }) {
+    if (!this.contentPack) throw new BadRequestException('配图服务不可用');
+    const topic = typeof body?.topic === 'string' ? body.topic : '';
+    const script = typeof body?.script === 'string' ? body.script : '';
+    this.compliance.guardRequest(topic, script);
+    return this.contentPack.generateImages(req.user.tenantId, body ?? {});
+  }
+
   @Post('generate/image')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'local_image.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
+import '../create/platform_cover.dart';
 import 'drafts_view.dart';
 import '../../core/error_text.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
@@ -224,14 +225,13 @@ class AssetsScreen extends ConsumerWidget {
   Widget _buildAssetPreview(BuildContext context, Asset asset) {
     switch (asset.type) {
       case AssetType.image:
-        return Image.network(
-          asset.thumbnail ?? asset.url,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: const Icon(Icons.image, color: Colors.grey),
-          ),
-        );
+        {
+          final link = asset.thumbnail ?? asset.url;
+          if (link.isEmpty) {
+            return const Icon(Icons.image, color: Colors.grey);
+          }
+          return buildCoverImage(context, link);
+        }
       case AssetType.video:
         return Stack(
           fit: StackFit.expand,

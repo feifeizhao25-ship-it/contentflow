@@ -162,6 +162,39 @@ export function normalizeAssets(raw: unknown[]): ContentAsset[] {
 }
 
 const VIDEO_URL = /\.(mp4|mov|webm|m3u8)(\?|#|$)/i;
+const SCHEDULED_TASK = new Set(["manual_pending", "pending", "queued", "processing", "scheduled"]);
+const PUBLISHED_TASK = new Set(["manual_done", "published"]);
+
+/** 内容库徽章。已排期、已手动发布的稿不再因为离开草稿状态而从列表里消失。 */
+export function contentLibraryLabel(status: string, taskStatuses: string[] = [], global = globalEdition()): string {
+  const published = status === "published" || taskStatuses.some((item) => PUBLISHED_TASK.has(item));
+  const scheduled = taskStatuses.some((item) => SCHEDULED_TASK.has(item));
+  if (global) {
+    if (published) return "Published";
+    if (scheduled) return "Scheduled";
+    if (status === "pending_review") return "In review";
+    if (status === "approved") return "Approved";
+    return "Draft";
+  }
+  if (published) return "已手动发布";
+  if (scheduled) return "已排期";
+  if (status === "pending_review") return "待审核";
+  if (status === "approved") return "已通过";
+  return "草稿";
+}
+
+function firstCover(aiParams: unknown, coverUrl: unknown): string | null {
+  const images = aiParams && typeof aiParams === "object" ? (aiParams as { images?: unknown }).images : undefined;
+  if (Array.isArray(images)) {
+    for (const image of images) {
+      if (!image || typeof image !== "object") continue;
+      const url = (image as { url?: unknown; blocked?: unknown }).url;
+      if ((image as { blocked?: unknown }).blocked === true) continue;
+      if (typeof url === "string" && url) return url;
+    }
+  }
+  return typeof coverUrl === "string" && coverUrl ? coverUrl : null;
+}
 
 function mediaList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "") : [];
@@ -206,8 +239,38 @@ export class ContentService {
       this.prisma.content.count({ where }),
     ]);
 
+    let taskRows: Array<{ content_id?: string; status?: string }> = [];
+    const findTasks = (this.prisma as { publishTask?: { findMany?: (args: unknown) => Promise<Array<{ content_id?: string; status?: string }>> } }).publishTask?.findMany;
+    if (typeof findTasks === "function" && contents.length) {
+      try {
+        taskRows = await findTasks({
+          where: { tenant_id: tenantId, content_id: { in: contents.map((item: { id?: string }) => item.id).filter(Boolean) } },
+          select: { content_id: true, status: true },
+        });
+      } catch {
+        taskRows = [];
+      }
+    }
+    const tasksByContent = new Map<string, string[]>();
+    for (const row of taskRows) {
+      const id = String(row?.content_id ?? "");
+      if (!id || !row?.status) continue;
+      const list = tasksByContent.get(id) ?? [];
+      list.push(row.status);
+      tasksByContent.set(id, list);
+    }
+
     return {
-      contents: contents.map((item: Record<string, unknown>) => presentGlobalContent(item)),
+      contents: contents.map((item) => {
+        const view = presentGlobalContent(item);
+        const row = item as { id?: string; status?: string; ai_params?: unknown; cover_url?: unknown };
+        const tasks = tasksByContent.get(String(row.id ?? "")) ?? [];
+        return {
+          ...view,
+          status_label: contentLibraryLabel(String(row.status ?? ""), tasks),
+          cover_image_url: firstCover(row.ai_params, row.cover_url),
+        };
+      }) as any[],
       pagination: {
         total,
         page,

@@ -26,6 +26,7 @@ import { buildPositioning } from './positioning';
 import { brandPromptBlock, searchBrandChunks } from '../persona/brand-library';
 import { GROUNDING_NOTICE_EN, GROUNDING_NOTICE_ZH, groundClaims, materialPromptBlock } from './grounding';
 import { skillGuidanceForPrompt } from '../growth/skills/skill-guidance';
+import { absoluteMedicalPrecheck, generatePlatformImageSet, matchPlatformImage } from './platform-images';
 
 /** 客户端按 hooks / hashtags 计数。钩子取【开场钩子】或第一句面向观众的话，并再滤一遍标签。 */
 export function packSurface(script: string, variants: Array<{ hashtags?: string[] }>, avoidTerms: string[] = []): { hooks: string[]; hashtags: string[] } {
@@ -126,6 +127,19 @@ export class ContentPackService {
         // Global: fake reviews, fake followers, hidden AI labels, synthetic endorsements.
         // China: 刷单, 虚假好评, 虚构用户证言.
         this.complianceService.guardRequest?.(dto.topic, dto.material);
+        if (!isGlobalMarket()) {
+            const medical = absoluteMedicalPrecheck([dto.topic, dto.material].filter(Boolean).join('\n'));
+            if (medical.blocked) {
+                throw new BadRequestException({
+                    code: 'CONTENT_COMPLIANCE_BLOCKED',
+                    blocked: true,
+                    complianceWarning: medical.complianceWarning,
+                    phrases: medical.phrases,
+                    message: medical.message,
+                    compliance: { level: 'violation', mode: '规则库待人工复核', disclaimer: medical.message },
+                });
+            }
+        }
         // 额度闸：先查每日成本预算，再在数据库里占住本月令牌。占住之后才调用模型。
         await this.aiService.assertTenantDailyBudget(tenantId);
         this.logger.log(`Generating content pack for topic: ${dto.topic}`);
@@ -257,6 +271,23 @@ export class ContentPackService {
             // 4. AI 生成内容显式标识（导出文本必须可辨识为 AI 生成）
             script = sanitizePublishableBody(labelAiGeneratedText(script));
             const variants = adaptForPlatforms(script, dto.platforms || [], dto.topic, adLabel, { titles, avoidTerms: avoid });
+            const imageSet = isGlobalMarket()
+                ? null
+                : await generatePlatformImageSet({
+                    topic: dto.topic,
+                    script,
+                    platforms: variants.map((variant) => variant.platform),
+                    tenantId,
+                    prisma: this.prisma as never,
+                }).catch(() => null);
+            const variantsWithCovers = imageSet
+                ? variants.map((variant) => {
+                    const image = matchPlatformImage(imageSet.images, variant.platform);
+                    return image?.url
+                        ? { ...variant, cover_image: image.url, aspect_ratio: image.aspectRatio, ai_generated_label: image.aiGeneratedLabel }
+                        : variant;
+                })
+                : variants;
             const surface = packSurface(script, variants, avoid);
             if (adLabel) script = `${adLabel}\n${script}`;
 
@@ -270,7 +301,12 @@ export class ContentPackService {
                     script,
                     hooks: surface.hooks,
                     hashtags: surface.hashtags,
-                    platform_variants: variants,
+                    platform_variants: variantsWithCovers,
+                    ...(imageSet ? {
+                        images: imageSet.images,
+                        coverImageUrl: imageSet.coverImageUrl,
+                        ...(imageSet.complianceWarning ? { complianceWarning: imageSet.complianceWarning, blocked: imageSet.blocked } : {}),
+                    } : {}),
                     sources: policySources.map(source => ({ id: source.id, source_url: source.source_url, source_name: source.source_name, published_at: source.published_at, retrieved_at: source.retrieved_at, jurisdiction: source.jurisdiction, source_tier: source.source_tier })),
                     sources_status: policySources.length ? 'verified' : freshness?.needsReview ? 'review_required' : 'none',
                     sources_note: isGlobalMarket()
@@ -344,5 +380,40 @@ export class ContentPackService {
             }
             throw new InternalServerErrorException('生成内容包失败');
         }
+    }
+
+    /** 本地版式预览，不调用图片模型，不记费用。国际版不附中文封面。 */
+    async previewImages(topic: string, script: string, platforms: string[]) {
+        if (isGlobalMarket()) return null;
+        return generatePlatformImageSet({ topic, script, platforms, forceStub: true });
+    }
+
+    /** 按平台出图。有密钥且未超限时走 MiniMax，否则返回本地封面。 */
+    async generateImages(tenantId: string, body: { topic?: string; script?: string; platforms?: string[] }) {
+        const topic = String(body?.topic ?? '').trim();
+        if (!topic) throw new BadRequestException(isGlobalMarket() ? 'Add a topic first' : '请先写主题');
+        const script = typeof body?.script === 'string' ? body.script : '';
+        if (!isGlobalMarket()) {
+            const medical = absoluteMedicalPrecheck([topic, script].filter(Boolean).join('\n'));
+            if (medical.blocked) {
+                throw new BadRequestException({
+                    code: 'CONTENT_COMPLIANCE_BLOCKED',
+                    blocked: true,
+                    complianceWarning: medical.complianceWarning,
+                    phrases: medical.phrases,
+                    message: medical.message,
+                });
+            }
+        }
+        const platforms = Array.isArray(body?.platforms) && body.platforms.length
+            ? body.platforms.map(String).slice(0, 7)
+            : ['xhs', 'douyin', 'weixin', 'wechat_mp', 'bilibili', 'weibo', 'zhihu'];
+        return generatePlatformImageSet({
+            topic,
+            script,
+            platforms,
+            tenantId,
+            prisma: this.prisma as never,
+        });
     }
 }

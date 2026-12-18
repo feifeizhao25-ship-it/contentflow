@@ -21,6 +21,9 @@ interface VariantCard {
   rule_version: string;
   notes: string[];
   hits: number;
+  coverImage: string;
+  aspectRatio: string;
+  aiGeneratedLabel: string;
 }
 
 const PLATFORM_NAME: Record<string, string> = { xhs: '小红书', douyin: '抖音', weixin: '视频号', wechat_mp: '公众号', weibo: '微博', bilibili: 'B站', zhihu: '知乎' };
@@ -84,6 +87,9 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
         rule_version: String(item.rule_version ?? ''),
         notes: Array.isArray(item.notes) ? item.notes.map(String) : [],
         hits: 0,
+        coverImage: typeof item.cover_image === 'string' ? item.cover_image : '',
+        aspectRatio: typeof item.aspect_ratio === 'string' ? item.aspect_ratio : '',
+        aiGeneratedLabel: typeof item.ai_generated_label === 'string' ? item.ai_generated_label : '',
       })));
     } catch (error) {
       message.error(safeErrorText(error, '平台版本没有生成'));
@@ -130,6 +136,12 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
             return (
               <article key={card.platform} className="w-72 shrink-0 rounded-2xl border border-zinc-200 bg-white p-3" data-testid={`variant-card-${card.platform}`}>
                 <h4 className="m-0 text-sm font-bold">{PLATFORM_NAME[card.platform] || '平台'}</h4>
+                {card.coverImage ? (
+                  <figure className="mt-2 mb-0">
+                    <img src={card.coverImage} alt={`${PLATFORM_NAME[card.platform] || '平台'}配图`} className="w-full max-h-48 rounded-lg object-cover bg-zinc-100" style={card.aspectRatio.includes(':') ? { aspectRatio: card.aspectRatio.replace(':', ' / ') } : undefined} />
+                    {card.aiGeneratedLabel ? <figcaption className="mt-1 text-xs text-zinc-500">{card.aiGeneratedLabel}</figcaption> : null}
+                  </figure>
+                ) : null}
                 <Input className="mt-2" aria-label={`${PLATFORM_NAME[card.platform] || '平台'}标题`} value={card.title} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, title: e.target.value } : item))} />
                 {titleLimit > 0 && <p data-testid={`title-count-${card.platform}`} className={titleOver ? 'mt-1 text-xs text-red-700' : 'mt-1 text-xs text-zinc-600'}>标题 {titleCount} / {titleLimit}{titleOver ? '，超出上限' : ''}</p>}
                 <Input.TextArea className="mt-2" rows={8} value={stripMarkdownStars(card.body)} onChange={(e) => setCards((current) => current.map((item) => item.platform === card.platform ? { ...item, body: stripMarkdownStars(e.target.value) } : item))} />

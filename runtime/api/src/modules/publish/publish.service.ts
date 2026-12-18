@@ -22,6 +22,7 @@ import { WebhookService } from '../developer/webhook.service';
 import { RagPolicyService } from '../ai/rag-policy.service';
 import { PUBLISH_MONTHLY_QUOTA_MESSAGE, publishQuotaExceededException } from '../../common/quota-error';
 import { manualKitTitle } from './manual-kit-title';
+import { matchPlatformImage, type PlatformImage } from '../ai/platform-images';
 import { CN_PLANS } from '../billing/plans.constant';
 import { effectiveEntitlements } from '../billing/effective-limits';
 
@@ -449,6 +450,15 @@ export class PublishService {
       // AI 生成的内容：复制出去的文案必须带「AI 生成」显式标识，不能弱化
       body,
       coverUrl: task.platform_content?.cover_url ?? task.content?.cover_url ?? null,
+      images: (() => {
+        const raw = (task.content?.ai_params as { images?: PlatformImage[] } | null | undefined)?.images;
+        return Array.isArray(raw) ? raw.filter((image) => image && !image.blocked && image.url) : [];
+      })(),
+      coverImageUrl: (() => {
+        const raw = (task.content?.ai_params as { images?: PlatformImage[] } | null | undefined)?.images;
+        const matched = Array.isArray(raw) ? matchPlatformImage(raw.filter((image) => image && !image.blocked && image.url), platform) : undefined;
+        return matched?.url || task.platform_content?.cover_url || task.content?.cover_url || null;
+      })(),
       aiGenerated,
       aiLabel: aiGenerated ? aiTextLabel() : null,
       hashtags: sanitizeHashtags(body.match(/#[^\s#]{1,30}/g) ?? []).slice(0, 5),
@@ -480,6 +490,12 @@ export class PublishService {
       where: { id: taskId },
       data: { status: MANUAL_DONE, platform_post_url: url ?? task.platform_post_url ?? null, completed_at: task.completed_at ?? new Date() },
     });
+    const markPublished = this.prisma.content?.update;
+    if (task.content_id && typeof markPublished === 'function') {
+      try {
+        await markPublished({ where: { id: task.content_id }, data: { status: 'published', updated_at: new Date() } });
+      } catch { /* 内容状态回写失败不影响「我已手动发布」 */ }
+    }
     // 批3 Webhook：人工确认完成也算 publish.task.success（manual:true 标明非自动发布）
     void this.webhooks?.dispatch(tenantId, 'publish.task.success', { task_id: taskId, platform, post_url: url ?? null, manual: true });
     try {

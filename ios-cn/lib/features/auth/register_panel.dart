@@ -1,10 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../config/cn_config.dart';
+import 'legal_links.dart';
 import '../../core/error_text.dart';
 import '../../core/providers.dart';
 import 'china_mobile.dart';
@@ -262,16 +261,9 @@ class _RegisterPanelState extends ConsumerState<RegisterPanel> {
               : (value) => setState(() => _agreed = value ?? false),
           title: const Text('我已阅读并同意《用户协议》和《隐私政策》'),
         ),
-        Padding(
-          padding: const EdgeInsets.only(left: 16, bottom: 4),
-          child: Text(
-            '用户协议 ${AppConfig.termsUrl}\n隐私政策 ${AppConfig.privacyUrl}',
-            key: const ValueKey('register-policy-links'),
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
+        const Padding(
+          padding: EdgeInsets.only(left: 8, bottom: 4),
+          child: LegalLinkRow(key: ValueKey('register-policy-links')),
         ),
         CheckboxListTile(
           key: const ValueKey('register-age'),

@@ -240,7 +240,7 @@ class ApiClient {
     return _handle(
       () => _dio.get(
         '/contents',
-        queryParameters: {'status': 'draft', 'page': 1, 'pageSize': 50},
+        queryParameters: {'page': 1, 'pageSize': 50},
       ),
       (payload) => _extractList(payload)
           .map((e) => ContentDraft.fromJson(Map<String, dynamic>.from(e)))

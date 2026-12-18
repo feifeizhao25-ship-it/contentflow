@@ -9,6 +9,7 @@ import {
   failureReasonText,
   lastCompleteChinaWeek,
   overviewWindows,
+  publishTaskInWindow,
   summarizePublish,
 } from './own-data-overview';
 import { weeklySheets } from './weekly-report';
@@ -78,10 +79,7 @@ export class AnalyticsService {
     const windows = overviewWindows(now, process.env.MARKET_REGION === 'global' ? 'global' : 'cn');
     const taskWindow = (range: { start: Date; end: Date }) => ({
       tenant_id: tenantId,
-      OR: [
-        { scheduled_at: { gte: range.start, lt: range.end } },
-        { scheduled_at: null, created_at: { gte: range.start, lt: range.end } },
-      ],
+      ...publishTaskInWindow(range),
     });
     const publishFor = async (range: { start: Date; end: Date }): Promise<PublishSummary> => {
       const rows = await this.prisma.publishTask.groupBy({
@@ -103,7 +101,17 @@ export class AnalyticsService {
       const contentWhere = { tenant_id: tenantId, source: 'ai', created_at: { gte: range.start, lt: range.end } };
       const [savedAsContent, approvedOrPublished] = await Promise.all([
         this.prisma.content.count({ where: contentWhere }),
-        this.prisma.content.count({ where: { ...contentWhere, status: { in: ['approved', 'published'] } } }),
+        this.prisma.content.count({
+          where: {
+            tenant_id: tenantId,
+            source: 'ai',
+            status: { in: ['approved', 'published'] },
+            OR: [
+              { created_at: { gte: range.start, lt: range.end } },
+              { updated_at: { gte: range.start, lt: range.end } },
+            ],
+          },
+        }),
       ]);
       return {
         generations: byType.reduce((s: number, r: any) => s + r.count, 0),

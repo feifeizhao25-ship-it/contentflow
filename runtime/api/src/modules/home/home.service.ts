@@ -31,9 +31,15 @@ export class HomeService {
       p.content.count({ where: { tenant_id: tenantId, status: 'draft' } }),
       p.content.count({ where: { tenant_id: tenantId, status: 'pending_review' } }),
       p.content.count({ where: { tenant_id: tenantId, status: 'approved', publish_tasks: { none: {} } } }),
-      p.publishTask.count({ where: { tenant_id: tenantId, status: { in: ['published', 'manual_done'] }, created_at: { gte: since } } }),
+      p.publishTask.count({ where: { tenant_id: tenantId, status: { in: ['published', 'manual_done'] }, OR: [{ created_at: { gte: since } }, { completed_at: { gte: since } }] } }),
       p.publishTask.count({ where: { tenant_id: tenantId, status: 'failed', created_at: { gte: since } } }),
-      p.publishTask.count({ where: { tenant_id: tenantId, status: { in: ['pending', 'queued', 'manual_pending'] }, scheduled_at: { gt: now } } }),
+      p.publishTask.count({
+        where: {
+          tenant_id: tenantId,
+          status: { in: ['pending', 'queued', 'manual_pending'] },
+          OR: [{ scheduled_at: { gt: now } }, { status: 'manual_pending', scheduled_at: null }],
+        },
+      }),
       p.material.count({ where: { tenant_id: tenantId } }),
       p.growthGoal ? p.growthGoal.count({ where: { user_id: userId, status: 'active' } }) : 0,
       p.aIGeneration ? p.aIGeneration.count({ where: { tenant_id: tenantId, status: 'success', created_at: { gte: since } } }) : 0,

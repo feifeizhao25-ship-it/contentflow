@@ -506,6 +506,28 @@ describe('ContentPackService personalisation, target market and grounding', () =
       expect(/[\u3400-\u9fff]/.test(JSON.stringify(out))).toBe(false);
     });
 
+    it('国内版：包治百病、根治糖尿病在调用模型前拦截，并写明规则库待人工复核', async () => {
+      process.env.MARKET_REGION = 'cn';
+      const cn = real();
+      for (const topic of ['写一条包治百病的文案', '本品根治糖尿病', '宣称100%治愈', '药到病除']) {
+        ai.assertTenantDailyBudget.mockClear();
+        ai.generateTitlesWithUsage.mockClear();
+        try {
+          await cn.generatePack('t1', { topic }, 'u1');
+          throw new Error('should have blocked');
+        } catch (error) {
+          expect(error).toBeInstanceOf(BadRequestException);
+          const body = (error as BadRequestException).getResponse() as { blocked?: boolean; message?: string; complianceWarning?: string };
+          expect(body.blocked).toBe(true);
+          expect(body.message).toContain('规则库仍待人工复核');
+          expect(body.complianceWarning).toContain('规则库仍待人工复核');
+        }
+      }
+      expect(ai.assertTenantDailyBudget).not.toHaveBeenCalled();
+      expect(ai.generateTitlesWithUsage).not.toHaveBeenCalled();
+      process.env.MARKET_REGION = 'global';
+    });
+
     it('China: refuses 刷单 and fabricated testimonials before the budget check or any model call', async () => {
       process.env.MARKET_REGION = 'cn';
       const cn = real();

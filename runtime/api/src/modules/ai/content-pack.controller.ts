@@ -13,6 +13,7 @@ import { AIService } from './ai.service';
 import { AI_HOLD_TOKENS } from './ai-holds';
 import { labelAiGeneratedText } from '../../common/ai-content-label';
 import { scoreTitles } from './title-scores';
+import { matchPlatformImage } from './platform-images';
 
 @ApiTags('ai')
 @ApiBearerAuth()
@@ -34,6 +35,12 @@ export class ContentPackController {
         return this.contentPackService.generatePack(req.user.tenantId, dto, req.user.sub, normalizeIdempotencyKey(idempotencyKey));
     }
 
+    @Post('generate-images')
+    @ApiOperation({ summary: '按平台生成适配配图' })
+    generateImages(@Request() req: any, @Body() body: { topic?: string; script?: string; platforms?: string[] }) {
+        return this.contentPackService.generateImages(req.user.tenantId, body ?? {});
+    }
+
     @Post('title-scores')
     @ApiOperation({ summary: '按规则给最多 5 个标题评分，不承诺流量' })
     titleScores(@Body() body: { titles?: string[]; platform?: string }) {
@@ -44,13 +51,23 @@ export class ContentPackController {
 
     @Post('adapt')
     @ApiOperation({ summary: '按平台规则改写正文（不调用模型，不扣额度）' })
-    adapt(@Body() body: { body?: string; platforms?: string[]; topic?: string; title?: string }) {
+    async adapt(@Body() body: { body?: string; platforms?: string[]; topic?: string; title?: string }) {
         const text = String(body?.body ?? '').slice(0, 20000);
         if (!text.trim()) throw new BadRequestException('请先准备正文');
         const platforms = Array.isArray(body?.platforms) && body.platforms.length ? body.platforms.map(String).slice(0, 7) : ['xhs'];
         const title = String(body?.title ?? '');
+        const topic = String(body?.topic ?? '');
+        const base = [...new Set(platforms)].map((platform) => adaptOnePlatform(text, platform, topic, undefined, title));
+        const imageSet = await this.contentPackService.previewImages(topic, text, platforms);
+        const variants = imageSet
+            ? base.map((variant) => {
+                const image = matchPlatformImage(imageSet.images, variant.platform);
+                return image?.url ? { ...variant, cover_image: image.url, aspect_ratio: image.aspectRatio, ai_generated_label: image.aiGeneratedLabel } : variant;
+            })
+            : base;
         return {
-            variants: [...new Set(platforms)].map((platform) => adaptOnePlatform(text, platform, String(body?.topic ?? ''), undefined, title)),
+            variants,
+            ...(imageSet ? { images: imageSet.images, coverImageUrl: imageSet.coverImageUrl } : {}),
             chargedTokens: 0,
             notice: '改写规则不是平台官方规则',
         };

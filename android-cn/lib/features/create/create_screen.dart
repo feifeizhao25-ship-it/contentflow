@@ -4,6 +4,8 @@ import '../../core/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
+import '../../core/refresh_workspace.dart';
+import 'platform_cover.dart';
 import '../../data/models.dart';
 import 'platform_options.dart';
 import 'generate_status.dart';
@@ -83,6 +85,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             _generateError = kEmptyPackMessage;
           } else {
             _generatedPack = pack;
+            refreshWorkspace(ref);
           }
           _saved = false;
         });
@@ -119,7 +122,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     setState(() => _saving = true);
     try {
       final id = await ref.read(apiClientProvider).saveContentPack(pack);
-      ref.invalidate(contentDraftsProvider);
+      refreshWorkspace(ref);
       if (mounted) {
         setState(() {
           _saved = true;
@@ -144,6 +147,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       builder: (sheetContext) => PlatformAdapterSheet(
         payloads: pack.platformPayloads ?? const <String, PlatformPayload>{},
       ),
@@ -314,6 +319,26 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             ),
           ]),
           const SizedBox(height: 12),
+          if ((pack.coverImageUrl ?? '').isNotEmpty || pack.images.isNotEmpty) ...[
+            PlatformCover(
+              url: (pack.coverImageUrl ?? '').isNotEmpty ? pack.coverImageUrl : pack.images.first.url,
+              aspectRatio: pack.images.isNotEmpty ? pack.images.first.aspectRatio : '3:4',
+              label: pack.images.isNotEmpty ? pack.images.first.aiGeneratedLabel : '本配图由 AI 生成',
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => copyPlatformImage(
+                  context,
+                  ((pack.coverImageUrl ?? '').isNotEmpty ? pack.coverImageUrl : pack.images.first.url) ?? '',
+                ),
+                icon: const Icon(Icons.save_alt, size: 18),
+                label: const Text('复制配图'),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (pack.complianceBanner.isNotEmpty)
             Container(
               key: const ValueKey('compliance-banner'),
@@ -491,7 +516,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                         final current = _generatedPack;
                         if (current == null) throw ApiException('请先生成内容');
                         final id = await ref.read(apiClientProvider).saveContentPack(current);
-                        ref.invalidate(contentDraftsProvider);
+                        refreshWorkspace(ref);
                         if (mounted) {
                           setState(() {
                             _saved = true;
