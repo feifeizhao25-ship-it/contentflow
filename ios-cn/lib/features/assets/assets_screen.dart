@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../create/platform_cover.dart';
 import 'drafts_view.dart';
+import '../video/ai_short_video.dart';
 import '../../core/error_text.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
 
@@ -27,15 +28,22 @@ class AssetsScreen extends ConsumerWidget {
             // Header
             _buildHeader(context, ref),
 
-            // Filter Tabs
-            _buildFilterTabs(context, ref, selectedType),
-
-            // Assets Grid
             Expanded(
-              child: showDrafts ? const DraftsView() : assetsAsync.when(
-                data: (assets) => _buildAssetsGrid(context, assets),
-                loading: () => const CfLoading(),
-                error: (e, _) => Center(child: Text(friendlyError(e))),
+              child: CustomScrollView(
+                slivers: [
+                  const SliverToBoxAdapter(child: AiShortVideoSection()),
+                  SliverToBoxAdapter(child: _buildFilterTabs(context, ref, selectedType)),
+                  if (showDrafts)
+                    const SliverToBoxAdapter(child: SizedBox(height: 560, child: DraftsView()))
+                  else
+                    SliverToBoxAdapter(
+                      child: assetsAsync.when(
+                        data: (assets) => _buildAssetsGrid(context, assets, shrinkWrap: true),
+                        loading: () => const Padding(padding: EdgeInsets.all(24), child: CfLoading()),
+                        error: (error, _) => Padding(padding: const EdgeInsets.all(24), child: Text(friendlyError(error))),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -155,9 +163,10 @@ class AssetsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAssetsGrid(BuildContext context, List<Asset> assets) {
+  Widget _buildAssetsGrid(BuildContext context, List<Asset> assets, {bool shrinkWrap = false}) {
     if (assets.isEmpty) {
-      return const Center(
+      return const Padding(
+        padding: EdgeInsets.all(24),
         child: CfEmptyState(
           asset: 'assets/images/cf_empty_assets.webp',
           title: '暂无素材',
@@ -167,6 +176,8 @@ class AssetsScreen extends ConsumerWidget {
     }
 
     return GridView.builder(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.all(20),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,

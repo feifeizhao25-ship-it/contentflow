@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
+import '../video/ai_short_video.dart';
 import '../../core/error_text.dart';
 import 'package:flutter/services.dart';
 import '../../config/cn_config.dart';
@@ -39,6 +40,7 @@ class AccountScreen extends ConsumerWidget {
 
         // Usage
         const SliverToBoxAdapter(child: PlanUsageCard()),
+        const SliverToBoxAdapter(child: AiShortVideoSection()),
 
         // Menu Items
         SliverToBoxAdapter(child: _buildSectionTitle('功能')),

@@ -71,6 +71,14 @@ final assetsProvider = FutureProvider<List<Asset>>((ref) async {
   return api.getAssets(type: selectedType);
 });
 
+final videoWalletProvider = FutureProvider<VideoWallet>((ref) async {
+  return ref.read(apiClientProvider).getVideoWallet();
+});
+
+final videoJobsProvider = FutureProvider<List<VideoJob>>((ref) async {
+  return ref.read(apiClientProvider).listVideoJobs();
+});
+
 final showDraftsProvider = StateProvider<bool>((ref) => false);
 
 final contentDraftsProvider = FutureProvider.autoDispose<List<ContentDraft>>((ref) async {

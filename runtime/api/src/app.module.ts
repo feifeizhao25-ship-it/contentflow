@@ -36,6 +36,7 @@ import { PublishModule } from './modules/publish/publish.module';
 
 // Billing Module
 import { BillingModule } from './modules/billing/billing.module';
+import { VideoModule } from './modules/video/video.module';
 
 // AI Module
 import { AIModule } from './modules/ai/ai.module';
@@ -173,6 +174,7 @@ export function marketModulesFor(region: string | undefined) {
     WechatOpenModule,
     PublishModule,
     BillingModule,
+    VideoModule,
     AIModule,
     PersonaModule,
     AnalyticsModule,

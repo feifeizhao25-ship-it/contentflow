@@ -467,7 +467,32 @@ export class PublishService {
       providerCode: aigcProviderCode(),
       status: task.status,
       postUrl: task.platform_post_url,
+      videos: await this.completedVideos(task.content_id, tenantId),
     };
+  }
+
+  /** 已完成的短视频，跟封面一起放进人工发布素材。没有这张表时返回空数组。 */
+  private async completedVideos(contentId: string | null | undefined, tenantId: string) {
+    const videoJob = (this.prisma as unknown as { videoJob?: { findMany: (args: unknown) => Promise<Array<Record<string, unknown>>> } }).videoJob;
+    if (!contentId || !videoJob) return [];
+    try {
+      const rows = await videoJob.findMany({
+        where: { tenant_id: tenantId, content_id: contentId, status: 'completed' },
+        orderBy: { created_at: 'desc' },
+        take: 8,
+      });
+      return rows.map((row) => ({
+        id: String(row.id ?? ''),
+        durationSeconds: Number(row.duration_seconds ?? 0),
+        aspectRatio: String(row.aspect_ratio ?? ''),
+        posterUrl: typeof row.poster_url === 'string' ? row.poster_url : null,
+        videoUrl: typeof row.video_url === 'string' ? row.video_url : null,
+        aiGeneratedLabel: typeof row.ai_generated_label === 'string' && row.ai_generated_label ? row.ai_generated_label : '本视频由 AI 生成',
+        status: String(row.status ?? ''),
+      }));
+    } catch {
+      return [];
+    }
   }
 
   /** 用户确认已在平台手动发布；可回填作品链接（只保存，不抓取）。 */
