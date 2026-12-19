@@ -2,11 +2,15 @@ import { absoluteMedicalPrecheck } from './platform-images';
 import {
   AI_IMAGE_LABEL,
   PLATFORM_IMAGE_SPECS,
+  coverCaption,
+  coverGlyphBox,
   generatePlatformImageSet,
+  layoutPlatformCover,
   localPlatformCard,
   resolveImageProvider,
   specForPlatform,
   wouldExceedImageCap,
+  type CoverTextRun,
 } from './platform-images';
 
 describe('各平台配图', () => {
@@ -116,6 +120,84 @@ describe('各平台配图', () => {
     expect(ledger.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ tenant_id: 't1', source: 'image', model_name: 'image-01', cost_est_cny: 0.025 }),
     });
+  });
+});
+
+function svgRuns(url: string): CoverTextRun[] {
+  const svg = decodeURIComponent(url);
+  const runs: CoverTextRun[] = [];
+  const re = /<text x="(\d+)" y="(\d+)" fill="([^"]+)" font-size="(\d+)"[^>]*>([^<]*)<\/text>/g;
+  for (const match of svg.matchAll(re)) {
+    runs.push({ x: Number(match[1]), y: Number(match[2]), fill: match[3], fontSize: Number(match[4]), text: match[5] });
+  }
+  return runs;
+}
+
+function boxesClear(runs: CoverTextRun[], minGap: number): boolean {
+  const boxes = runs.filter((run) => run.text.length > 0).map((run) => coverGlyphBox(run));
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i];
+      const b = boxes[j];
+      const verticalClear = a.bottom + minGap <= b.top || b.bottom + minGap <= a.top;
+      const horizontalClear = a.right + minGap <= b.left || b.right + minGap <= a.left;
+      if (!verticalClear && !horizontalClear) return false;
+    }
+  }
+  return true;
+}
+
+describe('本地兜底封面排版', () => {
+  const topics = ['早', '冬天把室温调舒服', '你有没有被那种每天都在变的表格折磨过昨天刚填完今天又发来一版格式还全不一样'];
+
+  it('短标题和长中文标题都不压住副标题、说明或卡片边缘', () => {
+    for (const spec of PLATFORM_IMAGE_SPECS) {
+      for (const topic of topics) {
+        const layout = layoutPlatformCover(spec, topic);
+        const card = localPlatformCard(spec, topic);
+        const painted = svgRuns(card);
+        expect(painted.map((run) => `${run.text}@${run.x},${run.y}/${run.fontSize}`)).toEqual(
+          layout.runs.map((run) => `${run.text}@${run.x},${run.y}/${run.fontSize}`),
+        );
+        expect(boxesClear(painted, 8)).toBe(true);
+        for (const run of painted) {
+          const box = coverGlyphBox(run);
+          expect(box.top).toBeGreaterThanOrEqual(layout.pad + 4);
+          expect(box.bottom).toBeLessThanOrEqual(spec.height - layout.pad - 4);
+          expect(box.left).toBeGreaterThanOrEqual(layout.pad + 4);
+          expect(box.right).toBeLessThanOrEqual(spec.width - layout.pad - 4);
+        }
+        const subtitle = painted.find((run) => run.text === `${spec.aspectRatio} 封面`);
+        const body = painted.filter((run) => run.fill === '#243028');
+        expect(subtitle).toBeDefined();
+        expect(body.length).toBeGreaterThan(0);
+        expect(body.every((run) => coverGlyphBox(run).top >= coverGlyphBox(subtitle!).bottom + 8)).toBe(true);
+        const paintedBody = body.map((run) => run.text).join('');
+        const caption = coverCaption(topic);
+        const kept = paintedBody.endsWith('…') ? paintedBody.slice(0, -1) : paintedBody;
+        expect(caption.startsWith(kept)).toBe(true);
+        expect(paintedBody === caption || paintedBody.endsWith('…')).toBe(true);
+        const svg = decodeURIComponent(card);
+        expect(svg).toContain(spec.name);
+        expect(svg).toContain(AI_IMAGE_LABEL);
+      }
+    }
+  });
+
+  it('公众号 16:9 长标题换行后仍在「16:9 封面」下方', () => {
+    const spec = specForPlatform('gongzhonghao');
+    expect(spec?.aspectRatio).toBe('16:9');
+    const topic = '你有没有被那种每天都在变的表格折磨过昨天刚填完今天又发来一版';
+    const layout = layoutPlatformCover(spec!, topic);
+    const subtitle = layout.runs.find((run) => run.text === '16:9 封面');
+    const body = layout.runs.filter((run) => run.fill === '#243028');
+    expect(subtitle).toBeDefined();
+    expect(body.length).toBeGreaterThanOrEqual(2);
+    expect(coverGlyphBox(body[0]).top).toBeGreaterThan(coverGlyphBox(subtitle!).bottom);
+    expect(body.map((run) => run.text).join('')).toBe(coverCaption(topic));
+    const joined = decodeURIComponent(localPlatformCard(spec!, '早餐'));
+    expect(joined).toContain('早餐');
+    expect(joined).toContain('16:9 封面');
   });
 });
 
