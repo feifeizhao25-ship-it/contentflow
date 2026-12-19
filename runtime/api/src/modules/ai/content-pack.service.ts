@@ -27,6 +27,14 @@ import { brandPromptBlock, searchBrandChunks } from '../persona/brand-library';
 import { GROUNDING_NOTICE_EN, GROUNDING_NOTICE_ZH, groundClaims, materialPromptBlock } from './grounding';
 import { skillGuidanceForPrompt } from '../growth/skills/skill-guidance';
 import { absoluteMedicalPrecheck, generatePlatformImageSet, matchPlatformImage } from './platform-images';
+import { checkGeneratedTitles } from './title-compliance';
+import {
+    PACK_COMPLIANCE_BLOCK_MESSAGE,
+    PACK_COMPLIANCE_REWRITE_NOTICE,
+    packOutputStillBlocked,
+    sanitizeDomesticPackText,
+    sanitizeDomesticPackTitles,
+} from './pack-output-compliance';
 
 /** 客户端按 hooks / hashtags 计数。钩子取【开场钩子】或第一句面向观众的话，并再滤一遍标签。 */
 export function packSurface(script: string, variants: Array<{ hashtags?: string[] }>, avoidTerms: string[] = []): { hooks: string[]; hashtags: string[] } {
@@ -187,7 +195,21 @@ export class ContentPackService {
                 .map((title) => title.trim())
                 .filter(Boolean);
             if (avoid.length) titles = titles.map((title) => redactAvoidTerms(title, avoid).text).map((title) => title.trim()).filter(Boolean);
-            if (!titles.length) throw new Error('AI provider did not return usable titles');
+            let packRewritten = false;
+            if (!isGlobalMarket()) {
+                const cleanedTitles = sanitizeDomesticPackTitles(titles);
+                packRewritten = cleanedTitles.rewritten;
+                titles = cleanedTitles.titles;
+            }
+            if (!titles.length) {
+                if (!isGlobalMarket()) {
+                    throw new BadRequestException({
+                        code: 'CONTENT_COMPLIANCE_BLOCKED',
+                        message: PACK_COMPLIANCE_BLOCK_MESSAGE,
+                    });
+                }
+                throw new Error('AI provider did not return usable titles');
+            }
             const titleTokens = titleResult?.usage?.total_tokens;
             if (!Number.isSafeInteger(titleTokens) || titleTokens <= 0) {
                 throw new Error('AI provider did not return valid title token usage');
@@ -249,13 +271,41 @@ export class ContentPackService {
                 }
             } catch (error) {
                 if (!complianceBlocked(error)) throw error;
-                if (!avoid.length) chargeBlocked(error, script);
-                const terms = [...new Set([...avoid, ...termsFromCompliance(error)])];
-                const cleaned = dropSentencesWithTerms(redactAvoidTerms(script, terms).text, terms);
-                try {
-                    script = await this.complianceService.scrubOutput(cleaned, { conservative, debunkContext });
-                } catch (retryError) {
-                    chargeBlocked(retryError, cleaned);
+                let recovered = false;
+                if (!isGlobalMarket()) {
+                    const rewritten = sanitizeDomesticPackText(script);
+                    if (rewritten.text) {
+                        try {
+                            script = await this.complianceService.scrubOutput(rewritten.text, { conservative, debunkContext });
+                            packRewritten = packRewritten || rewritten.rewritten;
+                            recovered = true;
+                        } catch (rewriteError) {
+                            if (!complianceBlocked(rewriteError)) throw rewriteError;
+                        }
+                    }
+                }
+                if (!recovered) {
+                    if (!avoid.length) chargeBlocked(error, script);
+                    const terms = [...new Set([...avoid, ...termsFromCompliance(error)])];
+                    const cleaned = dropSentencesWithTerms(redactAvoidTerms(script, terms).text, terms);
+                    try {
+                        script = await this.complianceService.scrubOutput(cleaned, { conservative, debunkContext });
+                    } catch (retryError) {
+                        chargeBlocked(retryError, cleaned);
+                    }
+                }
+            }
+            if (!isGlobalMarket()) {
+                const cleanedScript = sanitizeDomesticPackText(script);
+                if (cleanedScript.blocked || !cleanedScript.text) {
+                    chargeBlocked(new BadRequestException({
+                        code: 'CONTENT_COMPLIANCE_BLOCKED',
+                        message: PACK_COMPLIANCE_BLOCK_MESSAGE,
+                    }), script);
+                }
+                if (cleanedScript.rewritten) {
+                    packRewritten = true;
+                    script = cleanedScript.text;
                 }
             }
             if (typeof script !== 'string' || !script.trim()) {
@@ -270,7 +320,23 @@ export class ContentPackService {
 
             // 4. AI 生成内容显式标识（导出文本必须可辨识为 AI 生成）
             script = sanitizePublishableBody(labelAiGeneratedText(script));
-            const variants = adaptForPlatforms(script, dto.platforms || [], dto.topic, adLabel, { titles, avoidTerms: avoid });
+            const variants = adaptForPlatforms(script, dto.platforms || [], dto.topic, adLabel, { titles, avoidTerms: avoid }).map((variant) => {
+                if (isGlobalMarket()) return variant;
+                const title = sanitizeDomesticPackText(variant.title);
+                const body = sanitizeDomesticPackText(variant.body);
+                if (title.blocked || body.blocked || !body.text) {
+                    chargeBlocked(new BadRequestException({
+                        code: 'CONTENT_COMPLIANCE_BLOCKED',
+                        message: PACK_COMPLIANCE_BLOCK_MESSAGE,
+                    }), `${variant.title}\n${variant.body}`);
+                }
+                if (title.rewritten || body.rewritten) packRewritten = true;
+                return {
+                    ...variant,
+                    title: title.text || '待确认标题',
+                    body: body.text,
+                };
+            });
             const imageSet = isGlobalMarket()
                 ? null
                 : await generatePlatformImageSet({
@@ -289,13 +355,31 @@ export class ContentPackService {
                 })
                 : variants;
             const surface = packSurface(script, variants, avoid);
+            if (!isGlobalMarket()) {
+                surface.hooks = surface.hooks
+                    .map((hook) => {
+                        const cleaned = sanitizeDomesticPackText(hook);
+                        if (cleaned.rewritten) packRewritten = true;
+                        return cleaned.text;
+                    })
+                    .filter(Boolean);
+            }
             if (adLabel) script = `${adLabel}\n${script}`;
+            if (!isGlobalMarket() && packOutputStillBlocked({ titles, hooks: surface.hooks, script, platform_variants: variants })) {
+                chargeBlocked(new BadRequestException({
+                    code: 'CONTENT_COMPLIANCE_BLOCKED',
+                    message: PACK_COMPLIANCE_BLOCK_MESSAGE,
+                }), script);
+            }
 
             const response = {
                 success: true,
                 data: {
                     titles,
-                    ...(titleResult.titleCompliance ? { title_compliance: titleResult.titleCompliance } : {}),
+                    ...(!isGlobalMarket()
+                        ? { title_compliance: checkGeneratedTitles(titles, dto.topic) }
+                        : titleResult.titleCompliance ? { title_compliance: titleResult.titleCompliance } : {}),
+                    ...(packRewritten ? { compliance_rewrite_notice: PACK_COMPLIANCE_REWRITE_NOTICE } : {}),
                     aiGenerated: true,
                     aiLabel: aiTextLabel(),
                     script,

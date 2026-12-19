@@ -34,6 +34,14 @@ void main() {
     final appDelegate = File('ios/Runner/AppDelegate.swift').readAsStringSync();
     expect(appDelegate, contains('FlutterImplicitEngineDelegate'));
     expect(appDelegate, contains('didInitializeImplicitFlutterEngine'));
+    expect(appDelegate, contains('if !pluginsRegistered'));
+    final launchStart = appDelegate.indexOf('didFinishLaunchingWithOptions');
+    final implicitStart = appDelegate.indexOf('func didInitializeImplicitFlutterEngine');
+    expect(launchStart, greaterThanOrEqualTo(0));
+    expect(implicitStart, greaterThan(launchStart));
+    final launchBody = appDelegate.substring(launchStart, implicitStart);
+    expect(launchBody, isNot(contains('GeneratedPluginRegistrant.register(with: self)')));
+    expect(appDelegate.substring(implicitStart), contains('GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)'));
   });
 
   test('页面使用 SafeArea，底部导航不会顶进横条', () {
