@@ -47,6 +47,10 @@ export const ERROR_CATALOG = {
     zh: '操作太频繁，请稍后再试。',
     en: 'Too many attempts. Please wait and try again.',
   },
+  PAYLOAD_TOO_LARGE: {
+    zh: '提交的内容太大，请减少图片或附件后再保存。',
+    en: 'This request is too large. Reduce images or attachments and save again.',
+  },
 } as const;
 
 const CODE_ALIAS: Record<string, keyof typeof ERROR_CATALOG> = {
