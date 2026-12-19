@@ -3,6 +3,26 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 
+/** Default JSON / urlencoded body limit. MiniMax HD image packs exceed Express's 100kb default. */
+export const DEFAULT_HTTP_BODY_LIMIT = '15mb';
+
+export function httpBodyLimit(): string {
+  const raw = (process.env.HTTP_BODY_LIMIT || DEFAULT_HTTP_BODY_LIMIT).trim();
+  return raw || DEFAULT_HTTP_BODY_LIMIT;
+}
+
+/**
+ * Nest's default parsers stay at 100kb. Call this after create() and before
+ * init()/listen(), with `bodyParser: false`, so the raised limit is the one
+ * that actually runs. rawBody stays enabled for WeChat / billing signatures.
+ */
+export function configureHttpBodyParser(app: INestApplication): void {
+  const limit = httpBodyLimit();
+  const expressApp = app as NestExpressApplication;
+  expressApp.useBodyParser('json', { limit });
+  expressApp.useBodyParser('urlencoded', { extended: true, limit });
+}
+
 /**
  * 不带 `api/v1` 前缀的路径。
  *

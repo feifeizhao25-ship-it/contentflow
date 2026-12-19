@@ -38,6 +38,9 @@ export const ERROR_CATALOG = {
   RATE_LIMITED: {
     en: 'Too many attempts. Please wait and try again.',
   },
+  PAYLOAD_TOO_LARGE: {
+    en: 'This request is too large. Reduce images or attachments and save again.',
+  },
 } as const;
 
 const CODE_ALIAS: Record<string, keyof typeof ERROR_CATALOG> = {

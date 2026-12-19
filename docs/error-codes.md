@@ -20,6 +20,7 @@
 | NOT_FOUND | 请求的内容不存在。 | The requested item does not exist. |
 | CONFLICT | 操作与已有数据冲突，请刷新后再试。 | The request conflicts with existing data. |
 | RATE_LIMITED | 操作太频繁，请稍后再试。 | Too many attempts. Please wait and try again. |
+| PAYLOAD_TOO_LARGE | 提交的内容太大，请减少图片或附件后再保存。 | This request is too large. Reduce images or attachments and save again. |
 
 业务代码已经写了对应语言的具体原因时，原句保留（例如「本月发布次数已达上限」）。只有原文语言不对、或框架只给了 Unauthorized 这类英文时，才改用上表。
 

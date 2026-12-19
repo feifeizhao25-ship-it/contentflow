@@ -43,5 +43,6 @@ export function describeGenerationFailure(status: number, body: { error?: { code
   if (code === 'NOT_CONFIGURED') return { kind: 'missing', message: ERROR_CATALOG.NOT_CONFIGURED.en };
   if (status >= 500 || code === 'SERVICE_UNAVAILABLE') return { kind: 'outage', message: ERROR_CATALOG.SERVICE_UNAVAILABLE.en };
   if (status === 429 || code === 'RATE_LIMITED') return { kind: 'invalid', message: ERROR_CATALOG.RATE_LIMITED.en };
+  if (status === 413 || code === 'PAYLOAD_TOO_LARGE') return { kind: 'invalid', message: ERROR_CATALOG.PAYLOAD_TOO_LARGE.en };
   return { kind: 'invalid', message: englishMessage(backend, ERROR_CATALOG.VALIDATION_FAILED.en) };
 }
