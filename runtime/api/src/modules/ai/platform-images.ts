@@ -124,25 +124,183 @@ export function coverCaption(topic: string): string {
   return chars.join('') || '内容封面';
 }
 
-export function localPlatformCard(spec: PlatformImageSpec, topic: string): string {
+/** 字形盒：基线之上约占字号的 92%，之下留一点标点下沿。用来判断文字会不会叠在一起。 */
+const COVER_ASCENT = 0.92;
+const COVER_DESCENT = 0.18;
+
+export interface CoverTextRun {
+  text: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  fill: string;
+}
+
+export interface CoverLayout {
+  width: number;
+  height: number;
+  pad: number;
+  runs: CoverTextRun[];
+}
+
+export interface CoverGlyphBox {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** 中文和全角标点按一个字号宽，数字和半角符号按 0.62 个字号，略宽于常见无衬线字体。 */
+export function coverTextWidth(text: string, fontSize: number): number {
+  let width = 0;
+  for (const ch of text) {
+    if (ch === ' ') width += fontSize * 0.34;
+    else if (/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/.test(ch)) width += fontSize;
+    else width += fontSize * 0.62;
+  }
+  return Math.ceil(width);
+}
+
+export function coverGlyphBox(run: Pick<CoverTextRun, 'text' | 'x' | 'y' | 'fontSize'>): CoverGlyphBox {
+  return {
+    top: run.y - run.fontSize * COVER_ASCENT,
+    bottom: run.y + run.fontSize * COVER_DESCENT,
+    left: run.x,
+    right: run.x + coverTextWidth(run.text, run.fontSize),
+  };
+}
+
+function shrinkToWidth(text: string, preferred: number, maxWidth: number, min: number): number {
+  let size = preferred;
+  while (size > min && coverTextWidth(text, size) > maxWidth) size -= 1;
+  return size;
+}
+
+function fitLine(text: string, fontSize: number, maxWidth: number): string {
+  if (coverTextWidth(text, fontSize) <= maxWidth) return text;
+  const chars = [...text];
+  let kept = '';
+  for (const ch of chars) {
+    const candidate = `${kept}${ch}…`;
+    if (coverTextWidth(candidate, fontSize) > maxWidth) break;
+    kept += ch;
+  }
+  return kept ? `${kept}…` : '…';
+}
+
+/** 短标题一行；超过 8 个字从中间拆成两行。一行放不下时再按宽度折行，最多三行。 */
+function splitCaptionLines(text: string, fontSize: number, maxWidth: number): string[] {
+  const chars = [...text];
+  const balanced = chars.length <= 8
+    ? [text]
+    : [chars.slice(0, Math.ceil(chars.length / 2)).join(''), chars.slice(Math.ceil(chars.length / 2)).join('')].filter((line) => line.length > 0);
+  if (balanced.every((line) => coverTextWidth(line, fontSize) <= maxWidth)) return balanced;
+
+  const lines: string[] = [];
+  let index = 0;
+  while (index < chars.length && lines.length < 3) {
+    if (lines.length === 2) {
+      lines.push(fitLine(chars.slice(index).join(''), fontSize, maxWidth));
+      break;
+    }
+    let current = '';
+    while (index < chars.length) {
+      const next = current + chars[index];
+      if (current && coverTextWidth(next, fontSize) > maxWidth) break;
+      current = next;
+      index += 1;
+    }
+    if (!current) break;
+    lines.push(current);
+  }
+  return lines.length ? lines : [fitLine(text, fontSize, maxWidth)];
+}
+
+/**
+ * 字号按短边计算。16:9 横图如果按宽度取字号，主标题会压到「16:9 封面」上。
+ * 平台名和比例副标题贴在上方，说明贴在下方，正文放在两者之间的空档里。
+ */
+export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): CoverLayout {
+  const short = Math.min(spec.width, spec.height);
+  const pad = Math.max(24, Math.round(short * 0.05));
+  const inset = Math.max(16, Math.round(short * 0.045));
+  const x = pad + inset;
+  const maxWidth = Math.max(80, spec.width - x - pad - inset);
+  const gap = Math.max(14, Math.round(short * 0.022));
   const caption = coverCaption(topic);
-  const mid = Math.ceil([...caption].length / 2);
-  const chars = [...caption];
-  const line1 = chars.length <= 8 ? caption : chars.slice(0, mid).join('');
-  const line2 = chars.length <= 8 ? '' : chars.slice(mid).join('');
-  const titleSize = Math.round(spec.width * 0.07);
-  const bodySize = Math.round(spec.width * 0.045);
-  const labelSize = Math.round(spec.width * 0.032);
-  const pad = Math.round(spec.width * 0.07);
+  const subtitle = `${spec.aspectRatio} 封面`;
+  const innerTop = pad + 8;
+  const innerBottom = spec.height - pad - 8;
+
+  let titleSize = Math.min(56, Math.max(26, Math.round(short * 0.064)));
+  let labelSize = Math.min(26, Math.max(15, Math.round(short * 0.03)));
+  let bodySize = Math.min(36, Math.max(18, Math.round(short * 0.042)));
+  titleSize = shrinkToWidth(spec.name, titleSize, maxWidth, 20);
+  labelSize = shrinkToWidth(subtitle, labelSize, maxWidth, 13);
+  labelSize = Math.min(labelSize, shrinkToWidth(AI_IMAGE_LABEL, labelSize, maxWidth, 13));
+
+  const place = (title: number, label: number, body: number): CoverLayout => {
+    const lines = splitCaptionLines(caption, body, maxWidth);
+    const nameY = Math.round(innerTop + title * COVER_ASCENT);
+    const subtitleY = Math.round(nameY + title * COVER_DESCENT + gap + label * COVER_ASCENT);
+    const labelY = Math.round(innerBottom - label * COVER_DESCENT);
+    const zoneTop = subtitleY + label * COVER_DESCENT + gap;
+    const zoneBottom = labelY - label * COVER_ASCENT - gap;
+    const blockHeight = lines.length * body * (COVER_ASCENT + COVER_DESCENT) + Math.max(0, lines.length - 1) * gap;
+    const startTop = zoneTop + Math.max(0, (zoneBottom - zoneTop - blockHeight) / 2);
+    const runs: CoverTextRun[] = [
+      { text: spec.name, x, y: nameY, fontSize: title, fill: spec.fill },
+      { text: subtitle, x, y: subtitleY, fontSize: label, fill: spec.fill },
+    ];
+    let top = startTop;
+    for (const line of lines) {
+      const y = Math.round(top + body * COVER_ASCENT);
+      runs.push({ text: line, x, y, fontSize: body, fill: '#243028' });
+      top = y + body * COVER_DESCENT + gap;
+    }
+    runs.push({ text: AI_IMAGE_LABEL, x, y: labelY, fontSize: label, fill: spec.fill });
+    return { width: spec.width, height: spec.height, pad, runs };
+  };
+
+  const fits = (layout: CoverLayout): boolean => {
+    const innerLeft = pad + 4;
+    const innerRight = spec.width - pad - 4;
+    const innerCardTop = pad + 4;
+    const innerCardBottom = spec.height - pad - 4;
+    for (let i = 0; i < layout.runs.length; i += 1) {
+      const box = coverGlyphBox(layout.runs[i]);
+      if (box.top < innerCardTop || box.bottom > innerCardBottom || box.left < innerLeft || box.right > innerRight) return false;
+      for (let j = i + 1; j < layout.runs.length; j += 1) {
+        const other = coverGlyphBox(layout.runs[j]);
+        const verticalClear = box.bottom + 8 <= other.top || other.bottom + 8 <= box.top;
+        const horizontalClear = box.right + 8 <= other.left || other.right + 8 <= box.left;
+        if (!verticalClear && !horizontalClear) return false;
+      }
+    }
+    return true;
+  };
+
+  for (let attempt = 0; attempt < 28; attempt += 1) {
+    const layout = place(titleSize, labelSize, bodySize);
+    if (fits(layout)) return layout;
+    if (bodySize > 16) bodySize -= 1;
+    else if (titleSize > 22) titleSize -= 1;
+    else if (labelSize > 12) labelSize -= 1;
+    else return layout;
+  }
+  return place(titleSize, labelSize, bodySize);
+}
+
+export function localPlatformCard(spec: PlatformImageSpec, topic: string): string {
+  const layout = layoutPlatformCover(spec, topic);
+  const texts = layout.runs
+    .map((run) => `<text x="${run.x}" y="${run.y}" fill="${run.fill}" font-size="${run.fontSize}" font-family="sans-serif">${xml(run.text)}</text>`)
+    .join('\n  ');
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${spec.width}" height="${spec.height}" viewBox="0 0 ${spec.width} ${spec.height}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}">
   <rect width="100%" height="100%" fill="${spec.fill}"/>
-  <rect x="${pad}" y="${pad}" width="${spec.width - pad * 2}" height="${spec.height - pad * 2}" rx="28" fill="${spec.paper}"/>
-  <text x="${pad * 2}" y="${pad * 3}" fill="${spec.fill}" font-size="${titleSize}" font-family="sans-serif">${xml(spec.name)}</text>
-  <text x="${pad * 2}" y="${pad * 3 + titleSize + 16}" fill="${spec.fill}" font-size="${labelSize}" font-family="sans-serif">${xml(spec.aspectRatio)} 封面</text>
-  <text x="${pad * 2}" y="${spec.height * 0.48}" fill="#243028" font-size="${bodySize}" font-family="sans-serif">${xml(line1)}</text>
-  <text x="${pad * 2}" y="${spec.height * 0.48 + bodySize + 18}" fill="#243028" font-size="${bodySize}" font-family="sans-serif">${xml(line2)}</text>
-  <text x="${pad * 2}" y="${spec.height - pad * 2}" fill="${spec.fill}" font-size="${labelSize}" font-family="sans-serif">${xml(AI_IMAGE_LABEL)}</text>
+  <rect x="${layout.pad}" y="${layout.pad}" width="${layout.width - layout.pad * 2}" height="${layout.height - layout.pad * 2}" rx="28" fill="${spec.paper}"/>
+  ${texts}
 </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

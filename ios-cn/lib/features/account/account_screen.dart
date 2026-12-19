@@ -20,16 +20,72 @@ class AccountScreen extends ConsumerWidget {
     return Scaffold(
             body: SafeArea(
         child: userAsync.when(
+          // 下拉刷新时留着已经显示的资料，避免整页闪回加载中。
+          skipLoadingOnReload: true,
           data: (user) => _buildContent(context, ref, user),
           loading: () => const CfLoading(),
-          error: (e, _) => Center(child: Text(friendlyError(e))),
+          error: (e, _) => _buildLoadError(context, ref, e),
         ),
       ),
     );
   }
 
+  /// 失败后再拉一次用户信息。下拉和「重试」都走这里。
+  Future<void> _reloadUser(WidgetRef ref) async {
+    final pending = ref.refresh(userProvider.future);
+    try {
+      await pending;
+    } catch (_) {
+      // 错误交给 error 分支显示，这里结束刷新指示器。
+    }
+  }
+
+  Widget _buildLoadError(BuildContext context, WidgetRef ref, Object error) {
+    return RefreshIndicator(
+      onRefresh: () => _reloadUser(ref),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ListView(
+            key: const ValueKey('account-error'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              SizedBox(
+                height: constraints.maxHeight,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.cloud_off_outlined, size: 48, color: Colors.grey.shade400),
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        friendlyError(error),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 16, color: Colors.grey.shade800),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const ValueKey('account-retry'),
+                      style: FilledButton.styleFrom(minimumSize: const Size(128, 44)),
+                      onPressed: () => _reloadUser(ref),
+                      child: const Text('重试'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildContent(BuildContext context, WidgetRef ref, User user) {
-    return CustomScrollView(
+    return RefreshIndicator(
+      onRefresh: () => _reloadUser(ref),
+      child: CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         // Header
         SliverToBoxAdapter(child: _buildHeader(context, user)),
@@ -80,6 +136,7 @@ class AccountScreen extends ConsumerWidget {
 
         const SliverToBoxAdapter(child: SizedBox(height: 100)),
       ],
+      ),
     );
   }
 

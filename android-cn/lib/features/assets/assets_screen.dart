@@ -27,12 +27,13 @@ class AssetsScreen extends ConsumerWidget {
           children: [
             // Header
             _buildHeader(context, ref),
+            // 筛选固定在标题下面。放进滚动区时，首屏会被右下角加号盖住「脚本」。
+            _buildFilterTabs(context, ref, selectedType),
 
             Expanded(
               child: CustomScrollView(
                 slivers: [
                   const SliverToBoxAdapter(child: AiShortVideoSection()),
-                  SliverToBoxAdapter(child: _buildFilterTabs(context, ref, selectedType)),
                   if (showDrafts)
                     const SliverToBoxAdapter(child: SizedBox(height: 560, child: DraftsView()))
                   else
@@ -43,6 +44,8 @@ class AssetsScreen extends ConsumerWidget {
                         error: (error, _) => Padding(padding: const EdgeInsets.all(24), child: Text(friendlyError(error))),
                       ),
                     ),
+                  // 给右下角加号留出空档，最后一行素材可以滚到按钮上面再点。
+                  const SliverToBoxAdapter(child: SizedBox(height: 88)),
                 ],
               ),
             ),
@@ -50,6 +53,7 @@ class AssetsScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        key: const ValueKey('asset-add'),
         onPressed: () => _showUploadDialog(context),
         backgroundColor: Theme.of(context).primaryColor,
         child: const Icon(Icons.add, color: Colors.white),
@@ -104,39 +108,35 @@ class AssetsScreen extends ConsumerWidget {
     WidgetRef ref,
     AssetType? selectedType,
   ) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _buildFilterChip(context, ref, null, '全部', selectedType),
-            const SizedBox(width: 8),
-            FilterChip(
-              key: const ValueKey('drafts-chip'),
-              label: const Text('草稿'),
-              selected: ref.watch(showDraftsProvider),
-              onSelected: (_) {
-                ref.read(showDraftsProvider.notifier).state = true;
-                ref.invalidate(contentDraftsProvider);
-              },
-              selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
-              checkmarkColor: Theme.of(context).primaryColor,
-            ),
-            const SizedBox(width: 8),
-            _buildFilterChip(context, ref, AssetType.image, '图片', selectedType),
-            const SizedBox(width: 8),
-            _buildFilterChip(context, ref, AssetType.video, '视频', selectedType),
-            const SizedBox(width: 8),
-            _buildFilterChip(
-              context,
-              ref,
-              AssetType.script,
-              '脚本',
-              selectedType,
-            ),
-          ],
-        ),
+    return Padding(
+      key: const ValueKey('asset-filters'),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _buildFilterChip(context, ref, null, '全部', selectedType),
+          FilterChip(
+            key: const ValueKey('drafts-chip'),
+            label: const Text('草稿'),
+            selected: ref.watch(showDraftsProvider),
+            onSelected: (_) {
+              ref.read(showDraftsProvider.notifier).state = true;
+              ref.invalidate(contentDraftsProvider);
+            },
+            selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
+            checkmarkColor: Theme.of(context).primaryColor,
+          ),
+          _buildFilterChip(context, ref, AssetType.image, '图片', selectedType),
+          _buildFilterChip(context, ref, AssetType.video, '视频', selectedType),
+          _buildFilterChip(
+            context,
+            ref,
+            AssetType.script,
+            '脚本',
+            selectedType,
+          ),
+        ],
       ),
     );
   }
@@ -151,6 +151,7 @@ class AssetsScreen extends ConsumerWidget {
     final isSelected = selectedType == type && !ref.watch(showDraftsProvider);
 
     return FilterChip(
+      key: ValueKey('asset-filter-$label'),
       label: Text(label),
       selected: isSelected,
       onSelected: (_) {
