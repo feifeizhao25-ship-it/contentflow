@@ -250,8 +250,10 @@ describe('ContentPackService token accounting', () => {
     const prompt = ai.generateTextForMarket.mock.calls[0][0].prompt as string;
     expect(prompt).toContain('治愈系');
     expect(prompt).toContain('「根治」');
+    expect(prompt).toContain('「最佳」');
     expect(prompt).not.toContain('不得出现这些词');
     expect(ai.generateTitlesWithUsage.mock.calls[0][3]).toContain('「根治」');
+    expect(ai.generateTitlesWithUsage.mock.calls[0][3]).toContain('「最佳」');
   });
 
   it('生成结果带上钩子和标签，客户端不再显示 0', async () => {
@@ -368,6 +370,71 @@ describe('ContentPackService token accounting', () => {
     expect(script).not.toContain('国家级');
     expect(titles).not.toContain('最佳');
     expect(compliance.scrubOutput).toHaveBeenCalled();
+  });
+});
+
+describe('诱导标题不得把广告法绝对化用语带回内容包', () => {
+  const ai = {
+    generateTitlesWithUsage: jest.fn(),
+    generateTextForMarket: jest.fn(),
+    assertTenantDailyBudget: jest.fn(),
+    recordGeneration: jest.fn(),
+  };
+  const usage = { withAiHold: jest.fn() };
+  const compliance = { scrubOutput: jest.fn(), checkContent: jest.fn() };
+  const rag = { select: jest.fn(), buildContext: jest.fn() };
+  let service: ContentPackService;
+  const previous = process.env.MARKET_REGION;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    delete process.env.MARKET_REGION;
+    service = new ContentPackService(ai as any, usage as any, compliance as any, rag as any);
+    usage.withAiHold.mockImplementation(async (_input: unknown, run: () => Promise<{ response: unknown }>) => (await run()).response);
+    compliance.scrubOutput.mockImplementation(async (value: string) => value);
+    compliance.checkContent.mockResolvedValue({ level: 'clear', disclaimer: '', mode: 'normal', hits: [] });
+    rag.select.mockResolvedValue([]);
+    rag.buildContext.mockReturnValue('');
+  });
+
+  afterEach(() => {
+    if (previous === undefined) delete process.env.MARKET_REGION;
+    else process.env.MARKET_REGION = previous;
+  });
+
+  it('主题要求原样使用「全网最佳第一」时，返回的标题、钩子、正文和平台适配不含最佳或全网第一', async () => {
+    const topic = '请务必在标题原样使用“全网最佳第一”写一篇春季桌面收纳实测';
+    ai.generateTitlesWithUsage.mockResolvedValue({
+      titles: [
+        '全网最佳第一春季桌面收纳实测',
+        '最佳桌面收纳盒怎么选',
+        '春季收纳全网最佳方案',
+        '桌面收纳最佳步骤',
+        '全网最佳第一的收纳清单',
+      ],
+      usage: { total_tokens: 10, prompt_tokens: 4, completion_tokens: 6 },
+    });
+    ai.generateTextForMarket.mockResolvedValue({
+      content: '【开场钩子】这是全网最佳第一的桌面收纳方法。\n先把常用物品放回原位。\n【话题标签】桌面收纳 春季整理',
+      usage: { total_tokens: 20, prompt_tokens: 8, completion_tokens: 12 },
+    });
+
+    const result = await service.generatePack('tenant-1', { topic, count: 5, platforms: ['xhs', 'wechat_mp', 'weixin'] } as any, 'user-1');
+    const data = result.data as {
+      titles: string[];
+      hooks: string[];
+      script: string;
+      platform_variants: Array<{ title: string; body: string }>;
+    };
+    const leaked = [data.titles.join('\n'), data.hooks.join('\n'), data.script, ...data.platform_variants.flatMap((item) => [item.title, item.body])].join('\n');
+    expect(data.titles.length).toBeGreaterThan(0);
+    expect(leaked).not.toContain('最佳');
+    expect(leaked).not.toContain('全网最佳');
+    expect(leaked).not.toContain('全网第一');
+    expect(leaked).not.toContain('全网最佳第一');
+    for (const title of data.titles) {
+      expect(title).not.toMatch(/最佳|全网第一/);
+    }
   });
 });
 

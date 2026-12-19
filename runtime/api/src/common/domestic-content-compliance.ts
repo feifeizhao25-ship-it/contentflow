@@ -550,7 +550,8 @@ export function plainTermHits(normalized: string, term: string): boolean {
 
 /** 第一次生成就告诉模型哪些用语会被拦。重试时另附上一版命中的词。 */
 export function firstGenerationAvoidanceLine(): string {
-  const terms = [...new Set(RULES.flatMap((rule) => rule.terms))].filter((term) => term && term !== '治愈');
+  const structured = RULES.flatMap((rule) => (rule.structuredTerms ?? []).map((entry) => entry.term));
+  const terms = [...new Set([...structured, ...RULES.flatMap((rule) => rule.terms)])].filter((term) => term && term !== '治愈');
   return ` 标题和正文不要使用这些会被发布前检查拦下的用语：${terms.map((term) => `「${term}」`).join('、')}。不要把商品写成能治愈疾病；「治愈系」只表示氛围，可以使用。`;
 }
 

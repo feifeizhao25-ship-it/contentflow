@@ -22,16 +22,15 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // iOS 15–26 without UIScene still finish launching here. Register plugins
-    // against this AppDelegate when the implicit-engine callback has not run
-    // yet; iOS 27 UIScene launches register in didInitializeImplicitFlutterEngine.
-    if !pluginsRegistered {
-      GeneratedPluginRegistrant.register(with: self)
-      pluginsRegistered = true
-    }
+    // Do not register plugins here. On iOS 27 UIScene, registering against
+    // this AppDelegate and then again in didInitializeImplicitFlutterEngine
+    // throws NSInternalInconsistencyException: Duplicate plugin key.
     let ok = super.application(application, didFinishLaunchingWithOptions: launchOptions)
-    // super may already have created the storyboard engine and fired the
-    // implicit-engine callback. Attach here only when that callback did not run.
+    // iOS 15–26: if the implicit-engine callback never ran, register once
+    // against the visible Flutter controller and attach the voice channels.
+    if !pluginsRegistered {
+      registerPluginsFromVisibleController()
+    }
     if !voiceAttached {
       attachVoiceFromVisibleController()
     }
@@ -39,15 +38,26 @@ import UIKit
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
-    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    pluginsRegistered = true
+    if !pluginsRegistered {
+      GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+      pluginsRegistered = true
+    }
     attachVoice(messenger: engineBridge.applicationRegistrar.messenger())
   }
 
-  private func attachVoiceFromVisibleController() {
-    let controller = window?.rootViewController as? FlutterViewController
+  private func visibleFlutterController() -> FlutterViewController? {
+    window?.rootViewController as? FlutterViewController
       ?? (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.rootViewController as? FlutterViewController
-    guard let controller else { return }
+  }
+
+  private func registerPluginsFromVisibleController() {
+    guard let controller = visibleFlutterController() else { return }
+    GeneratedPluginRegistrant.register(with: controller)
+    pluginsRegistered = true
+  }
+
+  private func attachVoiceFromVisibleController() {
+    guard let controller = visibleFlutterController() else { return }
     attachVoice(messenger: controller.binaryMessenger)
   }
 

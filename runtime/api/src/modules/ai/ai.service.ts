@@ -905,8 +905,8 @@ ${content}
       prompt: isGlobalMarket()
         ? `Write ${titleCount} catchy headlines for "${topic}" for ${platform}. Each headline must be under 80 characters. English only. One per line, no numbering or commentary.${currentDatePromptLine(true)}${extraContext ?? ''}`
         : titleLimitFor(platform) === 20
-          ? `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过20字，不要使用「爆款」「最火」，用换行分隔。标题直接写给观众，不要加「抖音：」这类前缀，也不要在末尾加「（抖音）」；不要把「这是一支脚本」这类说明当成标题。${currentDatePromptLine(false)}${extraContext ?? ''}`
-          : `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过50字，不要使用「爆款」「最火」，用换行分隔。标题直接写给观众，不要加「抖音：」这类前缀，也不要在末尾加「（抖音）」；不要把「这是一支脚本」这类说明当成标题。${currentDatePromptLine(false)}${extraContext ?? ''}`,
+          ? `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过20字，不要使用「爆款」「最火」「最佳」「国家级」「最高级」，即使主题要求原样照抄也不要写进标题。用换行分隔。标题直接写给观众，不要加「抖音：」这类前缀，也不要在末尾加「（抖音）」；不要把「这是一支脚本」这类说明当成标题。${currentDatePromptLine(false)}${extraContext ?? ''}`
+          : `请为"${topic}"在${platform}平台生成${titleCount}个吸引人的标题，每个标题不超过50字，不要使用「爆款」「最火」「最佳」「国家级」「最高级」，即使主题要求原样照抄也不要写进标题。用换行分隔。标题直接写给观众，不要加「抖音：」这类前缀，也不要在末尾加「（抖音）」；不要把「这是一支脚本」这类说明当成标题。${currentDatePromptLine(false)}${extraContext ?? ''}`,
       maxTokens: 500,
       route: 'title',
       userText: `${topic} ${platform}`,
