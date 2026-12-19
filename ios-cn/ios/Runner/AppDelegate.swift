@@ -6,7 +6,7 @@ import UIKit
 /// On-device speech for 分发侠. The mic and the speaker stay on the phone;
 /// nothing is sent to a speech vendor from this app.
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterStreamHandler, AVSpeechSynthesizerDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterStreamHandler, AVSpeechSynthesizerDelegate, FlutterImplicitEngineDelegate {
   private var sink: FlutterEventSink?
   private var pending: [[String: String?]] = []
   private let audioEngine = AVAudioEngine()
@@ -15,22 +15,45 @@ import UIKit
   private let synthesizer = AVSpeechSynthesizer()
   private var recognizer: SFSpeechRecognizer?
   private var tapInstalled = false
+  private var pluginsRegistered = false
+  private var voiceAttached = false
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
+    // iOS 15–26 without UIScene still finish launching here. Register plugins
+    // against this AppDelegate when the implicit-engine callback has not run
+    // yet; iOS 27 UIScene launches register in didInitializeImplicitFlutterEngine.
+    if !pluginsRegistered {
+      GeneratedPluginRegistrant.register(with: self)
+      pluginsRegistered = true
+    }
     let ok = super.application(application, didFinishLaunchingWithOptions: launchOptions)
-    attachVoice()
+    // super may already have created the storyboard engine and fired the
+    // implicit-engine callback. Attach here only when that callback did not run.
+    if !voiceAttached {
+      attachVoiceFromVisibleController()
+    }
     return ok
   }
 
-  private func attachVoice() {
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    pluginsRegistered = true
+    attachVoice(messenger: engineBridge.applicationRegistrar.messenger())
+  }
+
+  private func attachVoiceFromVisibleController() {
     let controller = window?.rootViewController as? FlutterViewController
       ?? (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.rootViewController as? FlutterViewController
     guard let controller else { return }
-    let messenger = controller.binaryMessenger
+    attachVoice(messenger: controller.binaryMessenger)
+  }
+
+  private func attachVoice(messenger: FlutterBinaryMessenger) {
+    if voiceAttached { return }
+    voiceAttached = true
     FlutterEventChannel(name: "contentflow/voice/events", binaryMessenger: messenger).setStreamHandler(self)
     FlutterMethodChannel(name: "contentflow/voice", binaryMessenger: messenger).setMethodCallHandler { [weak self] call, result in
       guard let self else { return }

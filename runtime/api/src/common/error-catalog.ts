@@ -48,6 +48,10 @@ export const ERROR_CATALOG = {
     zh: '操作太频繁，请稍后再试。',
     en: 'Too many attempts. Please wait and try again.',
   },
+  PAYLOAD_TOO_LARGE: {
+    zh: '提交的内容太大，请减少图片或附件后再保存。',
+    en: 'This request is too large. Reduce images or attachments and save again.',
+  },
 } as const;
 
 export type PublicErrorCode = keyof typeof ERROR_CATALOG;
@@ -67,6 +71,7 @@ export function classifyPublicError(status: number, code: string | undefined, ra
   if (status === 403) return 'NOT_PERMITTED';
   if (status === 404) return 'NOT_FOUND';
   if (status === 409) return 'CONFLICT';
+  if (status === 413) return 'PAYLOAD_TOO_LARGE';
   if (status === 429) return 'RATE_LIMITED';
   if (status >= 500) return 'SERVICE_UNAVAILABLE';
   return 'VALIDATION_FAILED';

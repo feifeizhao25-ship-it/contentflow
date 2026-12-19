@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
-import { configureApp } from './bootstrap';
+import { configureApp, configureHttpBodyParser } from './bootstrap';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -11,10 +11,14 @@ async function bootstrap() {
   
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
+    // Default parsers are 100kb and would reject MiniMax HD content packs
+    // (~2.66 MB of base64 images). Limits are applied in configureHttpBodyParser.
+    bodyParser: false,
     logger: production
       ? ['error', 'warn', 'log']
       : ['error', 'warn', 'log', 'debug', 'verbose'],
   });
+  configureHttpBodyParser(app);
   
   const configService = app.get(ConfigService);
   

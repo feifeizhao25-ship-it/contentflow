@@ -30,6 +30,13 @@ function visibleMessage(message: string | string[], status: number, code: string
 
 const COMPLIANCE_LEVELS = new Set(['violation', 'risk', 'clear']);
 
+/** body-parser throws a plain Error, not an HttpException, when JSON exceeds the limit. */
+export function isPayloadTooLarge(exception: unknown): boolean {
+  if (!exception || typeof exception !== 'object') return false;
+  const err = exception as { status?: unknown; statusCode?: unknown; type?: unknown; name?: unknown };
+  return err.status === 413 || err.statusCode === 413 || err.type === 'entity.too.large' || err.name === 'PayloadTooLargeError';
+}
+
 /**
  * 只转发合规检查已经写好的字段，避免把异常对象里的其它内容带给浏览器。
  * 国内版只收中文字段；国际版只收不含中文的字段（国际规则集的英文说明）。
@@ -104,6 +111,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       } else {
         message = exception.message;
       }
+    } else if (isPayloadTooLarge(exception)) {
+      status = HttpStatus.PAYLOAD_TOO_LARGE;
+      const english = process.env.MARKET_REGION === 'global';
+      message = english
+        ? 'This request is too large. Reduce images or attachments and save again.'
+        : '提交的内容太大，请减少图片或附件后再保存。';
+      error = 'Payload Too Large';
+      codeOverride = 'PAYLOAD_TOO_LARGE';
     } else if (exception instanceof Error) {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
       message = exception.message;

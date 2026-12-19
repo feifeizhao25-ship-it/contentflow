@@ -274,3 +274,53 @@ describe('P0-13 被拦时返回草稿与命中位置（国内版）', () => {
     expect(JSON.stringify(json.mock.calls[0][0])).not.toContain('This tea will cure');
   });
 });
+
+describe('body-parser PayloadTooLargeError 返回 413 而不是 500', () => {
+  const previousRegion = process.env.MARKET_REGION;
+  const previousEnv = process.env.NODE_ENV;
+  afterEach(() => {
+    process.env.MARKET_REGION = previousRegion;
+    process.env.NODE_ENV = previousEnv;
+  });
+
+  function payloadTooLarge() {
+    return Object.assign(new Error('request entity too large'), {
+      status: 413,
+      statusCode: 413,
+      type: 'entity.too.large',
+      name: 'PayloadTooLargeError',
+    });
+  }
+
+  it('国内版：HTTP 413 和中文说明，不说成服务故障', () => {
+    process.env.MARKET_REGION = 'cn';
+    process.env.NODE_ENV = 'production';
+    const json = jest.fn();
+    const status = jest.fn();
+    new HttpExceptionFilter().catch(payloadTooLarge(), hostFor(json, status));
+    expect(status).toHaveBeenCalledWith(413);
+    expect(json.mock.calls[0][0].error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(json.mock.calls[0][0].error.message).toBe('提交的内容太大，请减少图片或附件后再保存。');
+    expect(JSON.stringify(json.mock.calls[0][0])).not.toMatch(/服务暂时出了故障|Internal server error|request entity too large/);
+  });
+
+  it('只凭 type=entity.too.large 也能识别', () => {
+    process.env.MARKET_REGION = 'cn';
+    const json = jest.fn();
+    const status = jest.fn();
+    const err = Object.assign(new Error('request entity too large'), { type: 'entity.too.large' });
+    new HttpExceptionFilter().catch(err, hostFor(json, status));
+    expect(status).toHaveBeenCalledWith(413);
+    expect(json.mock.calls[0][0].error.message).toMatch(/太大/);
+  });
+
+  it('国际版：413 说明是英文', () => {
+    process.env.MARKET_REGION = 'global';
+    const json = jest.fn();
+    const status = jest.fn();
+    new HttpExceptionFilter().catch(payloadTooLarge(), hostFor(json, status));
+    expect(status).toHaveBeenCalledWith(413);
+    expect(json.mock.calls[0][0].error.message).toBe('This request is too large. Reduce images or attachments and save again.');
+    expect(JSON.stringify(json.mock.calls[0][0])).not.toMatch(/[\u3400-\u9fff]/);
+  });
+});

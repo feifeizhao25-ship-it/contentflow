@@ -18,6 +18,22 @@ void main() {
     expect(plist, contains('NSSpeechRecognitionUsageDescription'));
     expect(plist, contains('只在你点击麦克风时使用'));
     expect(plist, isNot(contains('Contentflow Cn')));
+    expect(plist, contains('UIApplicationSceneManifest'));
+    expect(plist, contains('FlutterSceneDelegate'));
+    expect(plist, contains('<string>Main</string>'));
+  });
+
+  test('iOS 部署目标和 UIScene 迁移满足 Xcode 27 / iOS 15', () {
+    final project = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    expect(project, contains('IPHONEOS_DEPLOYMENT_TARGET = 15.0;'));
+    expect(project, isNot(contains('IPHONEOS_DEPLOYMENT_TARGET = 13.0;')));
+    expect(File('ios/Flutter/AppFrameworkInfo.plist').readAsStringSync(), contains('<string>15.0</string>'));
+    final podfile = File('ios/Podfile').readAsStringSync();
+    expect(podfile, contains("platform :ios, '15.0'"));
+    expect(podfile, contains("IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'"));
+    final appDelegate = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+    expect(appDelegate, contains('FlutterImplicitEngineDelegate'));
+    expect(appDelegate, contains('didInitializeImplicitFlutterEngine'));
   });
 
   test('页面使用 SafeArea，底部导航不会顶进横条', () {
