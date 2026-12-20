@@ -108,6 +108,23 @@ services:
       FENFAXIA_KLING_API_BASE: ${FENFAXIA_KLING_API_BASE:-}
       # 国内版 AI 封面与朗读（主人 2026-12-12 决定用 MiniMax）。没有密钥 = 未开通，界面给中文提示。
       MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
+      MINIMAX_CN_API_KEY: ${MINIMAX_CN_API_KEY:-}
+      MINIMAX_VIDEO_API_BASE: ${MINIMAX_VIDEO_API_BASE:-}
+      MINIMAX_VIDEO_MODEL: ${MINIMAX_VIDEO_MODEL:-}
+      VIDEO_DAILY_COST_CAP_CNY: ${VIDEO_DAILY_COST_CAP_CNY:-}
+      # 短视频持久化：未配 OSS 时写入 video_cn_data。MEDIA_PUBLIC_BASE_URL 默认站点源，供网页和手机播放。
+      VIDEO_STORE_DIR: ${VIDEO_STORE_DIR:-/app/data/persisted-videos}
+      VIDEO_PUBLIC_BASE_URL: ${VIDEO_PUBLIC_BASE_URL:-}
+      MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-https://${CN_DOMAIN}}
+      VIDEO_MAX_BYTES: ${VIDEO_MAX_BYTES:-}
+      VIDEO_DOWNLOAD_TIMEOUT_MS: ${VIDEO_DOWNLOAD_TIMEOUT_MS:-}
+      ALIYUN_OSS_ACCESS_KEY_ID: ${ALIYUN_OSS_ACCESS_KEY_ID:-}
+      ALIYUN_OSS_ACCESS_KEY_SECRET: ${ALIYUN_OSS_ACCESS_KEY_SECRET:-}
+      ALIYUN_OSS_BUCKET: ${ALIYUN_OSS_BUCKET:-}
+      ALIYUN_OSS_ENDPOINT: ${ALIYUN_OSS_ENDPOINT:-}
+      ALIYUN_OSS_REGION: ${ALIYUN_OSS_REGION:-}
+      ALIYUN_OSS_PUBLIC_BASE_URL: ${ALIYUN_OSS_PUBLIC_BASE_URL:-}
+      ALIYUN_OSS_PREFIX: ${ALIYUN_OSS_PREFIX:-}
       MINIMAX_API_BASE: ${MINIMAX_API_BASE:-}
       MINIMAX_IMAGE_MODEL: ${MINIMAX_IMAGE_MODEL:-}
       MINIMAX_TTS_MODEL: ${MINIMAX_TTS_MODEL:-}
@@ -233,6 +250,8 @@ services:
       retries: 10
       start_period: 20s
     networks: [cn-data, cn-edge]
+    volumes:
+      - video_cn_data:/app/data/persisted-videos
 
   web-cn:
     <<: *web-common
@@ -379,6 +398,7 @@ services:
 volumes:
   postgres_cn_data:
   redis_cn_data:
+  video_cn_data:
   postgres_int_data:
   redis_int_data:
   caddy_data:

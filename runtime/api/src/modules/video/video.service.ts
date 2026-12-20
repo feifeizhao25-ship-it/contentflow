@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import {
   VIDEO_AI_LABEL,
@@ -26,11 +26,13 @@ import {
 import { createMinimaxVideo, queryMinimaxVideo, videoEngineMode, videoModelName, MinimaxVideoError } from './minimax-video';
 import { stubVideoAsset } from './video-stub';
 import { MemoryVideoLedger, type VideoJobRecord, type VideoLedger, type VideoOrderRecord } from './video-ledger';
+import { needsPersist, persistGeneratedVideo, safeMediaHost, type PersistedVideo } from './video-persist';
 
 export interface VideoRuntime {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   now?: () => Date;
+  persistImpl?: (url: string) => Promise<PersistedVideo | null>;
 }
 
 function fail(message: string, status = HttpStatus.BAD_REQUEST): never {
@@ -48,6 +50,8 @@ function presentJob(job: VideoJobRecord) {
     contentId: job.contentId,
     posterUrl: job.posterUrl,
     videoUrl: job.videoUrl,
+    videoBytes: job.videoBytes,
+    videoMime: job.videoMime,
     aiGeneratedLabel: job.aiGeneratedLabel || VIDEO_AI_LABEL,
     provider: job.provider,
     priceCny: job.priceCny,
@@ -60,6 +64,8 @@ function presentJob(job: VideoJobRecord) {
 
 @Injectable()
 export class VideoService {
+  private readonly logger = new Logger(VideoService.name);
+
   constructor(
     private readonly ledger: VideoLedger = new MemoryVideoLedger(),
     private readonly runtime: VideoRuntime = {},
@@ -219,7 +225,7 @@ export class VideoService {
         if (queried.status === 'failed') throw new MinimaxVideoError('视频生成失败');
         if (queried.status === 'completed' && queried.videoUrl) {
           job.status = 'completed';
-          job.videoUrl = queried.videoUrl;
+          await this.applyPersistedVideo(job, queried.videoUrl);
         }
       }
       job.updatedAt = this.now().toISOString();
@@ -254,7 +260,39 @@ export class VideoService {
     return presentJob(await this.refresh(tenantId, job));
   }
 
+  /** 把 MiniMax 临时下载地址换成 OSS 或本地持久化地址。失败时保留原地址，不让生成请求崩溃。 */
+  private async applyPersistedVideo(job: VideoJobRecord, sourceUrl: string): Promise<void> {
+    job.videoUrl = sourceUrl;
+    if (!needsPersist(sourceUrl, this.env())) return;
+    const persisted = await this.persist(sourceUrl);
+    if (!persisted) {
+      this.logger.warn(`短视频持久化失败，暂时保留供应商地址 host=${safeMediaHost(sourceUrl)}`);
+      return;
+    }
+    job.videoUrl = persisted.url;
+    job.videoBytes = persisted.bytes;
+    job.videoMime = persisted.mimeType;
+  }
+
+  private persist(sourceUrl: string): Promise<PersistedVideo | null> {
+    if (this.runtime.persistImpl) return this.runtime.persistImpl(sourceUrl);
+    return persistGeneratedVideo(sourceUrl, { env: this.env() });
+  }
+
+  private async persistHistorical(job: VideoJobRecord): Promise<VideoJobRecord> {
+    if (job.status !== 'completed' || !needsPersist(job.videoUrl, this.env())) return job;
+    const previous = job.videoUrl!;
+    const next: VideoJobRecord = { ...job };
+    await this.applyPersistedVideo(next, previous);
+    if (!next.videoUrl || next.videoUrl === previous) return job;
+    next.updatedAt = this.now().toISOString();
+    await this.ledger.saveJob(next);
+    await this.ledger.rewritePersistedUrl(next, previous);
+    return next;
+  }
+
   private async refresh(tenantId: string, job: VideoJobRecord): Promise<VideoJobRecord> {
+    if (job.status === 'completed') return this.persistHistorical(job);
     if (job.status !== 'processing' || job.provider !== 'minimax' || !job.providerTaskId) return job;
     try {
       const queried = await queryMinimaxVideo({ env: this.env(), taskId: job.providerTaskId, fetchImpl: this.runtime.fetchImpl });
@@ -266,6 +304,7 @@ export class VideoService {
         errorMessage: queried.status === 'failed' ? '视频生成失败' : null,
         updatedAt: this.now().toISOString(),
       };
+      if (next.status === 'completed' && queried.videoUrl) await this.applyPersistedVideo(next, queried.videoUrl);
       await this.ledger.saveJob(next);
       if (next.status === 'completed') await this.ledger.attachAsset(next);
       return next;
@@ -299,6 +338,8 @@ export class VideoService {
       providerTaskId: null,
       videoUrl: null,
       posterUrl: null,
+      videoBytes: null,
+      videoMime: null,
       aiGeneratedLabel: VIDEO_AI_LABEL,
       costCny: 0,
       secondsCharged: input.duration,

@@ -10,6 +10,9 @@ export const FORWARDED_REQUEST_HEADERS = [
   'x-forwarded-for',
   'x-request-id',
   'idempotency-key',
+  // 短视频播放器（Safari / AVPlayer / ExoPlayer）依赖 Range 才能拖动进度
+  'range',
+  'if-range',
   // 微信支付 V3 异步通知的平台签名
   'wechatpay-timestamp',
   'wechatpay-nonce',
@@ -21,7 +24,16 @@ export const FORWARDED_REQUEST_HEADERS = [
   'x-payment-signature',
 ];
 
-export const FORWARDED_RESPONSE_HEADERS = ['content-type', 'content-disposition', 'retry-after', 'cache-control', 'x-export-truncated'];
+export const FORWARDED_RESPONSE_HEADERS = [
+  'content-type',
+  'content-disposition',
+  'content-length',
+  'content-range',
+  'accept-ranges',
+  'retry-after',
+  'cache-control',
+  'x-export-truncated',
+];
 
 export function apiOrigin(): string {
   return (process.env.API_INTERNAL_URL || 'http://api:4000').replace(/\/$/, '');
