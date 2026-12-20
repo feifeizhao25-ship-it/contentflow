@@ -1,7 +1,8 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sniffMediaType } from '../../common/provenance/remote-media';
+import { loadOssConfig, signOssPut } from '../video/video-persist';
 
 export const MATERIAL_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 export const MATERIAL_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
@@ -30,12 +31,7 @@ export function materialStoreDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 export function ossConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(
-    String(env.ALIYUN_OSS_ACCESS_KEY_ID ?? '').trim()
-    && String(env.ALIYUN_OSS_ACCESS_KEY_SECRET ?? '').trim()
-    && String(env.ALIYUN_OSS_BUCKET ?? '').trim()
-    && String(env.ALIYUN_OSS_ENDPOINT ?? '').trim(),
-  );
+  return loadOssConfig(env) !== null;
 }
 
 export function inspectMaterialBuffer(buffer: Buffer): { mimeType: string; kind: 'image' | 'video' } {
@@ -73,31 +69,35 @@ export async function readLocalMaterial(file: string, env: NodeJS.ProcessEnv = p
   }
 }
 
-function ossHost(env: NodeJS.ProcessEnv): { host: string; bucket: string; endpoint: string } {
-  const bucket = String(env.ALIYUN_OSS_BUCKET ?? '').trim();
-  const endpoint = String(env.ALIYUN_OSS_ENDPOINT ?? '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
-  return { host: `${bucket}.${endpoint}`, bucket, endpoint };
-}
-
 async function putOss(buffer: Buffer, mimeType: string, env: NodeJS.ProcessEnv, fetchImpl: typeof fetch): Promise<StoredMaterialFile> {
-  const { host, bucket } = ossHost(env);
+  const oss = loadOssConfig(env);
+  if (!oss) throw new Error('对象存储未配置完整');
   const file = `${randomBytes(16).toString('hex')}.${EXT[mimeType]}`;
   const object = `materials/${file}`;
   const date = new Date().toUTCString();
-  const canonical = `PUT\n\n${mimeType}\n${date}\n/${bucket}/${object}`;
-  const signature = createHmac('sha1', String(env.ALIYUN_OSS_ACCESS_KEY_SECRET ?? '').trim()).update(canonical).digest('base64');
-  const keyId = String(env.ALIYUN_OSS_ACCESS_KEY_ID ?? '').trim();
-  const res = await fetchImpl(`https://${host}/${object}`, {
+  const contentMd5 = createHash('md5').update(buffer).digest('base64');
+  const signature = signOssPut({
+    secret: oss.accessKeySecret,
+    bucket: oss.bucket,
+    objectKey: object,
+    contentType: mimeType,
+    contentMd5,
+    date,
+  });
+  const res = await fetchImpl(`https://${oss.bucket}.${oss.endpoint}/${object}`, {
     method: 'PUT',
     headers: {
       Date: date,
       'Content-Type': mimeType,
-      Authorization: `OSS ${keyId}:${signature}`,
+      'Content-MD5': contentMd5,
+      'Content-Length': String(buffer.length),
+      'x-oss-object-acl': 'public-read',
+      Authorization: `OSS ${oss.accessKeyId}:${signature}`,
     },
     body: new Uint8Array(buffer),
   });
   if (!res.ok) throw new Error('对象存储上传失败，请稍后重试');
-  const publicBase = String(env.ALIYUN_OSS_PUBLIC_BASE ?? '').trim().replace(/\/+$/, '') || `https://${host}`;
+  const publicBase = String(env.ALIYUN_OSS_PUBLIC_BASE_URL || env.ALIYUN_OSS_PUBLIC_BASE || oss.publicBase).trim().replace(/\/+$/, '');
   return { file, mimeType, bytes: buffer.length, url: `${publicBase}/${object}`, storage: 'oss' };
 }
 

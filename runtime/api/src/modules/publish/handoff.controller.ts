@@ -15,7 +15,7 @@ function packFromKit(kit: {
   videos?: Array<{ id: string; durationSeconds: number; aspectRatio: string; posterUrl: string | null; videoUrl: string | null; aiGeneratedLabel: string; status: string }>;
 }) {
   const hashtags = sanitizeHashtags(kit.body.match(/#[^\s#]{1,30}/g) ?? []);
-  const videos = (kit.videos ?? []).filter((item) => item.videoUrl && /^(https:|data:video\/)/i.test(item.videoUrl));
+  const videos = (kit.videos ?? []).filter((item) => item.videoUrl && /^(https:|data:video\/|\/api\/v1\/video\/media\/)/i.test(item.videoUrl));
   return {
     platformName: kit.platformName,
     title: kit.title,

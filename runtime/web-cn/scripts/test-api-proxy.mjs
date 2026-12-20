@@ -62,6 +62,18 @@ check('payment signature headers, idempotency key and client address are forward
   }
 });
 
+check('video playback forwards Range and keeps 206 validators', () => {
+  const h = buildUpstreamHeaders(fakeRequest({ range: 'bytes=0-1', 'if-range': '"etag"' }));
+  assert.equal(h.get('range'), 'bytes=0-1');
+  assert.equal(h.get('if-range'), '"etag"');
+  const route = fs.readFileSync(path.join(ROOT, 'src/app/api/v1/[...path]/route.ts'), 'utf8');
+  assert.match(route, /export const HEAD = proxy/);
+  const proxy = fs.readFileSync(path.join(ROOT, 'src/lib/api-proxy.ts'), 'utf8');
+  for (const name of ['content-range', 'accept-ranges', 'content-length']) {
+    assert.match(proxy, new RegExp(name));
+  }
+});
+
 check('raw cookies and client-supplied Authorization are not forwarded', () => {
   const h = buildUpstreamHeaders(fakeRequest({ cookie: 'ff_token=a; other=b', authorization: 'Bearer forged', 'x-internal-secret': 'x' }));
   assert.equal(h.get('cookie'), null);

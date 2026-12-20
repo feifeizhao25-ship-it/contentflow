@@ -7,10 +7,14 @@ import { VIDEO_AI_LABEL, VIDEO_DURATION_MESSAGE, VIDEO_PAYMENT_NOTICE } from './
 
 const PROMPT = '一杯热茶放在木桌上，窗外是安静的下午';
 
-function setup(env: Record<string, string | undefined> = { NODE_ENV: 'test', AI_LOCAL_STUB: '1' }, fetchImpl?: typeof fetch) {
+function setup(
+  env: Record<string, string | undefined> = { NODE_ENV: 'test', AI_LOCAL_STUB: '1' },
+  fetchImpl?: typeof fetch,
+  persistImpl?: (url: string) => Promise<{ url: string; bytes: number; mimeType: string; storage: 'oss' | 'local' } | null>,
+) {
   const ledger = new MemoryVideoLedger();
   const now = new Date('2026-06-01T00:00:00.000Z');
-  const service = new VideoService(ledger, { env, fetchImpl, now: () => now });
+  const service = new VideoService(ledger, { env, fetchImpl, persistImpl, now: () => now });
   return { ledger, service, now };
 }
 
@@ -144,19 +148,88 @@ describe('≤20 秒视频单独计费', () => {
       }
       return { ok: true, json: async () => ({ file: { download_url: 'https://cdn.example.com/a.mp4' }, base_resp: { status_code: 0 } }) };
     });
+    const persistImpl = jest.fn(async (url: string) => {
+      expect(url).toBe('https://cdn.example.com/a.mp4');
+      return { url: 'https://app.example.cn/api/v1/video/media/' + 'ab'.repeat(16) + '.mp4', bytes: 2048, mimeType: 'video/mp4', storage: 'local' as const };
+    });
     const { service, ledger } = setup(
       { NODE_ENV: 'test', AI_LOCAL_STUB: '0', MINIMAX_CN_API_KEY: 'cn-key' },
       fetchImpl as unknown as typeof fetch,
+      persistImpl,
     );
     await buy(service, 'single_6s');
     const job = await service.generate('t', 'u', { durationSeconds: 6, confirmFee: true, prompt: PROMPT, platform: '公众号' });
     expect(job.status).toBe('completed');
     expect(job.provider).toBe('minimax');
     expect(job.aspectRatio).toBe('16:9');
-    expect(job.videoUrl).toBe('https://cdn.example.com/a.mp4');
+    expect(job.videoUrl).toBe('https://app.example.cn/api/v1/video/media/' + 'ab'.repeat(16) + '.mp4');
+    expect(job.videoBytes).toBe(2048);
+    expect(job.videoMime).toBe('video/mp4');
     expect(job.aiGeneratedLabel).toBe(VIDEO_AI_LABEL);
     expect(await ledger.todayVideoCostCny('t', new Date())).toBe(2);
     expect(fetchImpl).toHaveBeenCalled();
+    expect(persistImpl).toHaveBeenCalled();
+    expect(ledger.materials[0].url).toBe(job.videoUrl);
+  });
+
+  it('持久化失败时保留供应商地址，生成请求不崩溃', async () => {
+    const fetchImpl = jest.fn(async (url: string, init?: RequestInit) => {
+      const href = String(url);
+      if (init?.method === 'POST') return { ok: true, json: async () => ({ task_id: 'task-1', base_resp: { status_code: 0 } }) };
+      if (href.includes('/v1/query/video_generation')) {
+        return { ok: true, json: async () => ({ status: 'Success', file_id: 'file-1', base_resp: { status_code: 0 } }) };
+      }
+      return { ok: true, json: async () => ({ file: { download_url: 'https://cdn.example.com/a.mp4?auth_key=temp' }, base_resp: { status_code: 0 } }) };
+    });
+    const persistImpl = jest.fn(async () => null);
+    const { service } = setup(
+      { NODE_ENV: 'test', AI_LOCAL_STUB: '0', MINIMAX_CN_API_KEY: 'cn-key' },
+      fetchImpl as unknown as typeof fetch,
+      persistImpl,
+    );
+    await buy(service, 'single_6s');
+    const job = await service.generate('t', 'u', { durationSeconds: 6, confirmFee: true, prompt: PROMPT });
+    expect(job.status).toBe('completed');
+    expect(job.videoUrl).toBe('https://cdn.example.com/a.mp4?auth_key=temp');
+    expect(persistImpl).toHaveBeenCalled();
+  });
+
+  it('列出历史任务时把仍有效的临时外链改写成持久化地址', async () => {
+    const persistImpl = jest.fn(async () => ({
+      url: 'https://app.example.cn/api/v1/video/media/' + 'cd'.repeat(16) + '.mp4',
+      bytes: 1024,
+      mimeType: 'video/mp4',
+      storage: 'local' as const,
+    }));
+    const { service, ledger } = setup({ NODE_ENV: 'test', AI_LOCAL_STUB: '1' }, undefined, persistImpl);
+    await ledger.saveJob({
+      id: 'job-old',
+      tenantId: 't',
+      userId: 'u',
+      contentId: null,
+      platform: null,
+      prompt: PROMPT,
+      durationSeconds: 6,
+      aspectRatio: '9:16',
+      status: 'completed',
+      provider: 'minimax',
+      providerTaskId: 'task-old',
+      videoUrl: 'https://cdn.example.com/old.mp4?auth_key=temp',
+      posterUrl: null,
+      videoBytes: null,
+      videoMime: null,
+      aiGeneratedLabel: VIDEO_AI_LABEL,
+      costCny: 2,
+      secondsCharged: 6,
+      priceCny: 3.9,
+      errorMessage: null,
+      createdAt: '2026-06-01T00:00:00.000Z',
+      updatedAt: '2026-06-01T00:00:00.000Z',
+    });
+    await ledger.attachAsset((await ledger.job('t', 'job-old'))!);
+    const listed = await service.getJob('t', 'job-old');
+    expect(listed.videoUrl).toBe('https://app.example.cn/api/v1/video/media/' + 'cd'.repeat(16) + '.mp4');
+    expect(ledger.materials[0].url).toBe(listed.videoUrl);
   });
 
   it('价目标明不列入会员，最长 20 秒', () => {

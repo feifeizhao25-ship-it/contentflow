@@ -68,7 +68,7 @@
 | MINIMAX_API_KEY | 空 | 国内版 AI 封面（image-01）与朗读（speech-2.8）的共用密钥。空且未配 MINIMAX_CN_API_KEY = 未开通。只放服务器环境变量，不进仓库 |
 | MINIMAX_CN_API_KEY | 空 | 国内 MiniMax 密钥，优先于 MINIMAX_API_KEY。配了它即使没有 DASHSCOPE_API_KEY，封面和朗读也可开通 |
 | MATERIAL_STORE_DIR | /app/data/materials | 未配置阿里云 OSS 时，素材库文件落在这个目录 |
-| ALIYUN_OSS_ACCESS_KEY_ID 等 | 空 | 配齐 OSS 后素材优先上传对象存储；未配置则走本地落盘 |
+| ALIYUN_OSS_ACCESS_KEY_ID 等 | 空 | 与短视频持久化共用。配齐 OSS 后素材优先上传对象存储；未配置则走本地落盘 |
 | CN_IMAGE_PROVIDER / CN_TTS_PROVIDER | minimax | 设为 off 关闭 |
 | MINIMAX_TTS_VOICE | female-shaonv | 音色（草稿，待主人定） |
 | CN_VIDEO_PROVIDER | 空 | 待确认。compose 会传入 api-cn，但当前运行时代码没有读取它。工作室页的「视频生成服务尚未开通」是页面里的固定句子，不看这个变量 |
@@ -160,6 +160,11 @@
 | `FENFAXIA_BULK_MODEL` / `FENFAXIA_BULK_FALLBACK_MODEL` / `FENFAXIA_TITLE_MODEL` / `FENFAXIA_REVIEW_MODEL` | `ai.service.ts` | api-cn | 留空用代码里的模型 ID，不在 compose 里写死 |
 | `AI_MAX_CONCURRENT_PER_TENANT` | `ai-concurrency.interceptor.ts` | api-cn | 留空则每租户并发 2 |
 | `AUTH_THROTTLE_PER_MIN` | `auth.controller.ts` | api-cn | 留空则邮箱登录每分钟 30 次。合法范围 1–300 |
+| `MINIMAX_CN_API_KEY` | `minimax-video.ts` | api-cn | 国内短视频密钥。留空则生产环境不能生成 |
+| `VIDEO_STORE_DIR` | `video-persist.ts` | api-cn | 本地持久化目录。compose 默认 `/app/data/persisted-videos`，并挂 `video_cn_data` |
+| `VIDEO_PUBLIC_BASE_URL` / `MEDIA_PUBLIC_BASE_URL` | `video-persist.ts` | api-cn | 持久化视频的绝对地址前缀。compose 默认 `https://$CN_DOMAIN` |
+| `ALIYUN_OSS_ACCESS_KEY_ID` / `ALIYUN_OSS_ACCESS_KEY_SECRET` / `ALIYUN_OSS_BUCKET` / `ALIYUN_OSS_ENDPOINT` 或 `ALIYUN_OSS_REGION` | `video-persist.ts` | api-cn | 配齐后上传阿里云 OSS。缺一项则走本地目录。密钥只放服务器 |
+| `ALIYUN_OSS_PUBLIC_BASE_URL` / `ALIYUN_OSS_PREFIX` | `video-persist.ts` | api-cn | 可选。公开访问前缀与对象前缀，前缀默认 `videos` |
 
 ### 读了但没有透传空字符串
 

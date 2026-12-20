@@ -3,10 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../database/prisma.service';
 import { PrismaVideoLedger } from './video-ledger';
 import { VideoController } from './video.controller';
+import { VideoMediaController } from './video-media.controller';
 import { VideoService } from './video.service';
 
 @Module({
-  controllers: [VideoController],
+  controllers: [VideoController, VideoMediaController],
   providers: [
     {
       provide: VideoService,
@@ -25,6 +26,18 @@ import { VideoService } from './video.service';
             MINIMAX_VIDEO_API_BASE: read('MINIMAX_VIDEO_API_BASE'),
             MINIMAX_VIDEO_MODEL: read('MINIMAX_VIDEO_MODEL'),
             VIDEO_DAILY_COST_CAP_CNY: read('VIDEO_DAILY_COST_CAP_CNY'),
+            VIDEO_STORE_DIR: read('VIDEO_STORE_DIR'),
+            VIDEO_PUBLIC_BASE_URL: read('VIDEO_PUBLIC_BASE_URL'),
+            VIDEO_MAX_BYTES: read('VIDEO_MAX_BYTES'),
+            VIDEO_DOWNLOAD_TIMEOUT_MS: read('VIDEO_DOWNLOAD_TIMEOUT_MS'),
+            MEDIA_PUBLIC_BASE_URL: read('MEDIA_PUBLIC_BASE_URL'),
+            ALIYUN_OSS_ACCESS_KEY_ID: read('ALIYUN_OSS_ACCESS_KEY_ID'),
+            ALIYUN_OSS_ACCESS_KEY_SECRET: read('ALIYUN_OSS_ACCESS_KEY_SECRET'),
+            ALIYUN_OSS_BUCKET: read('ALIYUN_OSS_BUCKET'),
+            ALIYUN_OSS_ENDPOINT: read('ALIYUN_OSS_ENDPOINT'),
+            ALIYUN_OSS_REGION: read('ALIYUN_OSS_REGION'),
+            ALIYUN_OSS_PUBLIC_BASE_URL: read('ALIYUN_OSS_PUBLIC_BASE_URL'),
+            ALIYUN_OSS_PREFIX: read('ALIYUN_OSS_PREFIX'),
           },
         });
       },
