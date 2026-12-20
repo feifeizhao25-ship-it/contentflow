@@ -25,6 +25,9 @@ await check('labelAiGeneratedText：加在最前面、幂等、空内容只有�
   assert.equal(labelAiGeneratedText('正文'), `${AI_TEXT_LABEL}\n正文`);
   assert.equal(labelAiGeneratedText(labelAiGeneratedText('正文')), `${AI_TEXT_LABEL}\n正文`);
   assert.equal(labelAiGeneratedText('  '), AI_TEXT_LABEL);
+  const historical = `${AI_TEXT_LABEL}\n冬季久坐肩颈僵？办公室5分钟放松法\n\n${AI_TEXT_LABEL}\n正文`;
+  assert.equal(labelAiGeneratedText(historical).split(AI_TEXT_LABEL).length - 1, 1);
+  assert.equal(labelAiGeneratedText(historical).startsWith(AI_TEXT_LABEL), true);
 });
 
 await check('isAiGeneratedText：带标识或流程里做过标记都算 AI 生成', () => {

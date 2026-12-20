@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
+import '../../core/authenticated_media.dart';
 import 'drafts_view.dart';
 import 'package:contentflow_global/core/friendly_error.dart';
 
@@ -237,10 +238,10 @@ class AssetsScreen extends ConsumerWidget {
   Widget _buildAssetPreview(Asset asset) {
     switch (asset.type) {
       case AssetType.image:
-        return Image.network(
-          asset.thumbnail ?? asset.url,
+        return AppNetworkImage(
+          url: asset.thumbnail ?? asset.url,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
+          errorBuilder: (_) => Container(
             color: Colors.grey.shade200,
             child: const Icon(Icons.image, color: Colors.grey),
           ),
@@ -250,10 +251,10 @@ class AssetsScreen extends ConsumerWidget {
           fit: StackFit.expand,
           children: [
             asset.thumbnail != null
-                ? Image.network(
-                    asset.thumbnail!,
+                ? AppNetworkImage(
+                    url: asset.thumbnail!,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
+                    errorBuilder: (_) =>
                         Container(color: Colors.grey.shade200),
                   )
                 : Container(color: Colors.grey.shade200),

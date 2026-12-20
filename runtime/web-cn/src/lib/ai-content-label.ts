@@ -25,11 +25,23 @@ export const AI_MEDIA_METADATA_ARGS: string[] = [
  * 给 AI 生成的文本加显式标识（与 API 侧 labelAiGeneratedText 一致）。
  * 幂等：已带标识的内容不会重复添加；空内容只返回标识本身。
  */
+function stripAiLabels(text: string, label: string = AI_TEXT_LABEL): string {
+    return String(text ?? '').split(label).join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** 同一段正文里多次出现「【本内容由 AI 生成】」时，只保留文首一次。 */
+export function collapseDuplicateAiLabels(text: string, label: string = AI_TEXT_LABEL): string {
+    const source = String(text ?? '');
+    if (source.split(label).length - 1 < 2) return source;
+    const rest = stripAiLabels(source, label);
+    return rest.length > 0 ? `${label}\n${rest}` : label;
+}
+
 export function labelAiGeneratedText(content: string, label: string = AI_TEXT_LABEL): string {
-    let body = (content || '').trim();
-    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    body = body.replace(new RegExp(`(?:${escaped}\\s*){2,}`, 'g'), `${label}\n`).trim();
-    if (body.startsWith(label)) return body;
+    const raw = (content || '').trim();
+    const body = stripAiLabels(raw, label);
+    if (!raw.includes(label) && body.length === 0) return label;
+    if (!raw.includes(label)) return `${label}\n${body}`;
     return body.length > 0 ? `${label}\n${body}` : label;
 }
 

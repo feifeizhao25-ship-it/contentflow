@@ -10,6 +10,32 @@ export class MaterialsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  /** 本地素材文件是否属于当前工作区：本租户素材或本租户内容封面引用了该文件。 */
+  async fileAccess(tenantId: string, file: string): Promise<'ok' | 'forbidden' | 'missing'> {
+    const needle = `/materials/file/${file}`;
+    const ownedMaterial = await this.prisma.material.findFirst({
+      where: { tenant_id: tenantId, file_url: { contains: needle } },
+      select: { id: true },
+    });
+    if (ownedMaterial) return 'ok';
+    const ownedContent = await this.prisma.content?.findFirst?.({
+      where: { tenant_id: tenantId, cover_url: { contains: needle } },
+      select: { id: true },
+    });
+    if (ownedContent) return 'ok';
+    const otherMaterial = await this.prisma.material.findFirst({
+      where: { file_url: { contains: needle } },
+      select: { id: true },
+    });
+    if (otherMaterial) return 'forbidden';
+    const otherContent = await this.prisma.content?.findFirst?.({
+      where: { cover_url: { contains: needle } },
+      select: { id: true },
+    });
+    if (otherContent) return 'forbidden';
+    return 'missing';
+  }
+
   async getList(tenantId: string, type?: string) {
     const where: any = { tenant_id: tenantId };
     if (type) where.material_type = type;

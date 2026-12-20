@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Header,
   NotFoundException,
@@ -31,10 +32,15 @@ export class MaterialsController {
   }
 
   @Get('file/:file')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: '读取本地落盘的素材文件' })
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Cache-Control', 'private, max-age=86400')
-  async getFile(@Param('file') file: string, @Res() res: any) {
+  async getFile(@Request() req: any, @Param('file') file: string, @Res() res: any) {
+    const access = await this.materialsService.fileAccess(req.user.tenantId, file);
+    if (access === 'forbidden') throw new ForbiddenException('无权访问该素材');
+    if (access !== 'ok') throw new NotFoundException('素材不存在或已经失效');
     const media = await readLocalMaterial(file);
     if (!media) throw new NotFoundException('素材不存在或已经失效');
     res.setHeader('Content-Type', media.mimeType);

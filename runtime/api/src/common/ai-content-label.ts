@@ -19,6 +19,32 @@ export function aiTextLabel(env: NodeJS.ProcessEnv = process.env): string {
   return env.MARKET_REGION === 'global' ? AI_TEXT_LABEL_EN : AI_TEXT_LABEL;
 }
 
+const KNOWN_AI_LABELS = [AI_TEXT_LABEL, AI_TEXT_LABEL_EN] as const;
+
+function stripKnownAiLabels(text: string): string {
+  let body = String(text ?? '');
+  for (const mark of KNOWN_AI_LABELS) {
+    body = body.split(mark).join('');
+  }
+  return body.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function countKnownAiLabels(text: string): number {
+  return KNOWN_AI_LABELS.reduce((sum, mark) => sum + (String(text ?? '').split(mark).length - 1), 0);
+}
+
+/**
+ * 同一段正文里多次出现法定标识时，只保留文首一次。
+ * 中间夹标题、空行或其它正文也去掉后面的重复标识。
+ */
+export function collapseDuplicateAiLabels(text: string): string {
+  const source = String(text ?? '');
+  if (countKnownAiLabels(source) < 2) return source;
+  const leading = KNOWN_AI_LABELS.find((mark) => source.includes(mark)) ?? AI_TEXT_LABEL;
+  const rest = stripKnownAiLabels(source);
+  return rest.length > 0 ? `${leading}\n${rest}` : leading;
+}
+
 /** 隐式标识写入元数据时使用的生成方名称 */
 export const AI_GENERATOR_NAME = '分发侠';
 /** International edition product name (no Chinese in international payloads). */
@@ -28,14 +54,12 @@ export const AI_GENERATOR_NAME_EN = 'ContentFlow';
  * 给 AI 生成的文本加显式标识。幂等：已带标识的内容不会重复添加。
  */
 export function labelAiGeneratedText(content: string, label: string = aiTextLabel()): string {
-  let body = (content || '').trim();
-  for (const mark of [label, AI_TEXT_LABEL, AI_TEXT_LABEL_EN]) {
-    const escaped = mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    body = body.replace(new RegExp(`(?:${escaped}\\s*){2,}`, 'g'), `${mark}\n`).trim();
-  }
+  const raw = (content || '').trim();
+  const existing = [label, ...KNOWN_AI_LABELS].find((mark) => raw.includes(mark));
+  const keep = existing || label;
+  const body = stripKnownAiLabels(raw);
   // Idempotent across markets: content labelled in either language is not labelled twice.
-  if (body.startsWith(label) || body.startsWith(AI_TEXT_LABEL) || body.startsWith(AI_TEXT_LABEL_EN)) return body;
-  return body.length > 0 ? `${label}\n${body}` : label;
+  return body.length > 0 ? `${keep}\n${body}` : keep;
 }
 
 export interface AiMediaMetadata {

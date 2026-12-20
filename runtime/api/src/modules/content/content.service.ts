@@ -7,7 +7,7 @@ import {
   HttpException,
 } from "@nestjs/common";
 import { PrismaService } from "../../database/prisma.service";
-import { labelAiGeneratedText } from "../../common/ai-content-label";
+import { collapseDuplicateAiLabels, labelAiGeneratedText } from "../../common/ai-content-label";
 import { stripDomesticPlatformPrefix } from "../../common/platform-prefix";
 import { evaluateDomesticContent } from "../../common/domestic-content-compliance";
 import { normalizePaging } from "../../common/pagination";
@@ -101,9 +101,24 @@ export function assertEnglishDraft(value: unknown, field: string): void {
 
 const USER_TEXT_FIELDS = ["title", "summary", "body", "body_html", "category"] as const;
 
+const AI_LABEL_FIELDS = ["body", "body_html", "summary"] as const;
+
+/** 历史旧文里重复的「AI 生成」标识在读出时收成文首一次，不改库。 */
+export function presentAiLabels<T extends Record<string, unknown>>(content: T): T {
+  if (!content) return content;
+  const copy = { ...content } as Record<string, unknown>;
+  const source = copy.source;
+  for (const field of AI_LABEL_FIELDS) {
+    const value = copy[field];
+    if (typeof value !== "string" || !value) continue;
+    copy[field] = source === "ai" ? labelAiGeneratedText(value) : collapseDuplicateAiLabels(value);
+  }
+  return copy as T;
+}
+
 /** 旧的非英文草稿不让整页 502：跳过正文并标明，不删除原记录。 */
 export function presentGlobalContent<T extends Record<string, unknown>>(content: T): T {
-  if (!globalEdition() || !content) return content;
+  if (!globalEdition() || !content) return presentAiLabels(content);
   const copy = { ...content } as Record<string, unknown>;
   let skipped = false;
   for (const field of USER_TEXT_FIELDS) {
@@ -122,7 +137,7 @@ export function presentGlobalContent<T extends Record<string, unknown>>(content:
     copy.language_note = "This draft was skipped because it is not in English. It was not deleted.";
     if (!copy.title) copy.title = "Skipped non-English draft";
   }
-  return copy as T;
+  return presentAiLabels(copy as T);
 }
 const MAX_ASSET_URL = 500; // 与 cover_url 的长度上限一致
 const MAX_SCRIPT = 200_000; // 与 body 的长度上限一致
