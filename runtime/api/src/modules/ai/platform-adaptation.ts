@@ -36,6 +36,8 @@ const RULES: Record<string, { name: string; maxChars: number; maxTitle: number; 
   weixin: { name: '视频号', maxChars: 300, maxTitle: 50, tags: 3, style: '短文案配视频：先结论，口语化' },
   weibo: { name: '微博', maxChars: 2000, maxTitle: 50, tags: 3, style: '一段说清，话题标签放结尾' },
   zhihu: { name: '知乎', maxChars: 5000, maxTitle: 50, tags: 3, style: '先给结论再展开论证，段落完整' },
+  toutiao: { name: '头条号', maxChars: 2000, maxTitle: 30, tags: 3, style: '资讯口吻：标题点明利益，正文分段，结尾引导评论' },
+  baijiahao: { name: '百家号', maxChars: 2000, maxTitle: 40, tags: 3, style: '搜索友好：标题含主题词，正文小标题分节' },
 };
 /** 标题上限。国际版不套用国内字数。小红书 20，其余国内平台 50。 */
 export function platformTitleLimit(platform: string): number {
@@ -67,6 +69,8 @@ const PLATFORM_NAME: Record<string, RegExp> = {
   bilibili: /B站|哔哩哔哩|b站/i,
   weibo: /微博/,
   zhihu: /知乎/,
+  toutiao: /头条/,
+  baijiahao: /百家号/,
 };
 
 function cleanCandidateTitle(raw: string): string {
@@ -87,7 +91,7 @@ export function pickPlatformTitle(titles: readonly string[] | undefined, platfor
   }
   const cleaned = list.map((title) => cleanCandidateTitle(title)).filter(Boolean);
   if (!cleaned.length) return '';
-  const order = ['douyin', 'weixin', 'xhs', 'weibo', 'bilibili', 'zhihu', 'wechat_mp'];
+  const order = ['douyin', 'weixin', 'xhs', 'weibo', 'bilibili', 'zhihu', 'wechat_mp', 'toutiao', 'baijiahao'];
   const index = Math.max(0, order.indexOf(platform));
   return cleaned[index % cleaned.length];
 }

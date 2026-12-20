@@ -37,6 +37,8 @@ export const PLATFORM_IMAGE_SPECS: PlatformImageSpec[] = [
   { id: 'bilibili', aliases: ['bilibili'], name: 'B站', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版封面，主体突出', fill: '#1B3A6B', paper: '#F4F7FB' },
   { id: 'weibo', aliases: ['weibo'], name: '微博', aspectRatio: '1:1', width: 1024, height: 1024, size: '1024x1024', style: '方形卡片，一句话画面', fill: '#C45C26', paper: '#FFF6EE' },
   { id: 'zhihu', aliases: ['zhihu'], name: '知乎', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版题图，克制清楚', fill: '#174E7A', paper: '#F5F8FB' },
+  { id: 'toutiao', aliases: ['toutiao', 'jinritoutiao'], name: '头条号', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版资讯封面，标题区留白', fill: '#C0392B', paper: '#FDF6F4' },
+  { id: 'baijiahao', aliases: ['baijiahao', 'baijia'], name: '百家号', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版封面，主题清楚', fill: '#2C5F8A', paper: '#F4F8FB' },
 ];
 
 export interface PlatformImage {

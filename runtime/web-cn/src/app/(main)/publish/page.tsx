@@ -104,6 +104,8 @@ export default function PublishPage() {
             <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
             <ComplianceReviewNotice />
             <WechatTools />
+            <p className="text-sm"><a className="underline" href="/extension">下载并安装分发侠一键填单浏览器助手</a>，在已登录的发布页填入素材后由你亲自点击发布。</p>
+            <p className="text-sm"><a className="underline" href="/compliance">打开合规中心</a>，切换行业规则包、维护敏感词并导出合规档案。</p>
 
             <TaskFilterBar
                 value={filter}

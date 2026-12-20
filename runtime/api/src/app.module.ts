@@ -30,6 +30,8 @@ import { ContentModule } from './modules/content/content.module';
 // Account Module
 import { AccountModule } from './modules/account/account.module';
 import { WechatOpenModule } from './modules/wechat-open/wechat-open.module';
+import { ComplianceCenterModule } from './modules/compliance-center/compliance-center.module';
+import { ExtensionModule } from './modules/extension/extension.module';
 
 // Publish Module
 import { PublishModule } from './modules/publish/publish.module';
@@ -172,6 +174,8 @@ export function marketModulesFor(region: string | undefined) {
     ContentModule,
     AccountModule,
     WechatOpenModule,
+    ComplianceCenterModule,
+    ExtensionModule,
     PublishModule,
     BillingModule,
     VideoModule,

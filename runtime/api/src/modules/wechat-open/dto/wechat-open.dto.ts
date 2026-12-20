@@ -12,6 +12,23 @@ export class WechatBindDto {
   state!: string;
 }
 
+export class WechatCredentialDto {
+  @IsString()
+  @MinLength(8)
+  @MaxLength(40)
+  appId!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  appSecret!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  nickname?: string;
+}
+
 export class WechatDraftDto {
   @IsString()
   @MinLength(1)

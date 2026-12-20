@@ -50,6 +50,7 @@ export interface StoredWechatAccount {
   accessCipher: string | null;
   refreshCipher: string | null;
   expiresAt: number | null;
+  authType?: string | null;
 }
 
 export interface UpsertWechatAccount {
@@ -62,6 +63,7 @@ export interface UpsertWechatAccount {
   accessCipher: string;
   refreshCipher: string;
   expiresAt: number;
+  authType?: string;
 }
 
 export interface WechatContentSnapshot {
@@ -112,6 +114,7 @@ export interface PublicWechatAccount {
   accountType: string | null;
   authorizerAppId: string;
   status: string;
+  bindMethod: string;
 }
 
 export function toPublicAccount(row: StoredWechatAccount): PublicWechatAccount {
@@ -122,6 +125,7 @@ export function toPublicAccount(row: StoredWechatAccount): PublicWechatAccount {
     accountType: row.accountType,
     authorizerAppId: row.authorizerAppId,
     status: row.status,
+    bindMethod: row.authType === 'app_secret' ? '开发者凭证' : '扫码授权',
   };
 }
 
@@ -150,6 +154,9 @@ function wechatFail(body: { errcode?: number } | null | undefined, fallback: str
     61003: '公众号尚未授权给第三方平台，请重新扫码授权',
     61004: '微信开放平台 IP 白名单未包含本服务器',
     40164: '微信开放平台 IP 白名单未包含本服务器',
+    40013: '公众号应用编号不正确，请核对后重试',
+    40125: '公众号应用密钥不正确，请核对后重试',
+    40132: '公众号应用密钥不正确，请核对后重试',
     45009: '微信接口调用次数已达上限，请稍后再试',
     40007: '图片素材无效，请更换封面后重试',
     40113: '封面图片不符合公众号要求，请更换后重试',
@@ -275,10 +282,44 @@ export class WechatOpenPlatform {
     const accounts = (await this.ports.listAccounts(tenantId))
       .filter((row) => row.status !== 'deleted')
       .map(toPublicAccount);
+    const credentialBound = accounts.some((row) => row.bindMethod === '开发者凭证');
     let message = '';
-    if (!config.configured && !legacyReady) message = `${config.message}${WECHAT_OPEN_LEGACY_HINT}`;
-    else if (!config.configured) message = `${config.message}当前仍可使用已配置的单个公众号保存草稿或发布。`;
-    return { ok: true, configured: config.configured, legacyReady, message, accounts };
+    if (!config.configured && !legacyReady && !credentialBound) {
+      message = `${config.message}${WECHAT_OPEN_LEGACY_HINT}也可以填写该公众号的应用编号和应用密钥完成绑定。未配置时不会伪造成功。`;
+    } else if (!config.configured && !legacyReady && credentialBound) {
+      message = '已用开发者凭证绑定公众号，可以保存到官方草稿箱。第三方平台扫码授权尚未配置，不影响凭证绑定。';
+    } else if (!config.configured) message = `${config.message}当前仍可使用已配置的单个公众号保存草稿或发布。`;
+    return { ok: true, configured: config.configured || credentialBound || legacyReady, legacyReady, message, accounts };
+  }
+
+  async bindCredentials(tenantId: string, userId: string, appIdRaw: string, secretRaw: string, nicknameRaw?: string): Promise<WechatPass<{ account: PublicWechatAccount }> | WechatFail> {
+    const appId = String(appIdRaw ?? '').trim();
+    const secret = String(secretRaw ?? '').trim();
+    if (!/^wx[a-zA-Z0-9]{8,30}$/.test(appId)) return fail('请填写正确的公众号应用编号');
+    if (secret.length < 8 || secret.length > 128) return fail('请填写公众号应用密钥');
+    const token = await this.credentialToken(appId, secret);
+    if (!token.ok) return token;
+    const existing = await this.ports.findAccountByAppId(tenantId, appId);
+    if (!existing || existing.status === 'deleted') {
+      const quota = await this.ports.assertCanBind(tenantId);
+      if (!quota.ok) return quota;
+    }
+    const sealed = this.seal(secret);
+    if (!sealed.ok) return sealed;
+    const nickname = String(nicknameRaw ?? '').trim() || existing?.nickname || '未命名公众号';
+    const saved = await this.ports.upsertAccount({
+      tenantId,
+      userId,
+      authorizerAppId: appId,
+      nickname,
+      avatarUrl: existing?.avatarUrl ?? null,
+      accountType: existing?.accountType ?? '公众号',
+      accessCipher: sealed.cipher,
+      refreshCipher: '',
+      expiresAt: this.ports.now() + 7000_000,
+      authType: 'app_secret',
+    });
+    return { ok: true, account: toPublicAccount(saved) };
   }
 
   async createAuthUrl(tenantId: string, userId: string): Promise<WechatPass<{ configured: boolean; message: string; authUrl: string | null }>> {
@@ -462,20 +503,65 @@ export class WechatOpenPlatform {
     const wanted = String(accountId ?? '').trim();
     const config = readWechatOpenConfig(this.ports.env);
     if (wanted) {
-      if (!config.configured) return fail(config.message);
       const account = await this.ports.findAccount(tenantId, wanted);
-      if (!account || account.status === 'deleted') return fail('请选择已绑定的公众号');
+      if (!account || account.status === 'deleted') {
+        if (!config.configured) return fail(config.message);
+        return fail('请选择已绑定的公众号');
+      }
+      if (account.authType === 'app_secret') {
+        const token = await this.accountCredentialToken(account);
+        if (!token.ok) return token;
+        return { ok: true, token: token.token, accountId: account.id };
+      }
+      if (!config.configured) return fail(config.message);
       const token = await this.authorizerToken(config.credentials, account);
       if (!token.ok) return token;
       return { ok: true, token: token.token, accountId: account.id };
+    }
+    const bound = (await this.ports.listAccounts(tenantId)).filter((row) => row.status !== 'deleted');
+    const credential = bound.find((row) => row.authType === 'app_secret');
+    if (credential) {
+      const token = await this.accountCredentialToken(credential);
+      if (!token.ok) return token;
+      return { ok: true, token: token.token, accountId: credential.id };
     }
     if (legacyMpConfigured(this.ports.env)) {
       const token = await this.legacyToken();
       if (!token.ok) return token;
       return { ok: true, token: token.token, accountId: null };
     }
-    if (!config.configured) return fail(`${config.message}${WECHAT_OPEN_LEGACY_HINT}`);
+    if (bound.length === 1 && config.configured) {
+      const token = await this.authorizerToken(config.credentials, bound[0]);
+      if (!token.ok) return token;
+      return { ok: true, token: token.token, accountId: bound[0].id };
+    }
+    if (!config.configured) return fail(`${config.message}${WECHAT_OPEN_LEGACY_HINT}也可以填写该公众号的应用编号和应用密钥。`);
     return fail('请选择已绑定的公众号');
+  }
+
+  private async accountCredentialToken(account: StoredWechatAccount): Promise<WechatPass<{ token: string }> | WechatFail> {
+    if (!account.accessCipher) return fail('公众号开发者凭证已失效，请重新填写应用编号和应用密钥');
+    const opened = this.open(account.accessCipher);
+    if (!opened.ok) return fail('公众号开发者凭证无法读取，请重新填写应用编号和应用密钥');
+    return this.credentialToken(account.authorizerAppId, opened.plain);
+  }
+
+  private async credentialToken(appId: string, secret: string): Promise<WechatPass<{ token: string }> | WechatFail> {
+    const cacheKey = `wechat:mp:cred:${appId}`;
+    const cached = await this.ports.redis.get(cacheKey);
+    if (cached) return { ok: true, token: cached };
+    let json: { access_token?: string; expires_in?: number; errcode?: number } = {};
+    try {
+      const response = await this.ports.fetchImpl(`${API}/cgi-bin/token?grant_type=client_credential&appid=${encodeURIComponent(appId)}&secret=${encodeURIComponent(secret)}`);
+      json = await response.json();
+    } catch {
+      return fail('微信接口暂时不可用，请稍后重试');
+    }
+    const token = String(json.access_token ?? '').trim();
+    if (!token) return fail(wechatFail(json, '公众号凭证校验没有成功，请核对企业主体、认证状态和 IP 白名单') ?? '公众号凭证校验没有成功，请核对企业主体、认证状态和 IP 白名单');
+    const ttl = Math.max(60, Math.min(Number(json.expires_in ?? 7200), 7200) - 120);
+    await this.ports.redis.setex(cacheKey, ttl, token);
+    return { ok: true, token };
   }
 
   private async authorizerToken(creds: WechatOpenCredentials, account: StoredWechatAccount): Promise<WechatPass<{ token: string }> | WechatFail> {

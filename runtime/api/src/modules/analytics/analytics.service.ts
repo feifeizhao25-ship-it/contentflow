@@ -194,6 +194,10 @@ export class AnalyticsService {
       if (!Number.isInteger(n) || n < 0 || n > 1_000_000_000) throw new BadRequestException('请填写非负整数');
       return n;
     };
+    const completion = input.completionRate == null || input.completionRate === '' ? null : Number(input.completionRate);
+    if (completion != null && (!Number.isFinite(completion) || completion < 0 || completion > 100)) {
+      throw new BadRequestException('完播率请填写 0 到 100 的数字');
+    }
     const row = await this.prisma.contentStats.create({
       data: {
         publish_task_id: taskId,
@@ -203,6 +207,7 @@ export class AnalyticsService {
         saves: field('saves'),
         shares: field('shares'),
         followers_gained: field('followers'),
+        extra_metrics: completion == null ? {} : { completionRate: completion },
         source: 'user',
         recorded_at: new Date(),
       },
@@ -334,5 +339,119 @@ export class AnalyticsService {
   async weeklyPdf(tenantId: string, now: Date | number = Date.now(), lang: OverviewLang = 'zh') {
     const report = await this.weeklySheetsFor(tenantId, now, lang);
     return { filename: 'weekly-report.pdf', body: await buildPdf(report.sheets), truncated: report.truncated };
+  }
+
+  async importEngagementCsv(tenantId: string, csvRaw: unknown, userId?: string) {
+    const csv = String(csvRaw ?? '').replace(/^\uFEFF/, '').trim();
+    if (!csv) throw new BadRequestException('请粘贴或上传表格内容');
+    const lines = csv.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 2) throw new BadRequestException('表格至少需要表头和一行数据');
+    const header = lines[0].split(',').map((item) => item.trim());
+    const indexOf = (names: string[]) => header.findIndex((item) => names.includes(item));
+    const taskIdx = indexOf(['任务编号', 'taskId']);
+    if (taskIdx < 0) throw new BadRequestException('表格表头必须包含「任务编号」');
+    const col = {
+      views: indexOf(['阅读或播放', '阅读', '播放', 'views']),
+      likes: indexOf(['点赞', 'likes']),
+      comments: indexOf(['评论', 'comments']),
+      saves: indexOf(['收藏', 'saves']),
+      shares: indexOf(['分享', 'shares']),
+      completionRate: indexOf(['完播率', 'completionRate']),
+      followers: indexOf(['净增粉丝', 'followers']),
+      url: indexOf(['作品链接', '发布链接', 'url']),
+    };
+    const imported: string[] = [];
+    const failed: Array<{ line: number; reason: string }> = [];
+    for (let i = 1; i < lines.length; i += 1) {
+      const cells = lines[i].split(',').map((item) => item.trim());
+      const taskId = cells[taskIdx] ?? '';
+      try {
+        if (col.url >= 0 && cells[col.url]) {
+          await this.prisma.publishTask.updateMany({
+            where: { id: taskId, tenant_id: tenantId, status: { in: ['manual_done', 'published', 'manual_pending'] } },
+            data: { platform_post_url: cells[col.url] },
+          });
+        }
+        await this.recordUserEngagement(tenantId, taskId, {
+          views: col.views >= 0 ? cells[col.views] : 0,
+          likes: col.likes >= 0 ? cells[col.likes] : 0,
+          comments: col.comments >= 0 ? cells[col.comments] : 0,
+          saves: col.saves >= 0 ? cells[col.saves] : 0,
+          shares: col.shares >= 0 ? cells[col.shares] : 0,
+          followers: col.followers >= 0 ? cells[col.followers] : 0,
+          completionRate: col.completionRate >= 0 ? cells[col.completionRate] : '',
+        }, userId);
+        imported.push(taskId);
+      } catch (error) {
+        failed.push({ line: i + 1, reason: error instanceof Error ? error.message : '这一行没有导入成功' });
+      }
+    }
+    return { imported: imported.length, failed, notice: imported.length ? `已导入 ${imported.length} 条真实回填数据` : '没有导入任何数据' };
+  }
+
+  async roiBoard(tenantId: string) {
+    const rows = await this.prisma.contentStats.findMany({
+      where: { source: { in: ['user', 'wechat_mp'] }, publish_task: { tenant_id: tenantId } },
+      include: { publish_task: { include: { content: { select: { id: true, title: true } }, platform_content: { select: { platform: true } } } } },
+      orderBy: { recorded_at: 'desc' },
+      take: 500,
+    });
+    if (!rows.length) {
+      return {
+        available: false,
+        notice: '还没有回填的平台数据。请先在发布记录里填写作品链接，再录入或导入阅读、点赞等真实指标。',
+        platforms: [],
+        ranking: [],
+        hours: [],
+        tags: [],
+      };
+    }
+    const byPlatform = new Map<string, { platform: string; views: number; likes: number; comments: number; saves: number; shares: number; followers: number; posts: number }>();
+    const byContent = new Map<string, { contentId: string; title: string; views: number; likes: number; platforms: string[] }>();
+    const hours = new Map<number, { hour: number; views: number; posts: number }>();
+    for (const row of rows) {
+      const platform = row.publish_task.platform_content?.platform || '未标明平台';
+      const current = byPlatform.get(platform) ?? { platform, views: 0, likes: 0, comments: 0, saves: 0, shares: 0, followers: 0, posts: 0 };
+      current.views += row.views;
+      current.likes += row.likes;
+      current.comments += row.comments;
+      current.saves += row.saves;
+      current.shares += row.shares;
+      current.followers += row.followers_gained;
+      current.posts += 1;
+      byPlatform.set(platform, current);
+      const contentId = row.publish_task.content.id;
+      const content = byContent.get(contentId) ?? { contentId, title: row.publish_task.content.title || '未命名内容', views: 0, likes: 0, platforms: [] };
+      content.views += row.views;
+      content.likes += row.likes;
+      if (!content.platforms.includes(platform)) content.platforms.push(platform);
+      byContent.set(contentId, content);
+      const stamp = row.recorded_at || row.publish_task.completed_at || row.stat_time;
+      const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' }).format(stamp));
+      const bucket = hours.get(hour) ?? { hour, views: 0, posts: 0 };
+      bucket.views += row.views;
+      bucket.posts += 1;
+      hours.set(hour, bucket);
+    }
+    return {
+      available: true,
+      notice: '以下数字全部来自你回填或导入的真实指标。',
+      platforms: [...byPlatform.values()].sort((a, b) => b.views - a.views),
+      ranking: [...byContent.values()].sort((a, b) => b.views - a.views).slice(0, 20),
+      hours: [...hours.values()].sort((a, b) => a.hour - b.hour),
+      tags: [],
+    };
+  }
+
+  async nextTopics(tenantId: string) {
+    const board = await this.roiBoard(tenantId);
+    if (!board.available) {
+      return { available: false, notice: board.notice, topics: [] as Array<{ title: string; reason: string }> };
+    }
+    const topics = board.ranking.slice(0, 3).map((item, index) => ({
+      title: `${item.title}的后续选题 ${index + 1}`,
+      reason: `根据已回填数据，这篇在 ${item.platforms.join('、') || '已发布平台'} 的阅读或播放合计 ${item.views}，可围绕同一问题做下一篇。`,
+    }));
+    return { available: true, notice: '选题建议只根据已回填的真实数据整理，不会编造播放或涨粉。', topics };
   }
 }

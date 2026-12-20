@@ -153,7 +153,7 @@ describe('人工确认发布闭环', () => {
     expect(() => normalizeManualPostUrl('wechat_mp', 'https://mp.weixin.qq.com.evil.cn/s/abc')).toThrow();
     expect(() => normalizeManualPostUrl('xhs', 'https://user:pw@www.xiaohongshu.com/a')).toThrow();
     expect(normalizeManualPostUrl('xhs', '   ')).toBeNull();
-    expect(Object.keys(MANUAL_PLATFORMS)).toEqual(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu', 'wechat_mp']);
+    expect(Object.keys(MANUAL_PLATFORMS)).toEqual(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu', 'wechat_mp', 'toutiao', 'baijiahao']);
     expect(normalizeManualPostUrl('weibo', 'https://weibo.com/1/abc')).toContain('weibo.com');
     expect(normalizeManualPostUrl('douyin', 'https://www.douyin.com/video/1')).toContain('douyin.com');
     expect(() => normalizeManualPostUrl('douyin', 'https://www.bilibili.com/video/1')).toThrow();

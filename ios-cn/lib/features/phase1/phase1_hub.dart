@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/error_text.dart';
+
+import '../../core/providers.dart';
+import '../voice/voice.dart';
+
+class Phase1HubScreen extends ConsumerStatefulWidget {
+  const Phase1HubScreen({super.key});
+
+  @override
+  ConsumerState<Phase1HubScreen> createState() => _Phase1HubScreenState();
+}
+
+class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
+  final _appId = TextEditingController();
+  final _secret = TextEditingController();
+  final _rewrite = TextEditingController();
+  final _csv = TextEditingController(text: '任务编号,作品链接,阅读或播放,点赞,评论,收藏,分享,完播率,净增粉丝\n');
+  final _topic = TextEditingController();
+  String _notice = '';
+  Map<String, dynamic>? _roi;
+  Map<String, dynamic>? _topics;
+  Map<String, dynamic>? _preview;
+  Map<String, dynamic>? _board;
+  String _packId = 'general';
+  List<dynamic> _packs = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = ref.read(apiClientProvider);
+    try {
+      final pack = await api.getCompliancePack();
+      final roi = await api.getRoiBoard();
+      final topics = await api.getNextTopics();
+      if (!mounted) return;
+      setState(() {
+        _packId = '${pack['packId'] ?? 'general'}';
+        _packs = (pack['packs'] as List?) ?? const [];
+        _roi = roi;
+        _topics = topics;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _notice = friendlyError(error, fallback: '暂时无法读取工作台数据'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('分发与复盘')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_notice.isNotEmpty) Text(_notice, style: const TextStyle(color: Colors.orange)),
+          const Text('公众号开发者凭证', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('应用密钥加密保存，页面不会回显。校验失败会给出中文原因。'),
+          TextField(controller: _appId, decoration: const InputDecoration(labelText: '公众号应用编号')),
+          TextField(controller: _secret, obscureText: true, decoration: const InputDecoration(labelText: '公众号应用密钥')),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await ref.read(apiClientProvider).bindWechatCredentials(_appId.text.trim(), _secret.text.trim());
+                _secret.clear();
+                setState(() => _notice = '公众号凭证已校验并加密保存');
+              } catch (error) {
+                setState(() => _notice = friendlyError(error, fallback: '公众号凭证校验没有成功'));
+              }
+            },
+            child: const Text('校验并保存凭证'),
+          ),
+          const Divider(height: 32),
+          const Text('行业合规规则包', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final pack in _packs)
+                ChoiceChip(
+                  label: Text('${pack['name']}'),
+                  selected: _packId == pack['id'],
+                  onSelected: (_) async {
+                    await ref.read(apiClientProvider).setCompliancePack('${pack['id']}');
+                    setState(() => _packId = '${pack['id']}');
+                  },
+                ),
+            ],
+          ),
+          TextField(
+            controller: _rewrite,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: '待检查正文，可语音输入'),
+          ),
+          VoiceMicButton(controller: _rewrite, copy: voiceCopyZh),
+          SpeakButton(text: _rewrite.text, copy: voiceCopyZh, controlKey: 'voice-speak-rewrite'),
+          FilledButton(
+            onPressed: () async {
+              try {
+                final preview = await ref.read(apiClientProvider).previewComplianceRewrite(_rewrite.text);
+                setState(() => _preview = preview);
+              } catch (error) {
+                setState(() => _notice = friendlyError(error, fallback: '改写没有成功'));
+              }
+            },
+            child: const Text('一键合规改写'),
+          ),
+          if (_preview != null) ...[
+            Text('${_preview!['notice'] ?? ''}'),
+            Text('${_preview!['rewritten'] ?? ''}'),
+            SpeakButton(text: '${_preview!['rewritten'] ?? ''}', copy: voiceCopyZh, controlKey: 'voice-speak-rewritten'),
+            TextButton(
+              onPressed: () => setState(() => _rewrite.text = '${_preview!['rewritten'] ?? ''}'),
+              child: const Text('采纳改写'),
+            ),
+          ],
+          const Divider(height: 32),
+          const Text('跨平台回流', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text('${_roi?['notice'] ?? '正在读取回流数据'}'),
+          if (_roi?['available'] == true)
+            for (final row in (_roi?['platforms'] as List? ?? const []))
+              Text('${row['platform']}：阅读或播放 ${row['views']}，点赞 ${row['likes']}'),
+          Text('${_topics?['notice'] ?? ''}'),
+          if (_topics?['available'] == true)
+            for (final row in (_topics?['topics'] as List? ?? const []))
+              Text('${row['title']}：${row['reason']}'),
+          TextField(controller: _csv, maxLines: 4, decoration: const InputDecoration(labelText: '粘贴表格文本真实指标')),
+          FilledButton(
+            onPressed: () async {
+              try {
+                final result = await ref.read(apiClientProvider).importEngagementCsv(_csv.text);
+                setState(() => _notice = '${result['notice'] ?? '导入完成'}');
+                await _load();
+              } catch (error) {
+                setState(() => _notice = friendlyError(error, fallback: '导入没有成功'));
+              }
+            },
+            child: const Text('导入真实指标'),
+          ),
+          const Divider(height: 32),
+          const Text('多镜头分镜', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          TextField(controller: _topic, decoration: const InputDecoration(labelText: '分镜主题')),
+          VoiceMicButton(controller: _topic, copy: voiceCopyZh),
+          FilledButton(
+            onPressed: () async {
+              try {
+                final board = await ref.read(apiClientProvider).createStoryboard(_topic.text.trim(), 'douyin');
+                setState(() => _board = board);
+              } catch (error) {
+                setState(() => _notice = friendlyError(error, fallback: '分镜没有生成成功'));
+              }
+            },
+            child: const Text('生成分镜脚本'),
+          ),
+          if (_board != null)
+            for (final shot in (_board?['shots'] as List? ?? const []))
+              Card(
+                child: ListTile(
+                  title: Text('镜头 ${shot['index']} · ${shot['durationSeconds']} 秒'),
+                  subtitle: Text('画面：${shot['visual']}\n口播：${shot['voiceover']}\n字幕：${shot['subtitle']}'),
+                  trailing: SpeakButton(text: '${shot['voiceover'] ?? ''}', copy: voiceCopyZh, controlKey: 'voice-speak-shot-${shot['index']}'),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}

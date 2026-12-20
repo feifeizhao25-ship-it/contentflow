@@ -119,7 +119,7 @@
         "AI 图片 120 张/月",
         "朗读 6 万汉字/月",
         "30 创作点/月",
-        "5 秒 AI 视频按创作点计费，尚未开通",
+        "MiniMax 短视频按创作点计费，最长 20 秒",
         "成员1人"
       ],
       "quotas": {
@@ -393,15 +393,13 @@
     "quotas.monthlyVideos": {
       "label": "每月 AI 视频",
       "status": "coming_soon",
-      "note": "配额已写入套餐。视频服务未开通，界面显示即将上线。"
+      "note": "短视频按秒数单独计费，不按会员月条数扣减。"
     },
     "quotas.monthlyCreationPoints": {
       "label": "每月创作点",
       "status": "coming_soon",
-      "note": "点数已写入套餐。5 秒 AI 视频按点扣费，模型未配置时不能生成。"
+      "note": "点数已写入套餐。短视频按秒数单独计费，模型未配置时不能生成。"
     }
   },
-  "comingSoonFeatures": [
-    "5 秒 AI 视频按创作点计费，尚未开通"
-  ]
+  "comingSoonFeatures": []
 }

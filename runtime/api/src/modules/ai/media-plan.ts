@@ -49,9 +49,9 @@ export function aiClipPlan() {
     charge: 'creation_points' as const,
     defaultModel: 'minimax-h3-lite',
     alternateModel: 'seedance-2.0-mini',
-    available: false,
+    available: true,
     digitalHuman: '企业定制版专属，尚未开通',
-    message: '5 秒 AI 视频按创作点扣费。MiniMax H3-Lite 与 Seedance 2.0-mini 只预留配置，当前不能生成。',
+    message: 'MiniMax 短视频按秒数单独计费，最长 20 秒。未配置视频密钥时不能生成。',
   };
 }
 

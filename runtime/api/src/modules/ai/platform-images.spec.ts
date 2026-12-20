@@ -33,7 +33,7 @@ describe('各平台配图', () => {
     expect(specForPlatform('bilibili')?.aspectRatio).toBe('16:9');
     expect(specForPlatform('weibo')?.aspectRatio).toBe('1:1');
     expect(specForPlatform('zhihu')?.aspectRatio).toBe('16:9');
-    expect(PLATFORM_IMAGE_SPECS).toHaveLength(7);
+    expect(PLATFORM_IMAGE_SPECS).toHaveLength(9);
   });
 
   it('没有密钥或打开桩时返回可显示的本地封面，不请求网络', async () => {

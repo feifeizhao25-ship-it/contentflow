@@ -70,8 +70,26 @@ export class AnalyticsController {
 
   @Post('engagement')
   @ApiOperation({ summary: '回填已发布任务的互动数据，来源记为用户填写' })
-  recordEngagement(@Request() req: any, @Body() body: { taskId?: string; views?: number; likes?: number; comments?: number; saves?: number; shares?: number; followers?: number }) {
+  recordEngagement(@Request() req: any, @Body() body: { taskId?: string; views?: number; likes?: number; comments?: number; saves?: number; shares?: number; followers?: number; completionRate?: number }) {
     return this.analyticsService.recordUserEngagement(req.user.tenantId, String(body?.taskId ?? ''), body ?? {}, req.user.sub);
+  }
+
+  @Post('engagement/import-csv')
+  @ApiOperation({ summary: '批量导入已发布任务的真实互动指标' })
+  importCsv(@Request() req: any, @Body() body: { csv?: string }) {
+    return this.analyticsService.importEngagementCsv(req.user.tenantId, body?.csv, req.user.sub);
+  }
+
+  @Get('roi')
+  @ApiOperation({ summary: '跨平台回流看板。没有真实数据时返回空态' })
+  roi(@Request() req: any) {
+    return this.analyticsService.roiBoard(req.user.tenantId);
+  }
+
+  @Get('next-topics')
+  @ApiOperation({ summary: '基于真实回流数据的下一篇选题建议' })
+  nextTopics(@Request() req: any) {
+    return this.analyticsService.nextTopics(req.user.tenantId);
   }
 
   @Get('dashboard')

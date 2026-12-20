@@ -161,6 +161,7 @@ void main() {
     expect(find.byKey(const ValueKey('compliance-banner')), findsOneWidget);
     expect(find.text('规则库待人工复核，当前为保守模式'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('open-manual-schedule')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('open-manual-schedule')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

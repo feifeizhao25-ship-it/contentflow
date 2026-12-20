@@ -61,7 +61,7 @@ check('体验周不再出现具名人物，并保留演示数据标注', () => {
 });
 
 check('七个平台都有示意预览，超长正文可折叠，不补造话题', () => {
-  assert.deepEqual(PREVIEW_PLATFORMS.map((item) => item.name), ['小红书', '公众号', '微博', '抖音', '视频号', 'B站', '知乎']);
+  assert.deepEqual(PREVIEW_PLATFORMS.map((item) => item.name), ['小红书', '公众号', '微博', '抖音', '视频号', 'B站', '知乎', '头条号', '百家号']);
   const long = '甲'.repeat(200);
   const folded = foldPreview(long, previewPlatform('xhs').foldAt);
   assert.equal(folded.folded, true);

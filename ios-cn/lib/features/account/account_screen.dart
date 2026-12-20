@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
 import '../video/ai_short_video.dart';
+import '../phase1/phase1_hub.dart';
 import '../../core/error_text.dart';
 import 'package:flutter/services.dart';
 import '../../config/cn_config.dart';
@@ -105,6 +106,15 @@ class AccountScreen extends ConsumerWidget {
         ),
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.key, '连接设置', '平台授权在网页端完成'),
+        ),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(
+            context,
+            Icons.hub_outlined,
+            '分发与复盘',
+            '公众号凭证、合规规则包、数据回流和分镜',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Phase1HubScreen())),
+          ),
         ),
 
         SliverToBoxAdapter(child: _buildSectionTitle('设置')),

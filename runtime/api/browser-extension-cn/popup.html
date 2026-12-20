@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>分发侠填单助手</title>
+  <style>
+    body { font-family: "PingFang SC", "Noto Sans SC", sans-serif; width: 320px; margin: 0; padding: 12px; color: #18181b; }
+    h1 { font-size: 16px; margin: 0 0 8px; }
+    p { font-size: 12px; color: #52525b; line-height: 1.5; }
+    label { display: block; font-size: 12px; margin-top: 8px; }
+    input, textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; }
+    button { margin-top: 10px; width: 100%; padding: 8px; background: #4f46e5; color: #fff; border: 0; border-radius: 8px; }
+    #status { margin-top: 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>分发侠一键填单</h1>
+  <p>只填写当前已登录的发布页，不会替你点击发布，也不会读取平台密码。</p>
+  <label>标题<input id="title" /></label>
+  <label>正文<textarea id="body" rows="6"></textarea></label>
+  <label>话题标签<input id="tags" placeholder="多个标签用空格分开" /></label>
+  <label>封面提示<input id="cover" placeholder="例如：建议使用 3:4 封面" /></label>
+  <button id="fill">填入当前发布页</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
