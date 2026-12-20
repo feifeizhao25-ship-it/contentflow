@@ -32,6 +32,8 @@ export interface VideoJobRecord {
   providerTaskId: string | null;
   videoUrl: string | null;
   posterUrl: string | null;
+  videoBytes: number | null;
+  videoMime: string | null;
   aiGeneratedLabel: string;
   costCny: number;
   secondsCharged: number;
@@ -55,6 +57,7 @@ export interface VideoLedger {
   recordCost(entry: { tenantId: string; jobId: string; cny: number; model: string }): Promise<void>;
   contentOwned(tenantId: string, contentId: string): Promise<boolean>;
   attachAsset(job: VideoJobRecord): Promise<void>;
+  rewritePersistedUrl(job: VideoJobRecord, previousUrl: string): Promise<void>;
 }
 
 function iso(value: Date | string | null | undefined): string | null {
@@ -132,6 +135,12 @@ export class MemoryVideoLedger implements VideoLedger {
   async attachAsset(job: VideoJobRecord): Promise<void> {
     if (!job.videoUrl) return;
     this.materials.push({ tenantId: job.tenantId, url: job.videoUrl, poster: job.posterUrl, seconds: job.durationSeconds });
+  }
+
+  async rewritePersistedUrl(job: VideoJobRecord, previousUrl: string): Promise<void> {
+    for (const material of this.materials) {
+      if (material.tenantId === job.tenantId && material.url === previousUrl && job.videoUrl) material.url = job.videoUrl;
+    }
   }
 }
 
@@ -231,6 +240,8 @@ export class PrismaVideoLedger implements VideoLedger {
       provider_task_id: job.providerTaskId,
       video_url: job.videoUrl,
       poster_url: job.posterUrl,
+      video_bytes: job.videoBytes,
+      video_mime: job.videoMime,
       ai_generated_label: job.aiGeneratedLabel,
       cost_cny: job.costCny,
       seconds_charged: job.secondsCharged,
@@ -293,7 +304,8 @@ export class PrismaVideoLedger implements VideoLedger {
         name: `AI短视频 ${job.durationSeconds}秒`,
         description: VIDEO_AI_LABEL,
         file_url: job.videoUrl,
-        file_format: 'mp4',
+        file_size: job.videoBytes,
+        file_format: job.videoMime || 'mp4',
         duration_seconds: job.durationSeconds,
       },
     });
@@ -311,6 +323,25 @@ export class PrismaVideoLedger implements VideoLedger {
     });
   }
 
+  async rewritePersistedUrl(job: VideoJobRecord, previousUrl: string): Promise<void> {
+    if (!job.videoUrl || !previousUrl || previousUrl === job.videoUrl) return;
+    await this.prisma.material.updateMany({
+      where: { tenant_id: job.tenantId, file_url: previousUrl },
+      data: {
+        file_url: job.videoUrl,
+        file_size: job.videoBytes,
+        file_format: job.videoMime || 'mp4',
+      },
+    });
+    if (!job.contentId) return;
+    const content = await this.prisma.content.findFirst({ where: { id: job.contentId, tenant_id: job.tenantId } });
+    if (!content) return;
+    const media = Array.isArray(content.media_urls) ? [...(content.media_urls as unknown[])].map(String) : [];
+    const next = media.map((url) => (url === previousUrl ? job.videoUrl! : url));
+    if (!next.includes(job.videoUrl)) next.push(job.videoUrl);
+    await this.prisma.content.update({ where: { id: content.id }, data: { media_urls: next } });
+  }
+
   private toJob(row: {
     id: string;
     tenant_id: string;
@@ -325,6 +356,8 @@ export class PrismaVideoLedger implements VideoLedger {
     provider_task_id: string | null;
     video_url: string | null;
     poster_url: string | null;
+    video_bytes?: number | null;
+    video_mime?: string | null;
     ai_generated_label: string;
     cost_cny: number;
     seconds_charged: number;
@@ -347,6 +380,8 @@ export class PrismaVideoLedger implements VideoLedger {
       providerTaskId: row.provider_task_id,
       videoUrl: row.video_url,
       posterUrl: row.poster_url,
+      videoBytes: row.video_bytes ?? null,
+      videoMime: row.video_mime ?? null,
       aiGeneratedLabel: row.ai_generated_label,
       costCny: row.cost_cny,
       secondsCharged: row.seconds_charged,

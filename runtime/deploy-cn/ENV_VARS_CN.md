@@ -157,6 +157,11 @@
 | `FENFAXIA_BULK_MODEL` / `FENFAXIA_BULK_FALLBACK_MODEL` / `FENFAXIA_TITLE_MODEL` / `FENFAXIA_REVIEW_MODEL` | `ai.service.ts` | api-cn | 留空用代码里的模型 ID，不在 compose 里写死 |
 | `AI_MAX_CONCURRENT_PER_TENANT` | `ai-concurrency.interceptor.ts` | api-cn | 留空则每租户并发 2 |
 | `AUTH_THROTTLE_PER_MIN` | `auth.controller.ts` | api-cn | 留空则邮箱登录每分钟 30 次。合法范围 1–300 |
+| `MINIMAX_CN_API_KEY` | `minimax-video.ts` | api-cn | 国内短视频密钥。留空则生产环境不能生成 |
+| `VIDEO_STORE_DIR` | `video-persist.ts` | api-cn | 本地持久化目录。compose 默认 `/app/data/persisted-videos`，并挂 `video_cn_data` |
+| `VIDEO_PUBLIC_BASE_URL` / `MEDIA_PUBLIC_BASE_URL` | `video-persist.ts` | api-cn | 持久化视频的绝对地址前缀。compose 默认 `https://$CN_DOMAIN` |
+| `ALIYUN_OSS_ACCESS_KEY_ID` / `ALIYUN_OSS_ACCESS_KEY_SECRET` / `ALIYUN_OSS_BUCKET` / `ALIYUN_OSS_ENDPOINT` 或 `ALIYUN_OSS_REGION` | `video-persist.ts` | api-cn | 配齐后上传阿里云 OSS。缺一项则走本地目录。密钥只放服务器 |
+| `ALIYUN_OSS_PUBLIC_BASE_URL` / `ALIYUN_OSS_PREFIX` | `video-persist.ts` | api-cn | 可选。公开访问前缀与对象前缀，前缀默认 `videos` |
 
 ### 读了但没有透传空字符串
 

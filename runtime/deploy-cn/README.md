@@ -12,3 +12,4 @@
 8. 备份：`scripts/backup/backup.sh` 配到 cron（每天），备份文件放到境内对象存储；每月做一次恢复演练。
 9. 回滚：`scripts/rollback.sh` 或把 `IMAGE_TAG` 改回上一个版本后 `up -d`。
 10. 页脚六个备案位和三个客服渠道在 cn.env 填写后，要重新构建 web-cn 才会进页面。ICP 用 `CN_ICP_FILING`，其余五个备案位和客服邮箱、企业微信、热线用同名的 `NEXT_PUBLIC_*`。留空则页面显示「待填入」，不要在仓库里写备案号或客服信息。数据库默认连容器内 `postgres-cn`；改用阿里云 RDS 时在 cn.env 设置 `DATABASE_URL`。
+11. MiniMax 短视频生成完成后，api-cn 会拉取文件并持久化，不再把带 `auth_key` 的临时 CDN 地址写入素材库。未配置 `ALIYUN_OSS_*` 时写入 `video_cn_data` 卷，经 `/api/v1/video/media/` 提供，并支持 HTTP Range。配齐 OSS 密钥、Bucket 与 Endpoint/Region 后改传到阿里云 OSS。`MEDIA_PUBLIC_BASE_URL` 默认 `https://$CN_DOMAIN`。

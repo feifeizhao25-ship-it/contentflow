@@ -1544,6 +1544,8 @@ model VideoJob {
   provider_task_id   String?
   video_url          String?
   poster_url         String?
+  video_bytes        Int?
+  video_mime         String?
   ai_generated_label String
   cost_cny           Float    @default(0)
   seconds_charged    Int      @default(0)
