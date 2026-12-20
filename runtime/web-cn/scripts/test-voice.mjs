@@ -108,7 +108,7 @@ await check('内容库：桌面仍是表格，窄屏卡片上才朗读正文', (
   const page = read('src/app/(main)/contents/page.tsx');
   assert.match(page, /className="space-y-3 md:hidden"/);
   assert.match(page, /className="hidden md:block"/);
-  assert.match(page, /SpeakButton text=\{String\(record\.body\)\}/);
+  assert.match(page, /SpeakButton text=\{readableMarkdown\(String\(record\.body\)\)\}/);
   assert.match(page, /VoiceMicButton/);
   assert.doesNotMatch(page, /columns=\{columns\}[\s\S]{0,200}SpeakButton/);
 });
@@ -128,7 +128,7 @@ await check('朗读前去掉显式标识和 Markdown，不改调用方原文', (
   const studio = read('src/app/(main)/studio/page.tsx');
   const contents = read('src/app/(main)/contents/page.tsx');
   assert.match(studio, /SpeakButton text=\{script\}/);
-  assert.match(contents, /SpeakButton text=\{String\(record\.body\)\}/);
+  assert.match(contents, /SpeakButton text=\{readableMarkdown\(String\(record\.body\)\)\}/);
   assert.doesNotMatch(studio, /prepareSpeechText|stripExplicitAiLabel/);
   assert.match(read('src/components/voice/VoiceControls.tsx'), /prepareSpeechText\(text\)/);
 });
@@ -172,7 +172,28 @@ await check('没有中文语音时给出中文说明', () => {
   assert.equal(hasChineseVoice([{ lang: 'cmn-Hans-CN' }]), true);
   assert.match(voiceLabelsZh.notOpened, /朗读服务未开通/);
   assert.match(read('src/components/voice/VoiceControls.tsx'), /notOpened/);
-  assert.doesNotMatch(read('src/components/voice/VoiceControls.tsx'), /noChineseVoice/);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /speechSynthesis/);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /browserAvailable/);
+});
+
+await check('云端朗读失败时可以落到浏览器语音', async () => {
+  const client = fakeFetch({
+    '/api/v1/ai/tts': {
+      ok: false,
+      status: 503,
+      headers: { get: () => 'application/json' },
+      arrayBuffer: async () => new ArrayBuffer(0),
+      text: async () => JSON.stringify({ error: { message: '朗读服务未开通：管理员还没有配置语音服务密钥。' } }),
+    },
+  });
+  const plan = await resolveSpeechSource({
+    text: '台灯教程',
+    language: 'zh-CN',
+    routes: CN_TTS_ROUTES,
+    fetchImpl: client.fetchImpl,
+    browserAvailable: true,
+  });
+  assert.equal(plan.source, 'browser');
 });
 
 await check('麦克风在不支持或国内网络错误时停用并说明', () => {

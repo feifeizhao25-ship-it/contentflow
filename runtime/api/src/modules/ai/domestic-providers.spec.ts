@@ -157,6 +157,22 @@ describe('domestic image generation', () => {
     for (const [url] of calls) expect(String(url)).not.toContain('fal.');
   });
 
+  it('没有 DashScope 但有 MINIMAX_CN_API_KEY 时走 MiniMax 出图', async () => {
+    const png = Buffer.alloc(200, 1); png[0] = 0x89;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ base_resp: { status_code: 0 }, data: { image_base64: [png.toString('base64')] } }),
+    }) as jest.Mock;
+    const dir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'cn-img-'));
+    const svc = service({ MARKET_REGION: 'cn', DEEPSEEK_API_KEY: 'dk', MINIMAX_CN_API_KEY: 'cn-image', MEDIA_STORE_DIR: dir });
+    const result = await svc.generateImage({ prompt: '一杯咖啡', size: '1024x1024' });
+    expect(result.provider).toBe('minimax');
+    expect(result.url).toContain('/api/v1/ai/media/');
+    expect(String((global.fetch as jest.Mock).mock.calls[0][0])).toContain('/v1/image_generation');
+    expect(svc.imageGenerationConfigured()).toBe(true);
+    expect(svc.ttsStatus().enabled).toBe(true);
+  });
+
   it('explains which key is needed instead of calling abroad', async () => {
     global.fetch = jest.fn() as jest.Mock;
     const svc = service({ MARKET_REGION: 'cn', DEEPSEEK_API_KEY: 'dk', FAL_API_KEY: 'fal' });

@@ -114,10 +114,10 @@ export default function SettingsPage() {
         if (tenant) {
             tenantForm.setFieldsValue({
                 tenantName: tenant.name,
-                plan: tenant.plan,
+                plan: planView?.name?.includes('体验') ? 'pro' : tenant.plan,
             });
         }
-    }, [user, tenant, profileForm, tenantForm]);
+    }, [user, tenant, profileForm, tenantForm, planView]);
 
     // 套餐与用量：来自后端的工作区限额与用量（原来是写死的 2/5、450/1000 与 2024 年账单日）
     useEffect(() => {
@@ -366,11 +366,12 @@ export default function SettingsPage() {
                                 <Select disabled>
                                     <Option value="free">免费版</Option>
                                     <Option value="creator">创作者</Option>
-                                    <Option value="pro">专业版</Option>
+                                    <Option value="pro">{planView?.name === '专业版（体验中）' ? '专业版（体验中）' : '专业版'}</Option>
                                     <Option value="team">团队版</Option>
                                     <Option value="enterprise">商务版</Option>
                                 </Select>
                             </Form.Item>
+                            {planView?.name === '专业版（体验中）' ? <Text type="secondary">{planView.renewText}</Text> : null}
                             <Text type="secondary">团队名称暂不支持在线修改，如需变更请联系客服。</Text>
                         </Form>
                     </Card>

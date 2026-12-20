@@ -43,14 +43,29 @@ function collect(text: string, pattern: RegExp): string[] {
   return uniqueTerms([...text.matchAll(new RegExp(pattern.source, flags))].map((match) => match[0]));
 }
 
-/** 「第一天 / 第一步」不是排名承诺。只留下「长沙第一」这类排名说法。 */
+/** 「第一天 / 第一步 / 第一个」不是排名承诺。只留下「长沙第一」这类排名说法。 */
 function matchRankingFirst(text: string): string[] {
-  const skipAfter = /^(?:天|步|次|集|期|周|页|行|章|节|课|眼|口|手|站|线|批|轮|波|稿|版|代|声|人称|现场|时间|季度|要务|责任|印象)/;
+  const skipAfter = /^(?:天|步|次|集|期|周|页|行|章|节|课|眼|口|手|站|线|批|轮|波|稿|版|代|声|个|人称|现场|时间|季度|要务|责任|印象)/;
+  const sentenceBreak = /[。！？!?；;\n]/;
   const found: string[] = [];
   for (let index = text.indexOf('第一'); index >= 0; index = text.indexOf('第一', index + 2)) {
     if (skipAfter.test(text.slice(index + 2))) continue;
-    const start = Math.max(0, index - 8);
-    found.push(text.slice(start, index + 2));
+    let start = Math.max(0, index - 8);
+    const window = text.slice(start, index);
+    const breakAt = Math.max(
+      window.lastIndexOf('。'),
+      window.lastIndexOf('！'),
+      window.lastIndexOf('？'),
+      window.lastIndexOf('!'),
+      window.lastIndexOf('?'),
+      window.lastIndexOf('；'),
+      window.lastIndexOf(';'),
+      window.lastIndexOf('\n'),
+    );
+    if (breakAt >= 0) start = start + breakAt + 1;
+    const term = text.slice(start, index + 2).replace(/^[。！？!?；;\s]+/, '');
+    if (!term || sentenceBreak.test(term.slice(0, -2))) continue;
+    found.push(term);
   }
   return uniqueTerms(found);
 }

@@ -108,7 +108,14 @@ services:
       FENFAXIA_KLING_API_BASE: ${FENFAXIA_KLING_API_BASE:-}
       # 国内版 AI 封面与朗读（主人 2026-12-12 决定用 MiniMax）。没有密钥 = 未开通，界面给中文提示。
       MINIMAX_API_KEY: ${MINIMAX_API_KEY:-}
+      MINIMAX_CN_API_KEY: ${MINIMAX_CN_API_KEY:-}
       MINIMAX_API_BASE: ${MINIMAX_API_BASE:-}
+      MATERIAL_STORE_DIR: ${MATERIAL_STORE_DIR:-/app/data/materials}
+      ALIYUN_OSS_ACCESS_KEY_ID: ${ALIYUN_OSS_ACCESS_KEY_ID:-}
+      ALIYUN_OSS_ACCESS_KEY_SECRET: ${ALIYUN_OSS_ACCESS_KEY_SECRET:-}
+      ALIYUN_OSS_BUCKET: ${ALIYUN_OSS_BUCKET:-}
+      ALIYUN_OSS_ENDPOINT: ${ALIYUN_OSS_ENDPOINT:-}
+      ALIYUN_OSS_PUBLIC_BASE: ${ALIYUN_OSS_PUBLIC_BASE:-}
       MINIMAX_IMAGE_MODEL: ${MINIMAX_IMAGE_MODEL:-}
       MINIMAX_TTS_MODEL: ${MINIMAX_TTS_MODEL:-}
       CN_IMAGE_PROVIDER: ${CN_IMAGE_PROVIDER:-minimax}
@@ -223,6 +230,9 @@ services:
       AI_MAX_CONCURRENT_PER_TENANT: ${AI_MAX_CONCURRENT_PER_TENANT:-}
       AUTH_THROTTLE_PER_MIN: ${AUTH_THROTTLE_PER_MIN:-}
       ENABLE_API_DOCS: "false"
+    volumes:
+      - generated_media_cn:/app/data/generated-media
+      - materials_cn:/app/data/materials
     depends_on:
       postgres-cn: {condition: service_healthy}
       redis-cn: {condition: service_healthy}
@@ -381,6 +391,8 @@ volumes:
   redis_cn_data:
   postgres_int_data:
   redis_int_data:
+  generated_media_cn:
+  materials_cn:
   caddy_data:
   caddy_config:
 

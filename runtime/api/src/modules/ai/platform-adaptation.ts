@@ -228,7 +228,9 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   const want = Math.min(5, Math.max(rule.tags, rule.tags ? 3 : 0));
   // 先多取一些完整标签，滤掉违禁词后再按平台数量截断。不能先截断，否则违禁词会占掉名额。
   const structured = extractStructuredHashtags(rawBody, 8);
-  const keywords = keywordHashtags([topic, ...sentences.filter((sentence) => !isDanglingHeading(sentence) && !isOrphanFragment(sentence))].filter(Boolean).join('\n'), 8);
+  const topicTags = keywordHashtags(topic, 8);
+  const bodyTags = keywordHashtags(sentences.filter((sentence) => !isDanglingHeading(sentence) && !isOrphanFragment(sentence)).join('\n'), 8);
+  const keywords = [...topicTags, ...bodyTags.filter((tag) => !topicTags.includes(tag))];
   const picked = structured.length ? structured : keywords;
   const avoid = options.avoidTerms ?? [];
   // 国际版仍带 #AIGenerated（英文契约）。国内标签再过一遍禁用词和 avoidTerms。

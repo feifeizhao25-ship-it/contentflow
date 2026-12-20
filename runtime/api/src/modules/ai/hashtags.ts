@@ -18,11 +18,22 @@ function cleanToken(raw: string): string {
   return raw.replace(/^[#＃]+/, '').replace(/[#＃].*$/, '').trim();
 }
 
+/** 半句话、时间状语和虚词收尾的片段不能当话题。 */
+function looksLikeHalfSentence(part: string): boolean {
+  if (/[。！？!?，,；;：:]/.test(part)) return true;
+  if (/(一到|一吹|加上|以后|之后|的时候|起来|来说|而言)/.test(part)) return true;
+  if (/更容易|反而比|比夏天|比冬天/.test(part)) return true;
+  if (/^(冬天|夏天|春天|秋天|今天|明天|昨天)/.test(part) && [...part].length >= 4) return true;
+  if (/[的了着过]$/.test(part)) return true;
+  return false;
+}
+
 function acceptToken(raw: string, tags: string[], maxChars: number): void {
   const part = cleanToken(raw);
   const len = [...part].length;
   if (len < 2 || len > maxChars || TAG_STOP.has(part)) return;
   if (/这是一|脚本|草稿|标题/.test(part)) return;
+  if (looksLikeHalfSentence(part)) return;
   const tag = `#${part}`;
   if (!tags.includes(tag)) tags.push(tag);
 }

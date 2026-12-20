@@ -189,6 +189,10 @@ await check('套餐到期：账号用量显示已到期和生效上限，不再�
 await check('套餐与用量：免费版没有到期日，如实写「无账单」；缺数据时不编数字', () => {
   const plan = describePlan({ plan: 'free', plan_expires_at: null, limits: null, usage_stats: null });
   assert.equal(plan.name, '免费版');
+  const trial = describePlan({ plan: 'free', plan_expires_at: null, limits: null, usage_stats: null }, { plan: 'free', trial: true, trialExpiresAt: '2026-12-27T00:00:00.000Z' });
+  assert.equal(trial.name, '专业版（体验中）');
+  assert.equal(trial.statusText, '体验中');
+  assert.match(trial.renewText, /体验/);
   assert.match(plan.renewText, /无|不会/);
   assert.deepEqual(plan.usage, []);
 });
@@ -342,6 +346,8 @@ await check('内容库：版本历史和回滚接到后端；不再有点了必�
 await check('侧栏套餐卡读真实套餐（原来写死「免费版」）；顶栏不再显示积分', () => {
   assert.deepEqual(planBadge({ plan: 'pro', renewalDate: '2026-12-31T00:00:00.000Z' }), { name: '专业版', detail: '有效期至 2026年12月31日' });
   assert.equal(planBadge({ plan: 'free' }).name, '免费版');
+  assert.equal(planBadge({ plan: 'free', trial: true, trialExpiresAt: '2026-12-27T00:00:00.000Z' }).name, '专业版（体验中）');
+  assert.match(planBadge({ plan: 'free', trial: true, trialExpiresAt: '2026-12-27T00:00:00.000Z' }).detail, /体验至/);
   assert.equal(planBadge({ success: true, data: { plan: 'team' } }).name, '团队版');
   // 读不到时不猜档位
   assert.equal(planBadge(null).name, '我的套餐');

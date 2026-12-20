@@ -30,7 +30,7 @@ export function previewPlatform(id: string): PreviewPlatform {
 }
 
 export function stripPreviewMarkup(text: string): string {
-  return String(text ?? '').replace(/<[^>]+>/g, '');
+  return String(text ?? '').replace(/<[^>]+>/g, '').replace(/^#{1,6}\s+/gm, '');
 }
 
 export function foldPreview(text: string, limit: number): { folded: boolean; preview: string; full: string } {

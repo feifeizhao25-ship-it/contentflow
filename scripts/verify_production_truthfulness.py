@@ -59,7 +59,11 @@ require(
 )
 require(
     "runtime/api/src/modules/materials/materials.service.ts",
-    ("signed object-storage upload", "throw new BadRequestException"),
+    ("storeMaterialFile", "inspectMaterialBuffer", "throw new BadRequestException"),
+)
+require(
+    "runtime/api/src/modules/materials/material-store.ts",
+    ("ossConfigured", "putLocal", "只支持 JPG、PNG、WEBP 图片和 MP4、MOV 视频"),
 )
 # 团队邀请：原来的门禁要求「没有签名邀请投递就拒绝加人」。#118 起改为一次性邀请：只存令牌摘要、待接受、
 # 24 小时过期；默认邮件实现只记录不外发，所以接口只能回 delivery 'recorded' / 'link'，界面也写明没有发邮件。

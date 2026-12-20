@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { materialsFromContents } from '../ai/platform-images';
+import { inspectMaterialBuffer, storeMaterialFile } from './material-store';
 
 @Injectable()
 export class MaterialsService {
@@ -26,13 +27,35 @@ export class MaterialsService {
     }
   }
 
-  async upload(tenantId: string, data: any) {
-    // Production requires a signed object-storage upload before metadata can
-    // be trusted. Creating a database row alone would falsely report success.
-    void tenantId;
-    void data;
-    throw new BadRequestException(
-      '暂时不能上传文件。可以先把图片或视频链接写进正文。',
-    );
+  async upload(tenantId: string, userId: string, input: { buffer?: Buffer; name?: string; mimeType?: string }) {
+    const buffer = input.buffer;
+    if (!buffer || !buffer.length) {
+      throw new BadRequestException('没有收到文件内容，请重新选择图片或视频后再上传');
+    }
+    let inspected: { mimeType: string; kind: 'image' | 'video' };
+    try {
+      inspected = inspectMaterialBuffer(buffer);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : '文件类型或大小不符合要求');
+    }
+    let stored;
+    try {
+      stored = await storeMaterialFile(buffer);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : '文件没有保存成功，请稍后重试');
+    }
+    const name = String(input.name || '').trim().slice(0, 120) || (inspected.kind === 'video' ? '未命名视频' : '未命名图片');
+    return this.prisma.material.create({
+      data: {
+        tenant_id: tenantId,
+        created_by: userId,
+        material_type: inspected.kind,
+        name,
+        file_url: stored.url,
+        file_size: stored.bytes,
+        file_format: stored.mimeType,
+        tags: [],
+      },
+    });
   }
 }

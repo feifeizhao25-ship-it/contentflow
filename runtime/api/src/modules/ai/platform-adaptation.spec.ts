@@ -5,6 +5,7 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
   it('抖音压缩为口播长度且保留AI标识', () => {
     const v = adaptBodyForPlatform(body, 'douyin', '效率');
     expect(v.body).toContain('AI 生成'); expect(v.char_count).toBeLessThanOrEqual(320 + 20); expect(v.hashtags).toContain('#效率');
+    expect(v.hashtags.join('')).not.toMatch(/冬天一到|空调暖风一吹|久坐加上低温/);
     expect(v.title.length).toBeGreaterThan(0);
     expect(v.title).not.toMatch(/^(抖音|小红书|视频号|公众号|B站|微博|知乎)[:：]/);
   });
@@ -102,6 +103,9 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
       expect(sliced.map((tag) => tag.replace(/^#/, ''))).not.toContain(piece);
     }
     expect(sliced).toContain('#本店蜂蜜');
+    const shoulder = adaptBodyForPlatform('冬天一到，办公室的空调暖风一吹，肩颈反而比夏天更僵。久坐加上低温让肌肉更容易紧绷。', 'xhs', '冬季办公室久坐人群的肩颈放松小技巧');
+    expect(shoulder.hashtags.join(' ')).not.toMatch(/冬天一到|空调暖风一吹|久坐加上/);
+    expect(shoulder.hashtags.every((tag) => [...tag.replace(/^#/, '')].length <= 8)).toBe(true);
     const script = [
       'AI 生成：本文由人工智能生成',
       '这是一支面向成都写字楼周边上班族的午间短视频深度脚本草稿。',

@@ -10,7 +10,11 @@ describe('P1 下半规则', () => {
   it('markdown 导入保留标题和图片地址，不抓取页面', () => {
     const draft = draftFromImport('稿.md', { text: '# 导入标题\n正文\n![图](https://example.com/a.png)' });
     expect(draft).toMatchObject({ title: '导入标题' });
-    if ('body' in draft) expect(draft.body).toContain('https://example.com/a.png');
+    if ('body' in draft) {
+      expect(draft.body).toContain('https://example.com/a.png');
+      expect(draft.body).not.toMatch(/^#\s/m);
+      expect(draft.body).toContain('导入标题');
+    }
   });
 
   it('markdown 导入同时保留本地图片和网络图片', () => {

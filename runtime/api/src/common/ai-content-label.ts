@@ -28,7 +28,11 @@ export const AI_GENERATOR_NAME_EN = 'ContentFlow';
  * 给 AI 生成的文本加显式标识。幂等：已带标识的内容不会重复添加。
  */
 export function labelAiGeneratedText(content: string, label: string = aiTextLabel()): string {
-  const body = (content || '').trim();
+  let body = (content || '').trim();
+  for (const mark of [label, AI_TEXT_LABEL, AI_TEXT_LABEL_EN]) {
+    const escaped = mark.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    body = body.replace(new RegExp(`(?:${escaped}\\s*){2,}`, 'g'), `${mark}\n`).trim();
+  }
   // Idempotent across markets: content labelled in either language is not labelled twice.
   if (body.startsWith(label) || body.startsWith(AI_TEXT_LABEL) || body.startsWith(AI_TEXT_LABEL_EN)) return body;
   return body.length > 0 ? `${label}\n${body}` : label;

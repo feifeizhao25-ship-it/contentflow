@@ -1,6 +1,7 @@
 import { absoluteMedicalPrecheck } from './platform-images';
 import {
   AI_IMAGE_LABEL,
+  TEMPLATE_COVER_LABEL,
   PLATFORM_IMAGE_SPECS,
   coverCaption,
   coverGlyphBox,
@@ -48,12 +49,14 @@ describe('各平台配图', () => {
     expect(stub.images.map((image) => image.aspectRatio)).toEqual(['3:4', '9:16', '9:16', '16:9', '16:9', '1:1', '16:9']);
     for (const image of stub.images) {
       expect(image.url.startsWith('data:image/svg+xml')).toBe(true);
-      expect(image.aiGeneratedLabel).toBe(AI_IMAGE_LABEL);
+      expect(image.aiGeneratedLabel).toBe(TEMPLATE_COVER_LABEL);
+      expect(image.aiGeneratedLabel).not.toBe(AI_IMAGE_LABEL);
       const svg = decodeURIComponent(image.url);
       const visible = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]).join('');
       expect(visible).toContain(image.platformName);
-      expect(visible).toContain(AI_IMAGE_LABEL);
-      expect(visible.replaceAll(AI_IMAGE_LABEL, '').replaceAll(image.platformName, '')).not.toMatch(/[A-Za-z]{2,}/);
+      expect(visible).toContain(TEMPLATE_COVER_LABEL);
+      expect(visible).not.toContain(AI_IMAGE_LABEL);
+      expect(visible.replaceAll(TEMPLATE_COVER_LABEL, '').replaceAll(image.platformName, '')).not.toMatch(/[A-Za-z]{2,}/);
     }
     expect(stub.coverImageUrl).toBe(stub.images[0].url);
     const missing = resolveImageProvider({ MARKET_REGION: 'cn' });
@@ -179,7 +182,8 @@ describe('本地兜底封面排版', () => {
         expect(paintedBody === caption || paintedBody.endsWith('…')).toBe(true);
         const svg = decodeURIComponent(card);
         expect(svg).toContain(spec.name);
-        expect(svg).toContain(AI_IMAGE_LABEL);
+        expect(svg).toContain(TEMPLATE_COVER_LABEL);
+        expect(svg).not.toContain(AI_IMAGE_LABEL);
       }
     }
   });

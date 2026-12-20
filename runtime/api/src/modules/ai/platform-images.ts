@@ -10,6 +10,8 @@ import { DOMESTIC_IMAGE_MODEL_PRICES } from './model-pricing';
 import { buildMinimaxImageBody, parseMinimaxImage, MinimaxError } from './minimax-provider';
 
 export const AI_IMAGE_LABEL = '本配图由 AI 生成';
+/** 叠字模板封面没有调用图片模型，不能标成 AI 配图。 */
+export const TEMPLATE_COVER_LABEL = '模板封面';
 export const MINIMAX_IMAGE_BASE = 'https://api.minimaxi.com';
 export const DEFAULT_IMAGE_DAILY_CAP_CNY = 5;
 
@@ -43,7 +45,7 @@ export interface PlatformImage {
   aspectRatio: string;
   prompt: string;
   url: string;
-  aiGeneratedLabel: typeof AI_IMAGE_LABEL;
+  aiGeneratedLabel: string;
   source: 'minimax' | 'local';
   blocked?: boolean;
   blockReason?: string;
@@ -237,7 +239,7 @@ export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): Cov
   let bodySize = Math.min(36, Math.max(18, Math.round(short * 0.042)));
   titleSize = shrinkToWidth(spec.name, titleSize, maxWidth, 20);
   labelSize = shrinkToWidth(subtitle, labelSize, maxWidth, 13);
-  labelSize = Math.min(labelSize, shrinkToWidth(AI_IMAGE_LABEL, labelSize, maxWidth, 13));
+  labelSize = Math.min(labelSize, shrinkToWidth(TEMPLATE_COVER_LABEL, labelSize, maxWidth, 13));
 
   const place = (title: number, label: number, body: number): CoverLayout => {
     const lines = splitCaptionLines(caption, body, maxWidth);
@@ -258,7 +260,7 @@ export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): Cov
       runs.push({ text: line, x, y, fontSize: body, fill: '#243028' });
       top = y + body * COVER_DESCENT + gap;
     }
-    runs.push({ text: AI_IMAGE_LABEL, x, y: labelY, fontSize: label, fill: spec.fill });
+    runs.push({ text: TEMPLATE_COVER_LABEL, x, y: labelY, fontSize: label, fill: spec.fill });
     return { width: spec.width, height: spec.height, pad, runs };
   };
 
@@ -317,7 +319,7 @@ function localImage(spec: PlatformImageSpec, platform: string, topic: string, ex
     aspectRatio: spec.aspectRatio,
     prompt: buildImagePrompt(spec, topic),
     url: extra?.blocked ? '' : localPlatformCard(spec, topic),
-    aiGeneratedLabel: AI_IMAGE_LABEL,
+    aiGeneratedLabel: TEMPLATE_COVER_LABEL,
     source: 'local',
     blocked: extra?.blocked,
     blockReason: extra?.blockReason,
@@ -445,7 +447,7 @@ export function materialsFromContents(rows: Array<{ id?: string; title?: string 
         created_at: row.created_at ?? new Date().toISOString(),
         platform: item.platform,
         aspect_ratio: item.aspectRatio,
-        ai_generated_label: typeof item.aiGeneratedLabel === 'string' ? item.aiGeneratedLabel : AI_IMAGE_LABEL,
+        ai_generated_label: typeof item.aiGeneratedLabel === 'string' ? item.aiGeneratedLabel : '',
       });
     }
     if (!added && typeof row.cover_url === 'string' && row.cover_url) {
@@ -455,7 +457,7 @@ export function materialsFromContents(rows: Array<{ id?: string; title?: string 
         file_url: row.cover_url,
         name: row.title || '封面',
         created_at: row.created_at ?? new Date().toISOString(),
-        ai_generated_label: AI_IMAGE_LABEL,
+        ai_generated_label: '',
       });
     }
   }
