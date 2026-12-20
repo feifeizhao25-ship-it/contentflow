@@ -31,10 +31,10 @@ export class StoryboardService {
     return { shots: buildStoryboardShots(input.topic, input.body), engine: 'fallback' };
   }
 
-  async create(tenantId: string, userId: string, input: { topic?: string; body?: string; platform?: string; contentId?: string }) {
-    const topic = String(input.topic ?? '').trim();
+  async create(tenantId: string, userId: string, input: { topic?: string; title?: string; body?: string; content?: string; sourceText?: string; platform?: string; contentId?: string }) {
+    const topic = String(input.topic || input.title || '').trim();
     if (!topic) throw new BadRequestException('请填写分镜主题');
-    let body = String(input.body ?? '').trim();
+    let body = String(input.body || input.content || input.sourceText || '').trim();
     if (!body && input.contentId) {
       const content = await this.prisma.content.findFirst({ where: { id: String(input.contentId), tenant_id: tenantId }, select: { body: true, title: true } });
       body = String(content?.body || content?.title || '');

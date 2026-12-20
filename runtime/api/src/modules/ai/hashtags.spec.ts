@@ -23,4 +23,11 @@ describe('话题标签去掉半句话残片', () => {
     expect(extracted).toEqual(['#冬季养生']);
     expect(extracted.join('')).not.toMatch(/手脚总是凉|想喝点热|肩颈很容易|不知不觉中变/);
   });
+
+  it('拒绝口语半句话题，保留 2 到 8 字名词短语', () => {
+    const rejected = ['#又不想太麻烦', '#下午三四点那种', '#脖子不是自己', '#手脚总是凉', '#想喝点热', '#肩颈很容易', '#不知不觉中变'];
+    expect(sanitizeHashtags(rejected)).toEqual([]);
+    expect(sanitizeHashtags(['#冬季养生', '#护颈指南', '#职场健康'])).toEqual(['#冬季养生', '#护颈指南', '#职场健康']);
+    expect(sanitizeHashtags(['#又不想太麻烦', '#冬季养生', '#下午三四点那种', '#护颈指南'])).toEqual(['#冬季养生', '#护颈指南']);
+  });
 });

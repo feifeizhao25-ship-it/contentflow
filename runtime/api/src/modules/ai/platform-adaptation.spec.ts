@@ -5,7 +5,7 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
   it('抖音压缩为口播长度且保留AI标识', () => {
     const v = adaptBodyForPlatform(body, 'douyin', '效率');
     expect(v.body).toContain('AI 生成'); expect(v.char_count).toBeLessThanOrEqual(320 + 20); expect(v.hashtags).toContain('#效率');
-    expect(v.hashtags.join('')).not.toMatch(/冬天一到|空调暖风一吹|久坐加上低温/);
+    expect(v.hashtags.join('')).not.toMatch(/冬天一到|空调暖风一吹|久坐加上低温|又不想太麻烦|下午三四点那种|脖子不是自己/);
     expect(v.title.length).toBeGreaterThan(0);
     expect(v.title).not.toMatch(/^(抖音|小红书|视频号|公众号|B站|微博|知乎)[:：]/);
   });
@@ -129,7 +129,8 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
       expect(variant.body).toContain('你中午一般怎么吃？');
       if (variant.body.includes('旁边有单人座位')) expect(variant.body).toContain('汤面十分钟能取');
       expect(variant.body.endsWith('旁边有单人座位；')).toBe(false);
-      expect(variant.hashtags.join('')).not.toMatch(/全网最低|国家级|包治百病|午间/);
+      expect(variant.hashtags.join('')).not.toMatch(/全网最低|国家级|包治百病|午间|又不想太麻烦|下午三四点那种|脖子不是自己/);
+      expect(variant.hashtags.every((tag) => !/不想|不是|自己|那种|三四点/.test(tag))).toBe(true);
       expect(variant.hashtags).toContain('#蜂蜜');
       expect(variant.hashtags).toContain('#成都打工人');
       expect(variant.hashtags.every((tag) => [...tag.replace(/^#/, '')].length <= 8)).toBe(true);

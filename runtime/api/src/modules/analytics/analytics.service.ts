@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { AIService } from '../ai/ai.service';
 import { textRewriteConfigured } from '../ai/compliance-fix';
+import { canonicalPlatform } from '../../common/platform-canonical';
 import { platformLabelZh } from '../../common/platform-label';
 import {
   AI_TYPE_TEXT,
@@ -428,7 +429,7 @@ export class AnalyticsService {
     const byContent = new Map<string, { contentId: string; title: string; views: number; likes: number; platforms: string[]; platformNames: string[] }>();
     const hours = new Map<number, { hour: number; views: number; posts: number }>();
     for (const row of uniqueRows) {
-      const platform = row.publish_task.platform_content?.platform || '未标明平台';
+      const platform = canonicalPlatform(row.publish_task.platform_content?.platform) || row.publish_task.platform_content?.platform || '未标明平台';
       const current = byPlatform.get(platform) ?? { platform, platformName: platformLabelZh(platform), views: 0, likes: 0, comments: 0, saves: 0, shares: 0, followers: 0, posts: 0, engagementRate: 0 };
       current.views += row.views;
       current.likes += row.likes;

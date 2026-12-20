@@ -362,9 +362,17 @@ class ApiClient {
     return _handle(() => _dio.post('/compliance-center/rewrite-preview', data: {'text': text}), (payload) => _extractMap(payload));
   }
 
-  Future<Map<String, dynamic>> createStoryboard(String topic, String platform) {
+  Future<Map<String, dynamic>> createStoryboard(String topic, String platform, {String body = '', String? contentId}) {
     return _handle(
-      () => _dio.post('/video/storyboards', data: {'topic': topic, 'platform': platform}),
+      () => _dio.post('/video/storyboards', data: {
+        'topic': topic,
+        'title': topic,
+        'platform': platform,
+        'body': body,
+        'content': body,
+        'sourceText': body,
+        if (contentId != null && contentId.isNotEmpty) 'contentId': contentId,
+      }),
       (payload) => _extractMap(payload),
     );
   }

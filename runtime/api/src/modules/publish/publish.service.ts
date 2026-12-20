@@ -10,6 +10,7 @@ import { isRealNameRequiredForPublish } from '../auth/real-name/real-name.verifi
 import { labelAiGeneratedText, aiTextLabel, aigcProviderCode } from '../../common/ai-content-label';
 import { markdownToPlainText } from '../../common/plain-markdown';
 import { domesticExplicitLabelBlock } from '../ai/compliance/rules/domestic-explicit-label';
+import { canonicalPlatform } from '../../common/platform-canonical';
 import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normalizeManualPostUrl } from './manual-publish';
 import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
@@ -150,9 +151,10 @@ export class PublishService {
         let platformContentId: string | undefined;
         const snapshot = snapshots.get(account.id);
         if (snapshot) {
+          const platform = canonicalPlatform(account.platform) || account.platform;
           const platformContent = await this.prisma.platformContent.upsert({
-            where: { content_id_platform: { content_id: content.id, platform: account.platform } },
-            create: { content_id: content.id, platform: account.platform, title: content.title, body: snapshot, cover_url: content.cover_url },
+            where: { content_id_platform: { content_id: content.id, platform } },
+            create: { content_id: content.id, platform, title: content.title, body: snapshot, cover_url: content.cover_url },
             update: { title: content.title, body: snapshot, cover_url: content.cover_url },
           });
           platformContentId = platformContent.id;
@@ -352,7 +354,7 @@ export class PublishService {
   }
 
   async createManualTasks(tenantId: string, userId: string, data: { contentId: string; platforms: string[]; scheduledAt?: Date; riskAcknowledged?: boolean }) {
-    const platforms = [...new Set(data.platforms || [])];
+    const platforms = [...new Set((data.platforms || []).map((item) => canonicalPlatform(item) || item))];
     if (!platforms.length) throw new BadRequestException('请至少选择一个平台');
     const unsupported = platforms.filter((p) => !isManualPlatform(p));
     if (unsupported.length) throw new BadRequestException('人工确认发布支持抖音、小红书、B站、视频号、微博、知乎、公众号、头条号、百家号。这里只创建人工确认任务，不会一键自动发布');
@@ -400,7 +402,7 @@ export class PublishService {
       // 批2/批3：按平台改写后的正文快照（抖音/B站也是人工确认发布，不是自动发布）
       const platformContent = await this.prisma.platformContent.upsert({
         where: { content_id_platform: { content_id: content.id, platform } },
-        create: { content_id: content.id, platform, title, body: snapshot, cover_url: content.cover_url },
+        create: { content_id: content.id, platform: canonicalPlatform(platform) || platform, title, body: snapshot, cover_url: content.cover_url },
         update: { title, body: snapshot, cover_url: content.cover_url },
       });
       tasks.push(await this.prisma.publishTask.create({
@@ -738,7 +740,7 @@ export class PublishService {
 
   async createPlaceholder(tenantId: string, userId: string, input: { title?: string; platform?: string; scheduledAt?: string; accountId?: string }) {
     const title = String(input.title ?? '').trim().slice(0, 80);
-    const platform = String(input.platform ?? '').trim();
+    const platform = canonicalPlatform(String(input.platform ?? '').trim()) || String(input.platform ?? '').trim();
     const accountId = String(input.accountId ?? '').trim();
     const at = new Date(String(input.scheduledAt ?? ''));
     if (!title) throw new BadRequestException('请填写占位标题');

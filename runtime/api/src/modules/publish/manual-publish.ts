@@ -5,6 +5,8 @@
  * 抖音、小红书、B站、视频号、微博、知乎都不接自动发布：复制素材后打开官方发布页，用户自己点发布。
  * 微博不接接口。不要宣传一次代发到全部平台。
  */
+import { canonicalPlatform } from '../../common/platform-canonical';
+
 export const MANUAL_PLATFORMS: Record<string, { name: string; hosts: readonly string[]; publishUrl: string; guide: string }> = {
   douyin: {
     name: '抖音',
@@ -80,7 +82,8 @@ export const MANUAL_PENDING = 'manual_pending';
 export const MANUAL_DONE = 'manual_done';
 
 export function isManualPlatform(platform: string): boolean {
-  return Object.prototype.hasOwnProperty.call(MANUAL_PLATFORMS, platform);
+  const key = canonicalPlatform(platform);
+  return Object.prototype.hasOwnProperty.call(MANUAL_PLATFORMS, key);
 }
 
 /**
