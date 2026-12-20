@@ -33,7 +33,7 @@ COPY --chown=app:app package.json ./
 COPY --chown=app:app docker-entrypoint.sh ./
 RUN chmod +x docker-entrypoint.sh
 # Signed generated media is written here (MEDIA_STORE_DIR). Mount a volume / shared disk in production.
-RUN mkdir -p /app/data/generated-media /app/data/persisted-videos && chown app:app /app/data/generated-media /app/data/persisted-videos
+RUN mkdir -p /app/data/generated-media /app/data/materials /app/data/persisted-videos && chown app:app /app/data/generated-media /app/data/materials /app/data/persisted-videos
 USER app
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:4000/health/ready >/dev/null || exit 1

@@ -136,6 +136,14 @@ describe('COMPLIANCE_CANDIDATE_RULES=preview 时只作需复核', () => {
     });
   });
 
+  it('跨句的「第一个」和「第一步」不会被候选规则标成需复核', () => {
+    process.env.COMPLIANCE_CANDIDATE_RULES = 'preview';
+    const text = '需要的是让僵住的区域重新活动起来。第一个是“下巴后收”。';
+    const hit = evaluateDomesticContent(text, { candidatePreview: true }).hits.find((item) => item.ruleId === 'CN-CAND-ABSOLUTE-CLAIM');
+    expect(hit?.matchedTerms.join('|') ?? '').not.toContain('新活动起来。第一');
+    expect(hit?.matchedTerms.join('|') ?? '').not.toContain('第一个');
+  });
+
   it('普通说法和「第一步」不会被候选规则标成需复核', () => {
     for (const text of ['今天分享一个周末早餐搭配', '第一步：先洗手', '10个技巧', '分享三条团队协作的最佳实践']) {
       const result = evaluateDomesticContent(text, { candidatePreview: true });

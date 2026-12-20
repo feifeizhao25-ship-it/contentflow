@@ -26,7 +26,9 @@ export const AI_MEDIA_METADATA_ARGS: string[] = [
  * 幂等：已带标识的内容不会重复添加；空内容只返回标识本身。
  */
 export function labelAiGeneratedText(content: string, label: string = AI_TEXT_LABEL): string {
-    const body = (content || '').trim();
+    let body = (content || '').trim();
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    body = body.replace(new RegExp(`(?:${escaped}\\s*){2,}`, 'g'), `${label}\n`).trim();
     if (body.startsWith(label)) return body;
     return body.length > 0 ? `${label}\n${body}` : label;
 }

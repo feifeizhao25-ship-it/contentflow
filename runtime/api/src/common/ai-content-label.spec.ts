@@ -16,6 +16,7 @@ describe('labelAiGeneratedText', () => {
   it('is idempotent — never double-labels', () => {
     const once = labelAiGeneratedText('正文内容');
     expect(labelAiGeneratedText(once)).toBe(once);
+    expect(labelAiGeneratedText(`${AI_TEXT_LABEL}\n${AI_TEXT_LABEL}\n正文内容`)).toBe(`${AI_TEXT_LABEL}\n正文内容`);
   });
 
   it('still emits the label for empty content', () => {

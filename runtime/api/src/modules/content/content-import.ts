@@ -1,4 +1,5 @@
 import { decodeBrandFile } from '../persona/brand-library';
+import { markdownToPlainText } from '../../common/plain-markdown';
 
 export function draftFromImport(filename: string, payload: { text?: string; base64?: string }): { title: string; body: string } | { error: string } {
   const decoded = decodeBrandFile(filename, payload);
@@ -9,5 +10,6 @@ export function draftFromImport(filename: string, payload: { text?: string; base
   const htmlImages = [...decoded.text.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)].map((match) => match[1]);
   const images = [...markdownImages, ...htmlImages].slice(0, 9);
   const imageNote = images.length ? `\n\n图片：\n${images.join('\n')}` : '';
-  return { title: heading.slice(0, 80), body: `${decoded.text}${imageNote}`.slice(0, 20000) };
+  const body = markdownToPlainText(`${decoded.text}${imageNote}`).slice(0, 20000);
+  return { title: heading.replace(/^#+\s*/, '').slice(0, 80), body };
 }

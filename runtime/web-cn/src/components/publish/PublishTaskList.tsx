@@ -166,7 +166,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     const downloadCover = async (task: PublishTask) => {
         try {
             const kit = await loadKit(task);
-            if (!kit.coverUrl) { message.info('这条内容还没有封面'); return; }
+            if (!kit.coverUrl) { message.info('当前内容还没有封面图'); return; }
             await downloadLabelledCover(kit.coverUrl, `${kit.title || '封面'}-${kit.platformName}`, { contentId: kit.contentId, providerCode: kit.providerCode });
         } catch (error) {
             message.error(safeErrorText(error, '封面下载失败，请稍后重试'));

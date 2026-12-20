@@ -267,7 +267,21 @@ export function describePlan(tenant: any, subscription?: any): PlanView {
   const accountNotice = expired && account
     ? `套餐已到期，平台账号上限已按免费版生效。当前已绑定 ${account.current} 个，生效上限 ${account.limit} 个。超出的账号不能再发布，请先解绑不用的账号，或重新开通。`
     : '';
+  const trial = subscription?.trial === true;
+  const trialUntil = subscription?.trialExpiresAt ? dayjs(subscription.trialExpiresAt) : null;
   const displayPlan = expired && purchased !== plan && PLAN_NAMES[purchased] ? purchased : plan;
+  if (trial) {
+    return {
+      name: '专业版（体验中）',
+      renewText: trialUntil && trialUntil.isValid()
+        ? `专业版体验至 ${trialUntil.format('YYYY年M月D日')}。体验期内额度按专业版一半计算，到期后回到免费版。`
+        : '专业版体验中。体验期内额度按专业版一半计算，到期后回到免费版。',
+      renewAction: '升级版本',
+      statusText: '体验中',
+      accountNotice,
+      usage,
+    };
+  }
   return {
     name: PLAN_NAMES[displayPlan] ?? displayPlan,
     renewText,
@@ -353,6 +367,13 @@ export function describeAiAllowance(subscription: unknown): AiAllowanceView {
 export function planBadge(subscription: unknown): { name: string; detail: string } {
   const payload = unwrap(subscription);
   const plan = typeof payload?.plan === 'string' ? payload.plan : '';
+  if (payload?.trial === true) {
+    const until = payload?.trialExpiresAt ? dayjs(payload.trialExpiresAt) : null;
+    return {
+      name: '专业版（体验中）',
+      detail: until && until.isValid() ? `体验至 ${until.format('YYYY年M月D日')}，到期后回到免费版` : '7 天专业版体验中，到期后回到免费版',
+    };
+  }
   if (!plan || !PLAN_NAMES[plan]) return { name: '我的套餐', detail: '查看各档会员权益' };
   if (plan === 'free') return { name: '免费版', detail: '查看各档会员权益' };
   if (typeof payload?.renewalNotice === 'string' && payload.renewalNotice.trim()) {

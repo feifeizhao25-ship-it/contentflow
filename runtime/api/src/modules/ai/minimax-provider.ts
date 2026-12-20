@@ -11,13 +11,19 @@ import { resolveTtsVoiceId } from './media-plan';
  * 单价见 model-pricing.ts（官方按量计费页 https://platform.minimaxi.com/docs/guides/pricing-paygo）。
  *
  * 环境变量（只读变量名，不写值）：
- *   MINIMAX_API_KEY        密钥；没有就视为未开通，界面给中文提示，不静默失败
+ *   国内密钥优先级：MINIMAX_CN_API_KEY → MINIMAX_API_KEY。两把都空视为未开通。
+ *   国际密钥优先级：MINIMAX_INTL_API_KEY → MINIMAX_API_KEY。
  *   CN_IMAGE_PROVIDER      默认 minimax；设为 off 关闭
  *   CN_TTS_PROVIDER        默认 minimax；设为 off 关闭
  *   MINIMAX_IMAGE_MODEL    默认 image-01
  *   MINIMAX_TTS_MODEL      默认 speech-2.8-turbo
  *   MINIMAX_TTS_VOICE      默认 female-shaonv（音色是否合适属于「草稿，待主人定」）
  *   MINIMAX_API_BASE       默认 https://api.minimax.cn
+ *
+ * 国内封面优先级（AIService.generateImage）：
+ *   1. MiniMax（上面的密钥已配置且 CN_IMAGE_PROVIDER 不是 off）
+ *   2. 方舟 Seedream（ARK_API_KEY）
+ *   3. 通义万相（DASHSCOPE_API_KEY / 已废弃别名 QWEN_API_KEY）
  */
 export const MINIMAX_DEFAULT_BASE = 'https://api.minimax.cn';
 export const MINIMAX_DEFAULT_IMAGE_MODEL = 'image-01';
@@ -36,9 +42,16 @@ export interface MinimaxConfig {
   voiceId: string;
 }
 
+/** 国内优先 MINIMAX_CN_API_KEY，国际优先 MINIMAX_INTL_API_KEY，最后才用共用的 MINIMAX_API_KEY。 */
+export function resolveMinimaxApiKey(env: Record<string, string | undefined>): string {
+  const v = (k: string) => String(env[k] ?? '').trim();
+  const global = v('MARKET_REGION') === 'global';
+  return (global ? v('MINIMAX_INTL_API_KEY') : v('MINIMAX_CN_API_KEY')) || v('MINIMAX_API_KEY');
+}
+
 export function resolveMinimaxConfig(env: Record<string, string | undefined>): MinimaxConfig {
   const v = (k: string) => String(env[k] ?? '').trim();
-  const apiKey = v('MINIMAX_API_KEY');
+  const apiKey = resolveMinimaxApiKey(env);
   const on = (k: string) => (v(k).toLowerCase() || 'minimax') === 'minimax';
   return {
     apiKey,

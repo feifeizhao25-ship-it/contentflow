@@ -8,6 +8,7 @@ import { evaluateDomesticContent } from '../../common/domestic-content-complianc
 import { evaluateInternationalContent } from '../../common/international-content-compliance';
 import { isRealNameRequiredForPublish } from '../auth/real-name/real-name.verifier';
 import { labelAiGeneratedText, aiTextLabel, aigcProviderCode } from '../../common/ai-content-label';
+import { markdownToPlainText } from '../../common/plain-markdown';
 import { domesticExplicitLabelBlock } from '../ai/compliance/rules/domestic-explicit-label';
 import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normalizeManualPostUrl } from './manual-publish';
 import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
@@ -430,7 +431,8 @@ export class PublishService {
     const aiGenerated = task.content?.source === 'ai';
     const rawBody = task.platform_content?.body ?? task.content?.body ?? '';
     const labeled = aiGenerated ? labelAiGeneratedText(rawBody) : rawBody;
-    const body = this.config.get<string>('MARKET_REGION', 'cn') === 'global' ? labeled : stripBlockedHashtags(labeled);
+    const plain = this.config.get<string>('MARKET_REGION', 'cn') === 'global' ? labeled : markdownToPlainText(labeled);
+    const body = this.config.get<string>('MARKET_REGION', 'cn') === 'global' ? labeled : stripBlockedHashtags(plain);
     if (this.config.get<string>('MARKET_REGION', 'cn') !== 'global') {
       const labelBlock = domesticExplicitLabelBlock(body, aiGenerated);
       if (labelBlock) {

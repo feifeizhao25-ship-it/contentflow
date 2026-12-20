@@ -5,8 +5,8 @@ import { apiClient, FriendlyApiError } from './api-client';
  *
  * 此前这里直接读写 Supabase（Postgres + Storage，境外），与「国内只接国内的数据库」相悖，
  * 而且国内版从来不在 Supabase 登录，拿不到用户，素材页永远是空的。
- * 后端的上传需要先接入境内对象存储（阿里云 OSS / 腾讯云 COS）的签名上传，
- * 未接入前如实返回原因；删除、收藏、改标签同理，不在浏览器里假装成功。
+ * 上传把文件内容交给后端：配置了阿里云 OSS 时走对象存储，否则落到本地目录。
+ * 删除、收藏、改标签仍未接通，不在浏览器里假装成功。
  */
 export interface Material {
     id?: string;
@@ -70,16 +70,32 @@ export async function getUserMaterials(_userId: string, options?: {
     return options?.limit ? list.slice(start, start + options.limit) : list.slice(start);
 }
 
-/** 上传：由后端决定。未接入对象存储时后端返回原因，这里原样抛给页面展示。 */
+async function readFileAsBase64(file: File): Promise<string> {
+    if (typeof file.arrayBuffer !== 'function') throw new FriendlyApiError('文件读取失败，请重新选择后再上传');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary);
+}
+
+/** 上传：把文件内容交给后端。失败时把中文原因抛给页面，不假装成功。 */
 export async function uploadMaterial(
     _userId: string,
     file: File,
     _options?: { tags?: string[]; onProgress?: (progress: number) => void },
 ): Promise<Material | null> {
+    if (!file) throw new FriendlyApiError('请先选择要上传的文件');
+    const allowed = /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime))$/i;
+    if (file.type && !allowed.test(file.type)) {
+        throw new FriendlyApiError('只支持 JPG、PNG、WEBP 图片和 MP4、MOV 视频');
+    }
+    if (file.size > 50 * 1024 * 1024) throw new FriendlyApiError('文件太大，请压缩后再上传');
+    const contentBase64 = await readFileAsBase64(file);
     const row = await apiClient.post<ApiMaterial>('/materials/upload', {
         name: file.name,
         size: file.size,
         mimeType: file.type,
+        contentBase64,
     });
     return row ? toMaterial(row) : null;
 }

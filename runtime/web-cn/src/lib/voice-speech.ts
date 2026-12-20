@@ -36,6 +36,7 @@ export const voiceLabelsZh = {
   denied: '需要允许麦克风后才能语音输入',
   noChineseVoice: '这台设备或浏览器没有可用的中文语音，暂时不能朗读。',
   notOpened: '朗读服务未开通。',
+  browserFallback: '云端朗读暂不可用，已改用浏览器中文语音。',
   micUnsupported: '当前浏览器不支持语音识别，麦克风已停用。',
   micNetwork: '当前网络无法使用浏览器语音识别，麦克风已停用。没有改用其他付费语音服务。',
   micServiceBlocked: '浏览器不允许使用语音识别服务，麦克风已停用。',

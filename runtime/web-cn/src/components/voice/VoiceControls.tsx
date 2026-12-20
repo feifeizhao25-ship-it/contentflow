@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { CN_TTS_ROUTES, joinVoiceText, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, TTS_VOICE_OPTIONS, voiceLabelsZh, type TtsVoiceId } from '@/lib/voice-speech';
+import { CN_TTS_ROUTES, hasChineseVoice, joinVoiceText, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, TTS_VOICE_OPTIONS, voiceLabelsZh, type TtsVoiceId } from '@/lib/voice-speech';
 
 /**
  * 网页自己的语音控件，不照搬手机卡片。
@@ -205,18 +205,15 @@ export function SpeakButton({ text }: { text: string }) {
       setNote(voiceLabelsZh.nothingToRead);
       return;
     }
+    const browserAvailable = typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined';
     const plan = await resolveSpeechSource({
       text: spoken,
       language: 'zh-CN',
       routes: CN_TTS_ROUTES,
       fetchImpl: (url, init) => fetch(url, init),
-      browserAvailable: false,
+      browserAvailable,
       voice,
     });
-    if (plan.source !== 'tts-route') {
-      setNote(plan.source === 'unavailable' && plan.message ? plan.message : voiceLabelsZh.notOpened);
-      return;
-    }
     if (plan.source === 'tts-route') {
       stopAudio();
       audioUrl = URL.createObjectURL(new Blob([plan.audio], { type: plan.contentType || 'audio/mpeg' }));
@@ -231,7 +228,26 @@ export function SpeakButton({ text }: { text: string }) {
       }
       return;
     }
-    setNote(voiceLabelsZh.unsupported);
+    if (plan.source === 'browser' && window.speechSynthesis) {
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length && !hasChineseVoice(voices)) {
+        setNote(voiceLabelsZh.noChineseVoice);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(spoken);
+      utterance.lang = 'zh-CN';
+      const chinese = voices.find((item) => hasChineseVoice([item]));
+      if (chinese) utterance.voice = chinese;
+      utterance.onend = () => stopSpeech();
+      utterance.onerror = () => {
+        stopSpeech();
+        setNote(voiceLabelsZh.unsupported);
+      };
+      setActive(id);
+      window.speechSynthesis.speak(utterance);
+      return;
+    }
+    setNote(plan.source === 'unavailable' && plan.message ? plan.message : voiceLabelsZh.notOpened);
   }
 
   return (

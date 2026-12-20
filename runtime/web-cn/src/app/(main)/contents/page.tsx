@@ -30,6 +30,7 @@ import { contentReviewState, parseReviewPolicy, reviewNote, validateRejectReason
 import { PRE_PUBLISH_CHECKLIST } from '@/lib/pre-publish-checklist';
 import { batchDeleteSummary, continueCreatingHref } from '@/lib/content-continue';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
+import { readableMarkdown } from '@/lib/plain-markdown';
 
 const { Search } = Input;
 const { Option } = Select;
@@ -119,7 +120,7 @@ function ContentsContent() {
     const openEditor = (mode: 'create' | 'edit', record?: any) => {
         setEditor({ mode, record });
         setDraftTitle(record?.title ?? '');
-        setDraftBody(record?.body ?? '');
+        setDraftBody(readableMarkdown(record?.body ?? ''));
     };
     const saveEditor = async () => {
         if (!editor || editorError) return;
@@ -556,8 +557,8 @@ function ContentsContent() {
                     <p className="mt-2 text-xs text-zinc-600">{record.created_at}</p>
                     {record.body ? (
                         <div className="mt-3 flex items-end gap-2">
-                            <p className="line-clamp-3 min-w-0 flex-1 text-sm leading-6 text-zinc-600">{record.body}</p>
-                            <SpeakButton text={String(record.body)} />
+                            <p className="line-clamp-3 min-w-0 flex-1 text-sm leading-6 text-zinc-600">{readableMarkdown(String(record.body))}</p>
+                            <SpeakButton text={readableMarkdown(String(record.body))} />
                         </div>
                     ) : null}
                 </div>
@@ -888,9 +889,9 @@ function ContentsContent() {
                             {previewFor.source === 'ai' && <div className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white">AI 生成</div>}
                         </div>
                     )}
-                    <VoiceReadout speak={previewFor?.body ? <SpeakButton text={String(previewFor.body)} /> : <span />}>
+                    <VoiceReadout speak={previewFor?.body ? <SpeakButton text={readableMarkdown(String(previewFor.body))} /> : <span />}>
                         <div className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700">
-                            {previewFor?.body || '这条内容还没有正文'}
+                            {previewFor?.body ? readableMarkdown(String(previewFor.body)) : '这条内容还没有正文'}
                         </div>
                     </VoiceReadout>
                     <div>{continueCreating(previewFor)}</div>

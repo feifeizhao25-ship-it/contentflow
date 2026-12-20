@@ -65,7 +65,10 @@
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| MINIMAX_API_KEY | 空 | 国内版 AI 封面（image-01）与朗读（speech-2.8）。空 = 未开通，界面显示中文提示。只放服务器环境变量，不进仓库 |
+| MINIMAX_API_KEY | 空 | 国内版 AI 封面（image-01）与朗读（speech-2.8）的共用密钥。空且未配 MINIMAX_CN_API_KEY = 未开通。只放服务器环境变量，不进仓库 |
+| MINIMAX_CN_API_KEY | 空 | 国内 MiniMax 密钥，优先于 MINIMAX_API_KEY。配了它即使没有 DASHSCOPE_API_KEY，封面和朗读也可开通 |
+| MATERIAL_STORE_DIR | /app/data/materials | 未配置阿里云 OSS 时，素材库文件落在这个目录 |
+| ALIYUN_OSS_ACCESS_KEY_ID 等 | 空 | 与短视频持久化共用。配齐 OSS 后素材优先上传对象存储；未配置则走本地落盘 |
 | CN_IMAGE_PROVIDER / CN_TTS_PROVIDER | minimax | 设为 off 关闭 |
 | MINIMAX_TTS_VOICE | female-shaonv | 音色（草稿，待主人定） |
 | CN_VIDEO_PROVIDER | 空 | 待确认。compose 会传入 api-cn，但当前运行时代码没有读取它。工作室页的「视频生成服务尚未开通」是页面里的固定句子，不看这个变量 |

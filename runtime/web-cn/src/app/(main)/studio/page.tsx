@@ -32,6 +32,9 @@ import { WechatPublishDialog } from '@/components/wechat/WechatPublishDialog';
 import { describeAiAllowance, generatedCoverUrl, parseAccountList, type AiAllowanceView } from '@/lib/page-data';
 import { FormulaText, hasFormula } from '@/components/content/FormulaText';
 import { stripMarkdownStars } from '@/lib/formula-preview';
+import { readableMarkdown } from '@/lib/plain-markdown';
+import { clearStudioDraft, readStudioDraft, writeStudioDraft } from '@/lib/studio-draft';
+import { fetchCurrentUser } from '@/lib/session';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 
 const { TextArea } = Input;
@@ -131,6 +134,8 @@ function StudioContent() {
   const [wechatDialog, setWechatDialog] = useState<{ contentId: string } | null>(null);
   const [scheduledDate, setScheduledDate] = useState<dayjs.Dayjs | null>(null);
   const [scheduledTime, setScheduledTime] = useState<dayjs.Dayjs | null>(null);
+  const [draftOwner, setDraftOwner] = useState({ userId: '', tenantId: '' });
+  const [draftReady, setDraftReady] = useState(false);
 
   useEffect(() => {
     setShowOnboarding(onboardingShouldOpen() || searchParams.get('onboarding') === '1');
@@ -215,7 +220,7 @@ function StudioContent() {
           setSelectedTitle(data.title);
         }
         if (data?.body) {
-          setScript(stripMarkdownStars(data.body));
+          setScript(readableMarkdown(stripMarkdownStars(data.body)));
         }
         if (data?.cover_url) {
           setCoverUrl(data.cover_url);
@@ -226,7 +231,7 @@ function StudioContent() {
           const assets = assetsRes?.data?.assets || assetsRes?.assets || [];
           const scriptAsset = assets.find((asset: any) => asset.type === 'script');
           if (scriptAsset?.meta?.content) {
-            setScript(stripMarkdownStars(scriptAsset.meta.content));
+            setScript(readableMarkdown(stripMarkdownStars(scriptAsset.meta.content)));
           }
           const coverAsset = assets.find((asset: any) => asset.type === 'cover' && asset.url);
           if (coverAsset?.url) {
@@ -266,7 +271,7 @@ function StudioContent() {
       if (typeof articleData?.content !== 'string' || !articleData.content.trim()) {
         throw new Error('没有收到有效正文，请重试；已有正文已保留');
       }
-      setScript(stripMarkdownStars(articleData.content));
+      setScript(readableMarkdown(stripMarkdownStars(articleData.content)));
       setBrandCitations(Array.isArray(articleData.brand_citations) ? articleData.brand_citations : []);
       setPersonaFields(Array.isArray(articleData.referenced_fields) ? articleData.referenced_fields.map(String) : []);
       setPackReady(true);
@@ -365,10 +370,14 @@ function StudioContent() {
       message.warning('请选择至少一个发布平台');
       return;
     }
+    if (publishType === 'scheduled' && (!scheduledDate || !scheduledTime)) {
+      message.warning('请选择定时发布的日期和时间');
+      return;
+    }
 
     try {
       message.loading({ content: '正在创建发布任务...', key: 'publish' });
-      const contentRes: any = await apiClient.post('/contents', {
+      const payload = {
         title: selectedTitle || topic || '未命名内容',
         body: script,
         content_type: 'article',
@@ -376,8 +385,26 @@ function StudioContent() {
         media_urls: coverUrl ? [coverUrl] : [],
         tags: ['内容工作室'],
         source: isAiGeneratedText(script, scriptIsAi || coverIsAi) ? 'ai' : 'manual',
-      });
-      const contentId = contentRes?.data?.id || contentRes?.content?.id || contentRes?.id;
+      };
+      let contentId = linkedContentId;
+      let contentStatus = '';
+      if (contentId) {
+        const existing: any = await apiClient.get(`/contents/${contentId}`);
+        const data = existing?.data || existing;
+        contentStatus = String(data?.status || '');
+        if (contentStatus === 'draft' || contentStatus === 'rejected') {
+          await apiClient.put(`/contents/${contentId}`, {
+            title: payload.title,
+            body: payload.body,
+            cover_url: payload.cover_url,
+            media_urls: payload.media_urls,
+          });
+        }
+      } else {
+        const contentRes: any = await apiClient.post('/contents', payload);
+        contentId = contentRes?.data?.id || contentRes?.content?.id || contentRes?.id;
+        contentStatus = String(contentRes?.data?.status || contentRes?.content?.status || contentRes?.status || 'draft');
+      }
       if (!contentId) {
         throw new Error('内容创建失败');
       }
@@ -396,9 +423,8 @@ function StudioContent() {
         message.warning({ content: `内容已保存，但脚本和封面素材没有存上（${safeErrorText(e, '请稍后重试')}），可在内容库打开后重新保存。`, key: 'assets-save', duration: 6 });
       }
 
-      const contentStatus = contentRes?.data?.status || contentRes?.content?.status || contentRes?.status;
       // 新内容是草稿：自动发布和人工确认发布都要求内容先审核通过（后端会拒绝）。
-      // 点「创建发布任务」就是要发：直接提交审核，再去内容库等审核（单人工作区由所有者自行确认）。
+      // 已有内容若已审核通过，直接排期，不再新建草稿。
       if (contentStatus !== 'approved' && contentStatus !== 'published') {
         try {
           await apiClient.post(`/contents/${contentId}/submit`, {});
@@ -457,7 +483,8 @@ function StudioContent() {
         platforms: [...manualPlatforms, ...autoAccounts.map((a) => a.platform)],
         publishType,
       });
-      message.success({ content: '发布任务已创建', key: 'publish' });
+      if (draftOwner.userId) clearStudioDraft(draftOwner.userId, draftOwner.tenantId);
+      message.success({ content: publishType === 'scheduled' ? '定时发布任务已创建' : '发布任务已创建', key: 'publish' });
 
       if (!isUnlocked('first_publish_task')) {
         unlockAchievement('first_publish_task');
@@ -477,6 +504,44 @@ function StudioContent() {
   useEffect(() => {
     if (script) setWizardStep((cur) => (cur === 0 ? 1 : cur));
   }, [script]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCurrentUser().then((current) => {
+      if (cancelled || !current) {
+        setDraftReady(true);
+        return;
+      }
+      const owner = { userId: current.profile.id, tenantId: current.profile.tenant_id };
+      setDraftOwner(owner);
+      if (!searchParams.get('contentId')) {
+        const draft = readStudioDraft(owner.userId, owner.tenantId);
+        if (draft) {
+          setTopic(draft.topic);
+          setTitles(draft.titles);
+          setSelectedTitle(draft.selectedTitle);
+          setScript(draft.script);
+          setCoverUrl(draft.coverUrl);
+          setSelectedPlatforms(draft.selectedPlatforms.length ? draft.selectedPlatforms : ['xhs']);
+          setVisualPrompts(draft.visualPrompts);
+          setScriptIsAi(draft.scriptIsAi);
+          setCoverIsAi(draft.coverIsAi);
+          setWizardStep(draft.wizardStep || 1);
+          if (draft.linkedContentId) setLinkedContentId(draft.linkedContentId);
+          setPackReady(true);
+        }
+      }
+      setDraftReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!draftReady || !draftOwner.userId) return;
+    writeStudioDraft(draftOwner.userId, draftOwner.tenantId, {
+      topic, titles, selectedTitle, script, coverUrl, selectedPlatforms, visualPrompts, scriptIsAi, coverIsAi, wizardStep, linkedContentId,
+    });
+  }, [draftReady, draftOwner, topic, titles, selectedTitle, script, coverUrl, selectedPlatforms, visualPrompts, scriptIsAi, coverIsAi, wizardStep, linkedContentId]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
@@ -722,8 +787,8 @@ function StudioContent() {
                 <VoiceField mic={<VoiceMicButton onFinal={(spoken) => setScript((current) => appendVoice(current, spoken))} />}>
                   <TextArea
                     autoSize={{ minRows: 10 }}
-                    value={stripMarkdownStars(script)}
-                    onChange={(e) => setScript(stripMarkdownStars(e.target.value))}
+                    value={readableMarkdown(stripMarkdownStars(script))}
+                    onChange={(e) => setScript(readableMarkdown(stripMarkdownStars(e.target.value)))}
                     placeholder="内容包生成后自动填充，可继续编辑"
                   />
                 </VoiceField>
@@ -824,7 +889,7 @@ function StudioContent() {
               <CalendarClock className="w-4 h-4 text-amber-600" />
               发布草案
             </h3>
-            <p className="text-xs text-zinc-700 mt-2">{PUBLISH_CHANNEL_NOTICE}。</p>
+            <p className="text-xs text-zinc-700 mt-2">{PUBLISH_CHANNEL_NOTICE}</p>
           </div>
           <div className="flex items-center gap-2">
             <Select id="studio-publish-time" aria-label="发布时间" value={publishType} onChange={setPublishType} options={[

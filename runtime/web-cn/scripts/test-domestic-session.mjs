@@ -105,8 +105,15 @@ await check('materials are listed from the backend', async () => {
 });
 
 await check('upload surfaces the backend reason instead of pretending', async () => {
-  respond = () => ({ status: 400, body: { success: false, message: '素材上传通道尚未配置，请先接入对象存储签名上传后再试' } });
-  await assert.rejects(() => materials.uploadMaterial('u1', { name: 'a.png', size: 1, type: 'image/png' }), /对象存储/);
+  respond = () => ({ status: 400, body: { success: false, error: { message: '只支持 JPG、PNG、WEBP 图片和 MP4、MOV 视频' } } });
+  const file = {
+    name: 'a.png',
+    size: 4,
+    type: 'image/png',
+    arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+  };
+  await assert.rejects(() => materials.uploadMaterial('u1', file), /只支持/);
+  assert.ok(calls.some((c) => c.url === '/api/v1/materials/upload' && String(c.body || '').includes('contentBase64')));
 });
 
 await check('delete is refused honestly until object storage exists', async () => {

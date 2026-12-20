@@ -268,14 +268,21 @@ export class AIService {
   ) {
     this.marketRegion = this.configService.get('MARKET_REGION', '');
     const read = (name: string) => String(this.configService.get(name, '') ?? '');
-    // 国内版封面与朗读默认 MiniMax（主人 2026-12-12 决定）；没有 MINIMAX_API_KEY 视为未开通。
+    // 国内版封面与朗读默认 MiniMax。密钥优先 MINIMAX_CN_API_KEY，其次 MINIMAX_API_KEY。
+    // 未配 DashScope 但已配 MiniMax 国内密钥时，封面和朗读仍可直接开通。
     this.minimax = isDomesticMarket(this.marketRegion)
       ? resolveMinimaxConfig({
+        MARKET_REGION: this.marketRegion || 'cn',
+        MINIMAX_CN_API_KEY: read('MINIMAX_CN_API_KEY'),
         MINIMAX_API_KEY: read('MINIMAX_API_KEY'), MINIMAX_API_BASE: read('MINIMAX_API_BASE'),
         CN_IMAGE_PROVIDER: read('CN_IMAGE_PROVIDER'), CN_TTS_PROVIDER: read('CN_TTS_PROVIDER'),
         MINIMAX_IMAGE_MODEL: read('MINIMAX_IMAGE_MODEL'), MINIMAX_TTS_MODEL: read('MINIMAX_TTS_MODEL'), MINIMAX_TTS_VOICE: read('MINIMAX_TTS_VOICE'),
       })
-      : resolveMinimaxConfig({});
+      : resolveMinimaxConfig({
+        MARKET_REGION: 'global',
+        MINIMAX_INTL_API_KEY: read('MINIMAX_INTL_API_KEY'),
+        MINIMAX_API_KEY: read('MINIMAX_API_KEY'),
+      });
     const keys = resolveFenfaxiaKeys({
       FENFAXIA_DEEPSEEK_API_KEY: read('FENFAXIA_DEEPSEEK_API_KEY'),
       DEEPSEEK_API_KEY: read('DEEPSEEK_API_KEY'),
@@ -967,8 +974,8 @@ ${content}
     style?: string;
     seed?: number;
   }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount?: number | null }> {
-    // 国内版一律走通义万相（境内），不论环境里有没有 FAL_API_KEY——
-    // 原来国内版也只会调 fal.ai（境外），给了 key 就出境，不给就永远「未配置」。
+    // 国内版图片：MiniMax 优先（MINIMAX_CN_API_KEY 或 MINIMAX_API_KEY），
+    // 其次方舟，再次通义万相。不论环境里有没有 FAL_API_KEY，都不走境外 fal.ai。
     if (isDomesticMarket(this.marketRegion)) {
       if (this.minimax.imageEnabled) return this.generateImageMinimax(params);
       if (!this.arkApiKey && !this.qwenApiKey && this.cnImageTest.enabled) {

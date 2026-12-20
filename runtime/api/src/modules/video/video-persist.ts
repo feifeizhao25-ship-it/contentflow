@@ -65,7 +65,7 @@ export function loadOssConfig(env: Record<string, string | undefined> = process.
   const bucket = trim(env.ALIYUN_OSS_BUCKET);
   const endpoint = ossEndpoint(env);
   if (!accessKeyId || !accessKeySecret || !bucket || !endpoint) return null;
-  const publicBase = trim(env.ALIYUN_OSS_PUBLIC_BASE_URL).replace(/\/+$/, '') || `https://${bucket}.${endpoint}`;
+  const publicBase = (trim(env.ALIYUN_OSS_PUBLIC_BASE_URL) || trim(env.ALIYUN_OSS_PUBLIC_BASE)).replace(/\/+$/, '') || `https://${bucket}.${endpoint}`;
   const prefix = trim(env.ALIYUN_OSS_PREFIX).replace(/^\/+|\/+$/g, '') || 'videos';
   return { accessKeyId, accessKeySecret, bucket, endpoint, publicBase, prefix };
 }
