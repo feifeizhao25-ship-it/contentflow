@@ -711,7 +711,7 @@ function StudioContent() {
 
           <Divider className="my-6" />
 
-          <ShortVideoPanel contentId={linkedContentId || undefined} promptHint={topic || script} />
+          <ShortVideoPanel contentId={linkedContentId || undefined} promptHint={topic || script} articleTitle={selectedTitle || topic} articleBody={script} />
           <p className="text-[11px] text-zinc-700 mt-2">图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。数字人口播为企业定制版专属，尚未开通。</p>
         </Card>
 

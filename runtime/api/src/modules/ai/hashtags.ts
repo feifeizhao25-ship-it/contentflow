@@ -18,11 +18,21 @@ function cleanToken(raw: string): string {
   return raw.replace(/^[#＃]+/, '').replace(/[#＃].*$/, '').trim();
 }
 
-/** 半句话、口语谓宾残片和时间状语不能当话题。完整名词短语（如「冬季养生」「手脚冰凉调理」）保留。 */
+/** 口语、从句、谓宾、人称和否定残片不能当话题。完整名词短语（如「冬季养生」「护颈指南」）保留。 */
+const COLLOQUIAL_MARKERS = [
+  '不想', '不是', '自己', '那种', '这种', '有点', '总是', '想喝', '太麻烦', '很容易', '不知不觉',
+  '觉得', '怎么', '为什么', '真的', '一下', '就是', '还是', '因为', '所以', '如果', '时候', '的话',
+  '可以', '需要', '应该', '变得', '就会', '三四点', '两三点',
+];
+const COLLOQUIAL_PARTICLES = ['又', '把', '被', '给', '让', '呢', '吧', '吗', '呀', '啊', '了', '着', '过'];
+
 function looksLikeHalfSentence(part: string): boolean {
+  if ([...part].length > 8 || [...part].length < 2) return true;
   if (/[。！？!?，,；;：:]/.test(part)) return true;
   if (/(一到|一吹|加上|以后|之后|的时候|起来|来说|而言)/.test(part)) return true;
   if (/更容易|反而比|比夏天|比冬天|很容易|不知不觉/.test(part)) return true;
+  if (COLLOQUIAL_MARKERS.some((marker) => part.includes(marker))) return true;
+  if (COLLOQUIAL_PARTICLES.some((marker) => part.includes(marker))) return true;
   // 口语从句碎片：总是 / 想喝 / 有点 / 变得 / 就会 / 怎么 / 为什么 等，不是独立话题。
   if (/(总是|想喝|很容易|不知不觉|有点|变得|就会|怎么|为什么|怎样|如何)/.test(part)) return true;
   if (/^(冬天|夏天|春天|秋天|今天|明天|昨天)/.test(part) && [...part].length >= 4) return true;

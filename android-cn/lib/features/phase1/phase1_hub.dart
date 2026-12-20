@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/error_text.dart';
+import '../../core/cn_format.dart';
 
 import '../../core/providers.dart';
 import '../voice/voice.dart';
@@ -22,6 +23,7 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
   final _views = TextEditingController();
   final _likes = TextEditingController();
   final _topic = TextEditingController();
+  final _storyBody = TextEditingController();
   String _notice = '';
   Map<String, dynamic>? _roi;
   Map<String, dynamic>? _topics;
@@ -144,12 +146,17 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${row['platformName'] ?? row['platform']}：阅读或播放 ${row['views']}，点赞 ${row['likes']}，评论 ${row['comments']}，收藏 ${row['saves']}，分享 ${row['shares']}'),
+                    Text('${row['platformName'] ?? platformName('${row['platform'] ?? ''}')}：阅读或播放 ${row['views']}，点赞 ${row['likes']}，评论 ${row['comments']}，收藏 ${row['saves']}，分享 ${row['shares']}'),
                     const SizedBox(height: 4),
                     LinearProgressIndicator(value: _barValue(row['views'], _roi?['platforms'] as List? ?? const [])),
                   ],
                 ),
               ),
+          if (_roi?['available'] == true) ...[
+            const Text('单篇多平台排行', style: TextStyle(fontWeight: FontWeight.bold)),
+            for (final row in (_roi?['ranking'] as List? ?? const []))
+              Text('${row['title']} · ${row['views']} · ${rankingPlatformNames(row['platforms'], row['platformNames'])}'),
+          ],
           const Text('下一篇选题建议', style: TextStyle(fontWeight: FontWeight.bold)),
           Text('${_topics?['notice'] ?? ''}'),
           if (_topics?['available'] == true)
@@ -191,10 +198,12 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
           const Text('多镜头分镜', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           TextField(controller: _topic, decoration: const InputDecoration(labelText: '分镜主题')),
           VoiceMicButton(controller: _topic, copy: voiceCopyZh),
+          TextField(controller: _storyBody, maxLines: 4, decoration: const InputDecoration(labelText: '原文正文，分镜必须按这段内容来写')),
+          VoiceMicButton(controller: _storyBody, copy: voiceCopyZh),
           FilledButton(
             onPressed: () async {
               try {
-                final board = await ref.read(apiClientProvider).createStoryboard(_topic.text.trim(), 'douyin');
+                final board = await ref.read(apiClientProvider).createStoryboard(_topic.text.trim(), 'douyin', body: _storyBody.text.trim());
                 setState(() => _board = board);
               } catch (error) {
                 setState(() => _notice = friendlyError(error, fallback: '分镜没有生成成功'));

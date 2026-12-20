@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
 import { AIService } from '../ai/ai.service';
 import { textRewriteConfigured } from '../ai/compliance-fix';
+import { canonicalPlatformList, platformsMatch } from '../../common/platform-canonical';
 import {
   INDUSTRY_PACKS,
   complianceRewritePrompt,
@@ -155,10 +156,10 @@ export class ComplianceCenterService {
     });
     const rows = contents
       .map((item) => {
-        const platforms = [...new Set([
+        const platforms = canonicalPlatformList([
           ...item.platform_contents.map((row) => row.platform),
           ...item.publish_tasks.map((row) => row.platform_content?.platform).filter(Boolean),
-        ])] as string[];
+        ]);
         const check = evaluateDomesticContent(`${item.title}\n${item.body}`);
         return {
           id: item.id,
@@ -173,7 +174,7 @@ export class ComplianceCenterService {
           postUrls: item.publish_tasks.map((row) => row.platform_post_url).filter(Boolean),
         };
       })
-      .filter((row) => !query.platform || row.platforms.includes(query.platform));
+      .filter((row) => !query.platform || row.platforms.some((item) => platformsMatch(item, query.platform)));
     return { rows, empty: rows.length === 0, notice: rows.length ? '' : '这段时间没有符合条件的合规记录。' };
   }
 

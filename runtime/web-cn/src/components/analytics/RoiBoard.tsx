@@ -6,6 +6,7 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { message } from '@/lib/antd-app';
 import { platformNameZh } from '@/lib/platform-variants';
+import { rankingPlatformNames } from '@/lib/platform-ranking';
 
 function BarChart({ rows }: { rows: Array<{ name: string; views: number; likes: number; comments: number; shares: number; saves: number; engagementRate: number }> }) {
   const max = Math.max(1, ...rows.map((row) => row.views));
@@ -69,7 +70,7 @@ export function RoiBoard() {
           </ul>
           <h3 className="font-bold text-sm">单篇多平台排行</h3>
           <ul className="text-sm space-y-1">
-            {board.ranking.map((row: any) => <li key={row.contentId}>{row.title} · {row.views} · {(row.platformNames || row.platforms || []).map((item: string) => platformNameZh(item)).join('、')}</li>)}
+            {board.ranking.map((row: any) => <li key={row.contentId}>{row.title} · {row.views} · {rankingPlatformNames(row).join('、')}</li>)}
           </ul>
         </>
       ) : null}

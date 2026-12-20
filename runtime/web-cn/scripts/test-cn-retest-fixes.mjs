@@ -1,0 +1,62 @@
+/**
+ * 国内网页复测剩余缺陷：分镜带上正文、排行显示中文平台名。
+ *   node --import ./scripts/ts-extensionless.mjs --experimental-strip-types scripts/test-cn-retest-fixes.mjs
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { storyboardPayload } from '../src/lib/storyboard-request.ts';
+import { rankingPlatformNames, rankingPlatformName } from '../src/lib/platform-ranking.ts';
+import { platformNameZh } from '../src/lib/platform-variants.ts';
+
+const payload = storyboardPayload({
+  title: '冬季手脚冰凉怎么调',
+  body: '冬天手脚容易凉，先从热水泡脚开始。白天少喝冰饮，改喝温水。',
+  platform: '抖音',
+  contentId: 'c1',
+});
+assert.equal(payload.topic, '冬季手脚冰凉怎么调');
+assert.equal(payload.body, '冬天手脚容易凉，先从热水泡脚开始。白天少喝冰饮，改喝温水。');
+assert.equal(payload.content, payload.body);
+assert.equal(payload.sourceText, payload.body);
+assert.equal(payload.contentId, 'c1');
+
+const aliasPayload = storyboardPayload({
+  topic: '番茄炒蛋',
+  sourceText: '先把番茄切块，鸡蛋打散。热锅凉油，先炒鸡蛋再下番茄。',
+});
+assert.equal(aliasPayload.body.includes('先把番茄切块'), true);
+
+const web = readFileSync(new URL('../src/components/video/ShortVideoPanel.tsx', import.meta.url), 'utf8');
+assert.match(web, /storyboardPayload/);
+assert.match(web, /articleBody/);
+assert.match(web, /articleBody \|\| promptHint/);
+const studio = readFileSync(new URL('../src/app/(main)/studio/page.tsx', import.meta.url), 'utf8');
+assert.match(studio, /articleTitle=\{selectedTitle \|\| topic\}/);
+assert.match(studio, /articleBody=\{script\}/);
+
+assert.equal(rankingPlatformName('wechat_mp'), '微信公众号');
+assert.equal(rankingPlatformName('xiaohongshu'), '小红书');
+assert.equal(rankingPlatformName('微信公众号'), '微信公众号');
+assert.equal(rankingPlatformName('小红书'), '小红书');
+assert.equal(rankingPlatformName('douyin'), '抖音');
+assert.equal(rankingPlatformName('bilibili'), 'B站');
+assert.equal(rankingPlatformName('weibo'), '微博');
+assert.equal(rankingPlatformName('zhihu'), '知乎');
+assert.equal(rankingPlatformName('toutiao'), '今日头条');
+assert.equal(rankingPlatformName('kuaishou'), '快手');
+assert.deepEqual(
+  rankingPlatformNames({ platforms: ['wechat_mp', 'xhs', 'douyin'], platformNames: ['微信公众号', '小红书', '抖音'] }),
+  ['微信公众号', '小红书', '抖音'],
+);
+assert.deepEqual(
+  rankingPlatformNames({ platformNames: ['微信公众号', '小红书', '抖音', 'B站', '微博', '知乎', '今日头条', '快手'] }),
+  ['微信公众号', '小红书', '抖音', 'B站', '微博', '知乎', '今日头条', '快手'],
+);
+assert.equal(platformNameZh('微信公众号'), '微信公众号');
+assert.notEqual(rankingPlatformName('wechat'), '其他平台');
+
+const rankingUi = readFileSync(new URL('../src/components/analytics/RoiBoard.tsx', import.meta.url), 'utf8');
+assert.match(rankingUi, /rankingPlatformNames\(row\)/);
+assert.doesNotMatch(rankingUi, /platformNames \|\| row\.platforms[\s\S]*platformNameZh/);
+
+console.log('All CN retest frontend fixes passed');

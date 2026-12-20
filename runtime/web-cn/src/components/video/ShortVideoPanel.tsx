@@ -5,6 +5,7 @@ import { Button, Card, Input, Tag } from 'antd';
 import { message, modal } from '@/lib/antd-app';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
+import { storyboardPayload } from '@/lib/storyboard-request';
 
 const NOTICE = '不列入会员，单独计费，单条最长 20 秒';
 const PAYMENT = '当前为模拟支付，未接入真实扣款';
@@ -59,7 +60,7 @@ function statusText(status: string) {
   return '处理中';
 }
 
-export function ShortVideoPanel({ contentId, promptHint }: { contentId?: string; promptHint?: string }) {
+export function ShortVideoPanel({ contentId, promptHint, articleTitle, articleBody }: { contentId?: string; promptHint?: string; articleTitle?: string; articleBody?: string }) {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [jobs, setJobs] = useState<VideoJob[]>([]);
   const [seconds, setSeconds] = useState<6 | 10 | 15 | 20>(6);
@@ -194,7 +195,7 @@ export function ShortVideoPanel({ contentId, promptHint }: { contentId?: string;
         <Button onClick={openPurchase}>购买时长</Button>
         <Button type="primary" loading={busy} onClick={generate}>生成短视频</Button>
       </div>
-      <StoryboardBlock promptHint={promptHint} platform={platform} />
+      <StoryboardBlock promptHint={promptHint} platform={platform} contentId={contentId} articleTitle={articleTitle} articleBody={articleBody} />
       <div className="mt-4 space-y-3">
         {jobs.map((job) => (
           <article key={job.id} className="rounded-xl border border-zinc-200 p-3">
@@ -209,10 +210,14 @@ export function ShortVideoPanel({ contentId, promptHint }: { contentId?: string;
   );
 }
 
-function StoryboardBlock({ promptHint, platform }: { promptHint?: string; platform: string }) {
-  const [topic, setTopic] = useState(promptHint || '');
+function StoryboardBlock({ promptHint, platform, contentId, articleTitle, articleBody }: { promptHint?: string; platform: string; contentId?: string; articleTitle?: string; articleBody?: string }) {
+  const [topic, setTopic] = useState(articleTitle || promptHint || '');
   const [board, setBoard] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const next = String(articleTitle || '').trim();
+    if (next) setTopic((current) => current || next);
+  }, [articleTitle]);
   return (
     <section className="mt-4 rounded-xl border border-zinc-200 p-3 space-y-2">
       <h3 className="font-bold text-sm">多镜头分镜</h3>
@@ -221,7 +226,14 @@ function StoryboardBlock({ promptHint, platform }: { promptHint?: string; platfo
       <div className="flex flex-wrap gap-2">
         <Button loading={busy} onClick={() => {
           setBusy(true);
-          void apiClient.post('/video/storyboards', { topic, platform }).then(setBoard).catch((error) => message.error(safeErrorText(error, '分镜生成失败'))).finally(() => setBusy(false));
+          const payload = storyboardPayload({
+            topic: topic || articleTitle || promptHint,
+            title: articleTitle || topic,
+            body: articleBody || promptHint,
+            platform,
+            contentId,
+          });
+          void apiClient.post('/video/storyboards', payload).then(setBoard).catch((error) => message.error(safeErrorText(error, '分镜生成失败'))).finally(() => setBusy(false));
         }}>生成分镜脚本</Button>
         {board?.id ? <Button onClick={() => {
           modal.confirm({

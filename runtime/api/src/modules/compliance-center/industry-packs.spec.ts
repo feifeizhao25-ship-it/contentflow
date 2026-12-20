@@ -37,6 +37,34 @@ describe('行业合规规则包', () => {
     expect(parts.some((part) => part.type === 'insert' && part.text.includes('收益存在波动'))).toBe(true);
   });
 
+  it('金融包对照高亮按分句配对，不把后一分句错配到前一处改写', () => {
+    const before = '【本内容由 AI 生成】这款理财产品稳赚不赔，保本保息，是全网最好的理财选择，收益排名第一。';
+    const hits = matchLexicon(before, 'finance', []);
+    const after = rewriteWithLexicon(before, hits);
+    const parts = diffText(before, after);
+    const rebuiltBefore = parts.filter((part) => part.type !== 'insert').map((part) => part.text).join('');
+    const rebuiltAfter = parts.filter((part) => part.type !== 'delete').map((part) => part.text).join('');
+    expect(rebuiltBefore).toBe(before);
+    expect(rebuiltAfter).toBe(after);
+    const rendered = parts.map((part) => `${part.type}:${part.text}`).join('|');
+    expect(rendered).not.toMatch(/保本保息.*过往表现不代表未来|最好.*产品风险等级|第一.*较为合适/);
+    expect(parts.some((part) => part.type === 'delete' && part.text.includes('稳赚不赔'))).toBe(true);
+    expect(parts.some((part) => part.type === 'insert' && part.text.includes('收益存在波动'))).toBe(true);
+    expect(parts.some((part) => part.type === 'delete' && part.text.includes('保本保息'))).toBe(true);
+    expect(parts.some((part) => part.type === 'insert' && part.text.includes('产品风险等级需以合同为准'))).toBe(true);
+    const pairedWrong = parts.some((part, index) => (
+      part.type === 'delete' && part.text.includes('保本保息')
+      && parts[index + 1]?.type === 'insert'
+      && parts[index + 1].text.includes('过往表现不代表未来')
+    ));
+    expect(pairedWrong).toBe(false);
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      if (parts[index].type === 'delete' && parts[index + 1].type === 'insert') {
+        expect([...parts[index].text].length === 1 && [...parts[index + 1].text].length === 1).toBe(false);
+      }
+    }
+  });
+
   it('to=YYYY-MM-DD 覆盖北京时间当天结束', () => {
     const end = parseArchiveBound('2026-12-20', true, new Date());
     expect(end.toISOString()).toBe('2026-12-20T15:59:59.999Z');

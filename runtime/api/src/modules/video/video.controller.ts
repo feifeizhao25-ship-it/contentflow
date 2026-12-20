@@ -16,7 +16,7 @@ export class VideoController {
 
   @Post('storyboards')
   @ApiOperation({ summary: '生成结构化多镜头分镜脚本' })
-  createStoryboard(@Request() req: any, @Body() body: { topic?: string; body?: string; platform?: string; contentId?: string }) {
+  createStoryboard(@Request() req: any, @Body() body: { topic?: string; title?: string; body?: string; content?: string; sourceText?: string; platform?: string; contentId?: string }) {
     return this.storyboard!.create(req.user.tenantId, req.user.sub, body ?? {});
   }
 

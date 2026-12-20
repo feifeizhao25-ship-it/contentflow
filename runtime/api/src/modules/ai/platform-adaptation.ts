@@ -235,14 +235,14 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   const topicTags = keywordHashtags(topic, 8);
   const bodyTags = keywordHashtags(sentences.filter((sentence) => !isDanglingHeading(sentence) && !isOrphanFragment(sentence)).join('\n'), 8);
   const keywords = [...topicTags, ...bodyTags.filter((tag) => !topicTags.includes(tag))];
-  const picked = structured.length ? structured : keywords;
   const avoid = options.avoidTerms ?? [];
   // 国际版仍带 #AIGenerated（英文契约）。国内标签再过一遍禁用词和 avoidTerms。
+  // 模型给出的半句标签被丢掉后，用主题和正文里的干净名词短语补齐。
   const tags = !rule.tags
     ? []
     : global()
-      ? ['#AIGenerated', ...sanitizeHashtags(picked, avoid).filter((tag) => tag !== '#AIGenerated')].slice(0, rule.tags)
-      : sanitizeHashtags(picked, avoid, { limit: want });
+      ? ['#AIGenerated', ...sanitizeHashtags([...structured, ...keywords], avoid).filter((tag) => tag !== '#AIGenerated')].slice(0, rule.tags)
+      : sanitizeHashtags([...structured, ...keywords], avoid, { limit: want });
   // 令第23号第十七条：一稿多发必须按平台改写。这一行写进正文，使各平台版本不能是同一稿。
   const confirmLine = global()
     ? `Rewritten for ${rule.name}. Confirm this version yourself before publishing.`

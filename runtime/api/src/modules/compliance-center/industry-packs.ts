@@ -163,6 +163,80 @@ function splitSegments(text: string): string[] {
   return out.length ? out : [text];
 }
 
+/** 逗号等停顿跟着前一分句走，避免把标点当成独立对齐锚点，把后一分句错配到前一处改写。 */
+function splitClauses(text: string): string[] {
+  const source = String(text || '');
+  if (!source) return [];
+  const parts = source.split(/([，,、；;])/);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const body = parts[i] ?? '';
+    const mark = parts[i + 1] ?? '';
+    const piece = `${body}${mark}`;
+    if (piece) out.push(piece);
+  }
+  return out.length ? out : [source];
+}
+
+function sharedAffix(before: string, after: string): { prefix: string; oldMid: string; newMid: string; suffix: string } {
+  const left = [...before];
+  const right = [...after];
+  let prefixLen = 0;
+  while (prefixLen < left.length && prefixLen < right.length && left[prefixLen] === right[prefixLen]) prefixLen += 1;
+  let suffixLen = 0;
+  while (
+    suffixLen < left.length - prefixLen
+    && suffixLen < right.length - prefixLen
+    && left[left.length - 1 - suffixLen] === right[right.length - 1 - suffixLen]
+  ) suffixLen += 1;
+  const prefixChars = left.slice(0, prefixLen);
+  const suffixChars = suffixLen ? left.slice(left.length - suffixLen) : [];
+  const keepPrefix = prefixChars.length >= 4 && prefixChars.some((ch) => /[\u4e00-\u9fffA-Za-z0-9]/.test(ch)) ? prefixChars.join('') : '';
+  const keepSuffix = suffixChars.length >= 2 && suffixChars.some((ch) => /[\u4e00-\u9fffA-Za-z0-9。！？]/.test(ch)) ? suffixChars.join('') : '';
+  const prefixCount = keepPrefix ? [...keepPrefix].length : 0;
+  const suffixCount = keepSuffix ? [...keepSuffix].length : 0;
+  return {
+    prefix: keepPrefix,
+    oldMid: left.slice(prefixCount, left.length - suffixCount).join(''),
+    newMid: right.slice(prefixCount, right.length - suffixCount).join(''),
+    suffix: keepSuffix,
+  };
+}
+
+function pairChangedClauses(beforeClauses: string[], afterClauses: string[], push: (type: DiffPart['type'], text: string) => void): void {
+  let i = 0;
+  let j = 0;
+  while (i < beforeClauses.length || j < afterClauses.length) {
+    if (i < beforeClauses.length && j < afterClauses.length && beforeClauses[i] === afterClauses[j]) {
+      push('equal', beforeClauses[i]);
+      i += 1;
+      j += 1;
+      continue;
+    }
+    const remainOld = beforeClauses.length - i;
+    const remainNew = afterClauses.length - j;
+    if (remainOld <= 0) {
+      push('insert', afterClauses.slice(j).join(''));
+      break;
+    }
+    if (remainNew <= 0) {
+      push('delete', beforeClauses.slice(i).join(''));
+      break;
+    }
+    const takeOld = remainOld > remainNew ? remainOld - remainNew + 1 : 1;
+    const takeNew = remainNew > remainOld ? remainNew - remainOld + 1 : 1;
+    const oldText = beforeClauses.slice(i, i + takeOld).join('');
+    const newText = afterClauses.slice(j, j + takeNew).join('');
+    const aligned = sharedAffix(oldText, newText);
+    if (aligned.prefix) push('equal', aligned.prefix);
+    if (aligned.oldMid) push('delete', aligned.oldMid);
+    if (aligned.newMid) push('insert', aligned.newMid);
+    if (aligned.suffix) push('equal', aligned.suffix);
+    i += takeOld;
+    j += takeNew;
+  }
+}
+
 function lcsDiff(a: string[], b: string[]): DiffPart[] {
   const rows = a.length;
   const cols = b.length;
@@ -206,8 +280,9 @@ function lcsDiff(a: string[], b: string[]): DiffPart[] {
 }
 
 /**
- * 先按句子对齐，再在改动句内部按短语对齐。
- * 删除整段标红删除线，新增整段绿色高亮，避免「稳赚收益存在波动…」这种字级交错。
+ * 先按句子对齐，再在改动句内部按完整分句对齐。
+ * 分句带着自己的逗号，不把标点当独立锚点；改写多出来的分句并进上一处替换。
+ * 删除整段标红删除线，新增整段绿色高亮，避免字级交错或「保本保息→过往表现不代表未来」这种错配。
  */
 export function diffText(before: string, after: string): DiffPart[] {
   const sentenceDiff = lcsDiff(splitSegments(before), splitSegments(after));
@@ -222,11 +297,7 @@ export function diffText(before: string, after: string): DiffPart[] {
     const current = sentenceDiff[i];
     const next = sentenceDiff[i + 1];
     if (current.type === 'delete' && next?.type === 'insert') {
-      const inner = lcsDiff(
-        current.text.split(/([，,、；;])/).filter(Boolean),
-        next.text.split(/([，,、；;])/).filter(Boolean),
-      );
-      for (const part of inner) push(part.type, part.text);
+      pairChangedClauses(splitClauses(current.text), splitClauses(next.text), push);
       i += 1;
       continue;
     }
