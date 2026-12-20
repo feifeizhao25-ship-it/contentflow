@@ -300,14 +300,10 @@ export function resolveDisplayMediaUrl(value: string): string {
   const trimmed = String(value || '').trim();
   if (!trimmed) return '';
   if (COVER_MEDIA_PATH.test(trimmed) || COVER_MATERIALS_PATH.test(trimmed)) return trimmed;
+  if (!/^https?:\/\//i.test(trimmed)) return '';
   try {
-    const url = new URL(trimmed, 'https://local.invalid');
-    if (url.protocol === 'https:' || url.protocol === 'http:') {
-      if (url.origin === 'https://local.invalid' && (COVER_MEDIA_PATH.test(url.pathname) || COVER_MATERIALS_PATH.test(url.pathname))) {
-        return `${url.pathname}${url.search}`;
-      }
-      if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    }
+    const url = new URL(trimmed);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return trimmed;
   } catch { /* 统一视为无效 */ }
   return '';
 }
