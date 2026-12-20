@@ -292,14 +292,32 @@ export function describePlan(tenant: any, subscription?: any): PlanView {
   };
 }
 
+const COVER_MEDIA_PATH = /^\/api(?:\/v1)?\/(?:ai|video)\/media\/[A-Za-z0-9._-]+(?:\?.*)?$/;
+const COVER_MATERIALS_PATH = /^\/api(?:\/v1)?\/materials\/file\/[A-Za-z0-9._-]+(?:\?.*)?$/;
+
+/** 封面地址：http(s) 绝对地址，或同源相对路径 /api/v1/ai/media/…（由 Next 代理带上登录 Cookie）。 */
+export function resolveDisplayMediaUrl(value: string): string {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  if (COVER_MEDIA_PATH.test(trimmed) || COVER_MATERIALS_PATH.test(trimmed)) return trimmed;
+  try {
+    const url = new URL(trimmed, 'https://local.invalid');
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      if (url.origin === 'https://local.invalid' && (COVER_MEDIA_PATH.test(url.pathname) || COVER_MATERIALS_PATH.test(url.pathname))) {
+        return `${url.pathname}${url.search}`;
+      }
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    }
+  } catch { /* 统一视为无效 */ }
+  return '';
+}
+
 /** 不把空响应或不可显示的地址当作封面生成成功。 */
 export function generatedCoverUrl(response: unknown): string {
   const payload = unwrap(response);
   const value = typeof payload?.url === 'string' ? payload.url.trim() : '';
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' || url.protocol === 'http:') return value;
-  } catch { /* 统一给出用户可理解的错误 */ }
+  const resolved = resolveDisplayMediaUrl(value);
+  if (resolved) return resolved;
   throw new Error('未收到有效的封面图片，请重试；已有封面已保留');
 }
 

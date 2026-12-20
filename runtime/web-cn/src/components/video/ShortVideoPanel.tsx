@@ -48,6 +48,7 @@ interface VideoJob {
   aspectRatio: string;
   posterUrl?: string | null;
   videoUrl?: string | null;
+  playbackUrl?: string | null;
   aiGeneratedLabel?: string;
 }
 
@@ -200,7 +201,7 @@ export function ShortVideoPanel({ contentId, promptHint }: { contentId?: string;
             {job.posterUrl ? <img src={job.posterUrl} alt="短视频封面" className="mb-2 h-36 w-full rounded-lg object-cover" /> : null}
             <p className="text-sm">{job.durationSeconds} 秒 · {job.aspectRatio} · {statusText(job.status)}</p>
             <p className="text-xs text-zinc-600">{job.aiGeneratedLabel || LABEL}</p>
-            {job.videoUrl ? <video className="mt-2 w-full rounded-lg" controls poster={job.posterUrl || undefined} src={job.videoUrl} /> : null}
+            {job.videoUrl ? <video className="mt-2 w-full rounded-lg" controls poster={job.posterUrl || undefined} src={job.playbackUrl || job.videoUrl} /> : null}
           </article>
         ))}
       </div>

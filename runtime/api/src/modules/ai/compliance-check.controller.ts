@@ -90,9 +90,18 @@ export class ComplianceCheckController {
     const rulesChecked = 'rulesChecked' in result ? result.rulesChecked : undefined;
     const notChecked = 'notChecked' in result ? result.notChecked : undefined;
     const hitCounts = 'hitCounts' in result ? result.hitCounts : undefined;
+    const customHits = lexiconHits.filter((hit) => hit.source === 'custom');
+    const packHits = lexiconHits.filter((hit) => hit.source === 'pack');
+    const extraHits = [...customHits, ...packHits].map((hit) => this.exposeHit({
+      ruleId: hit.source === 'custom' ? 'CUSTOM-SENSITIVE' : 'PACK-LEXICON',
+      severity: hit.source === 'custom' ? 'block' : 'review',
+      reason: hit.source === 'custom' ? `命中团队自定义敏感词「${hit.word}」` : `命中规则包用语「${hit.word}」`,
+      matchedTerms: [hit.word],
+    }, isGlobal));
+    const blockedByLexicon = customHits.length > 0 || packHits.length > 0;
     return {
-      passed: result.passed,
-      level: result.level,
+      passed: blockedByLexicon ? false : result.passed,
+      level: customHits.length ? 'violation' : blockedByLexicon && result.level === 'clear' ? 'risk' : result.level,
       disclaimer: result.disclaimer,
       mode: result.mode,
       ruleSetVersion: result.ruleSetVersion,
@@ -101,8 +110,8 @@ export class ComplianceCheckController {
       ...(hitCounts !== undefined ? { hitCounts } : {}),
       ...(market ? { targetMarket: market, disclosureHint: disclosureHint(market) } : {}),
       candidateHits: candidateHits.map((hit) => this.exposeHit(hit, isGlobal, '候选规则，待审核，不构成已通过')),
-      hits: result.hits.map((hit) => this.exposeHit(hit, isGlobal)),
-      ...(!isGlobal ? { suggestions: suggestionsForText(text).suggestions, packId, lexiconHits } : {}),
+      hits: [...result.hits.map((hit) => this.exposeHit(hit, isGlobal)), ...(!isGlobal ? extraHits : [])],
+      ...(!isGlobal ? { suggestions: suggestionsForText(text).suggestions, packId, lexiconHits, customSensitiveWords: customHits.map((hit) => hit.word) } : {}),
     };
   }
 

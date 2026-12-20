@@ -1,5 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { AIService } from '../ai/ai.service';
+import { textRewriteConfigured } from '../ai/compliance-fix';
+import { platformLabelZh } from '../../common/platform-label';
 import {
   AI_TYPE_TEXT,
   AI_TYPE_TEXT_EN,
@@ -21,7 +24,10 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 @Injectable()
 export class AnalyticsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly ai?: AIService,
+  ) {}
 
   async getDashboard(tenantId: string, dateRange: { start: Date; end: Date }) {
     // 汇总数据
@@ -198,20 +204,24 @@ export class AnalyticsService {
     if (completion != null && (!Number.isFinite(completion) || completion < 0 || completion > 100)) {
       throw new BadRequestException('完播率请填写 0 到 100 的数字');
     }
-    const row = await this.prisma.contentStats.create({
-      data: {
-        publish_task_id: taskId,
-        views: field('views'),
-        likes: field('likes'),
-        comments: field('comments'),
-        saves: field('saves'),
-        shares: field('shares'),
-        followers_gained: field('followers'),
-        extra_metrics: completion == null ? {} : { completionRate: completion },
-        source: 'user',
-        recorded_at: new Date(),
-      },
+    const payload = {
+      views: field('views'),
+      likes: field('likes'),
+      comments: field('comments'),
+      saves: field('saves'),
+      shares: field('shares'),
+      followers_gained: field('followers'),
+      extra_metrics: completion == null ? {} : { completionRate: completion },
+      source: 'user',
+      recorded_at: new Date(),
+    };
+    const existing = await this.prisma.contentStats.findFirst({
+      where: { publish_task_id: taskId, source: 'user' },
+      orderBy: { recorded_at: 'desc' },
     });
+    const row = existing
+      ? await this.prisma.contentStats.update({ where: { id: existing.id }, data: payload })
+      : await this.prisma.contentStats.create({ data: { publish_task_id: taskId, ...payload } });
     try {
       await (this.prisma as any).activityLog.create({
         data: { tenant_id: tenantId, user_id: userId || null, action: 'engagement.recorded', resource_type: 'publish_task', resource_id: taskId, details: {} },
@@ -406,12 +416,20 @@ export class AnalyticsService {
         tags: [],
       };
     }
-    const byPlatform = new Map<string, { platform: string; views: number; likes: number; comments: number; saves: number; shares: number; followers: number; posts: number }>();
-    const byContent = new Map<string, { contentId: string; title: string; views: number; likes: number; platforms: string[] }>();
-    const hours = new Map<number, { hour: number; views: number; posts: number }>();
+    const latestByTask = new Map<string, (typeof rows)[number]>();
     for (const row of rows) {
+      const prev = latestByTask.get(row.publish_task_id);
+      if (!prev || new Date(row.recorded_at || row.stat_time).getTime() >= new Date(prev.recorded_at || prev.stat_time).getTime()) {
+        latestByTask.set(row.publish_task_id, row);
+      }
+    }
+    const uniqueRows = [...latestByTask.values()];
+    const byPlatform = new Map<string, { platform: string; platformName: string; views: number; likes: number; comments: number; saves: number; shares: number; followers: number; posts: number; engagementRate: number }>();
+    const byContent = new Map<string, { contentId: string; title: string; views: number; likes: number; platforms: string[]; platformNames: string[] }>();
+    const hours = new Map<number, { hour: number; views: number; posts: number }>();
+    for (const row of uniqueRows) {
       const platform = row.publish_task.platform_content?.platform || '未标明平台';
-      const current = byPlatform.get(platform) ?? { platform, views: 0, likes: 0, comments: 0, saves: 0, shares: 0, followers: 0, posts: 0 };
+      const current = byPlatform.get(platform) ?? { platform, platformName: platformLabelZh(platform), views: 0, likes: 0, comments: 0, saves: 0, shares: 0, followers: 0, posts: 0, engagementRate: 0 };
       current.views += row.views;
       current.likes += row.likes;
       current.comments += row.comments;
@@ -421,10 +439,13 @@ export class AnalyticsService {
       current.posts += 1;
       byPlatform.set(platform, current);
       const contentId = row.publish_task.content.id;
-      const content = byContent.get(contentId) ?? { contentId, title: row.publish_task.content.title || '未命名内容', views: 0, likes: 0, platforms: [] };
+      const content = byContent.get(contentId) ?? { contentId, title: row.publish_task.content.title || '未命名内容', views: 0, likes: 0, platforms: [], platformNames: [] };
       content.views += row.views;
       content.likes += row.likes;
-      if (!content.platforms.includes(platform)) content.platforms.push(platform);
+      if (!content.platforms.includes(platform)) {
+        content.platforms.push(platform);
+        content.platformNames.push(platformLabelZh(platform));
+      }
       byContent.set(contentId, content);
       const stamp = row.recorded_at || row.publish_task.completed_at || row.stat_time;
       const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' }).format(stamp));
@@ -433,10 +454,16 @@ export class AnalyticsService {
       bucket.posts += 1;
       hours.set(hour, bucket);
     }
+    const platforms = [...byPlatform.values()]
+      .map((row) => ({
+        ...row,
+        engagementRate: row.views > 0 ? Number((((row.likes + row.comments + row.saves + row.shares) / row.views) * 100).toFixed(2)) : 0,
+      }))
+      .sort((a, b) => b.views - a.views);
     return {
       available: true,
       notice: '以下数字全部来自你回填或导入的真实指标。',
-      platforms: [...byPlatform.values()].sort((a, b) => b.views - a.views),
+      platforms,
       ranking: [...byContent.values()].sort((a, b) => b.views - a.views).slice(0, 20),
       hours: [...hours.values()].sort((a, b) => a.hour - b.hour),
       tags: [],
@@ -448,10 +475,36 @@ export class AnalyticsService {
     if (!board.available) {
       return { available: false, notice: board.notice, topics: [] as Array<{ title: string; reason: string }> };
     }
-    const topics = board.ranking.slice(0, 3).map((item, index) => ({
+    const fallback = board.ranking.slice(0, 3).map((item, index) => ({
       title: `${item.title}的后续选题 ${index + 1}`,
-      reason: `根据已回填数据，这篇在 ${item.platforms.join('、') || '已发布平台'} 的阅读或播放合计 ${item.views}，可围绕同一问题做下一篇。`,
+      reason: `根据已回填数据，这篇在 ${(item.platformNames || item.platforms.map(platformLabelZh)).join('、') || '已发布平台'} 的阅读或播放合计 ${item.views}，可围绕同一问题做下一篇。`,
     }));
-    return { available: true, notice: '选题建议只根据已回填的真实数据整理，不会编造播放或涨粉。', topics };
+    if (this.ai && textRewriteConfigured(process.env)) {
+      try {
+        const generated = await this.ai.generateText({
+          prompt: [
+            '根据下面真实回流数据，给出 3 条具体可执行的中文下一篇选题建议。',
+            '不要编造播放、涨粉或未出现的平台。只输出 JSON：{"topics":[{"title":"...","reason":"..."}]}',
+            JSON.stringify({ platforms: board.platforms, ranking: board.ranking.slice(0, 8) }),
+          ].join('\n'),
+          maxTokens: 800,
+          temperature: 0.4,
+          route: 'title',
+        });
+        const raw = String(generated.content ?? '');
+        const start = raw.indexOf('{');
+        const end = raw.lastIndexOf('}');
+        const parsed = start >= 0 && end > start ? JSON.parse(raw.slice(start, end + 1)) : null;
+        const topics = Array.isArray(parsed?.topics)
+          ? parsed.topics.map((item: any) => ({ title: String(item?.title ?? '').trim(), reason: String(item?.reason ?? '').trim() })).filter((item: { title: string; reason: string }) => item.title && item.reason).slice(0, 3)
+          : [];
+        if (topics.length) {
+          return { available: true, notice: '选题建议根据已回填的真实数据由模型整理，不会编造播放或涨粉。', topics, engine: 'deepseek' };
+        }
+      } catch {
+        /* 模型不可用时回退到规则建议 */
+      }
+    }
+    return { available: true, notice: '选题建议只根据已回填的真实数据整理，不会编造播放或涨粉。', topics: fallback, engine: 'fallback' };
   }
 }

@@ -9,5 +9,11 @@ void main() {
     );
     expect(materialUrlNeedsAuth('https://app.example.cn/api/v1/materials/file/a.png'), isTrue);
     expect(materialUrlNeedsAuth('https://cdn.example.cn/a.png'), isFalse);
+    expect(
+      resolveMediaUrl('/api/v1/ai/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', apiBaseUrl: 'https://app.example.cn/api/v1'),
+      'https://app.example.cn/api/v1/ai/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png',
+    );
+    expect(materialUrlNeedsAuth('https://app.example.cn/api/v1/ai/media/a.png'), isTrue);
+    expect(materialUrlNeedsAuth('/api/v1/video/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp4'), isTrue);
   });
 }

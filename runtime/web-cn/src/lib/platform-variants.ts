@@ -13,12 +13,13 @@ export interface PlatformVariantView {
 }
 
 export const PLATFORM_NAMES_ZH: Record<string, string> = {
-  xhs: '小红书', douyin: '抖音', wechat_channels: '视频号', weixin: '视频号', wechat_mp: '公众号', mp: '公众号',
-  bilibili: 'B站', weibo: '微博', kuaishou: '快手', zhihu: '知乎', toutiao: '今日头条',
+  xhs: '小红书', xiaohongshu: '小红书', douyin: '抖音', wechat_channels: '视频号', weixin: '微信公众号',
+  wechat: '微信公众号', wechat_mp: '微信公众号', mp: '微信公众号', gongzhonghao: '微信公众号',
+  bilibili: 'B站', weibo: '微博', kuaishou: '快手', zhihu: '知乎', toutiao: '今日头条', shipinhao: '视频号',
 };
 
 export function platformNameZh(id: string): string {
-  return PLATFORM_NAMES_ZH[id] ?? '其他平台';
+  return PLATFORM_NAMES_ZH[id] ?? PLATFORM_NAMES_ZH[id.toLowerCase()] ?? '其他平台';
 }
 
 /** 从接口回复里取出适配版本；字段缺失的条目丢掉，不拿空字符串充数。 */

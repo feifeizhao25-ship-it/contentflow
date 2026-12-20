@@ -316,6 +316,8 @@ export class AIController {
         const result = this.provenance
           ? await this.provenance.attachToGeneratedMedia(generated, { mediaType: 'image', model: generated.model, provider: generated.provider })
           : generated;
+        const { rememberMediaOwnerFromUrl } = await import('../../common/media-access');
+        await rememberMediaOwnerFromUrl(result.url, { tenantId: req.user.tenantId, userId: req.user.sub }).catch(() => undefined);
         return {
           tokens: AI_HOLD_TOKENS.image,
           images: 1,

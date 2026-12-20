@@ -21,7 +21,8 @@ String resolveMediaUrl(String url, {String? apiBaseUrl}) {
   return '$base/$trimmed';
 }
 
-bool materialUrlNeedsAuth(String url) => url.contains('/materials/file/');
+bool materialUrlNeedsAuth(String url) =>
+    url.contains('/materials/file/') || url.contains('/ai/media/') || url.contains('/video/media/');
 
 Future<Map<String, String>> materialAuthHeaders(String url) async {
   if (!materialUrlNeedsAuth(url)) return const <String, String>{};

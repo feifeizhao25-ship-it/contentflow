@@ -1,11 +1,24 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
-import { INDUSTRY_PACKS, diffText, isIndustryPackId, matchLexicon, rewriteWithLexicon } from './industry-packs';
+import { AIService } from '../ai/ai.service';
+import { textRewriteConfigured } from '../ai/compliance-fix';
+import {
+  INDUSTRY_PACKS,
+  complianceRewritePrompt,
+  diffText,
+  isIndustryPackId,
+  matchLexicon,
+  parseArchiveBound,
+  rewriteWithLexicon,
+} from './industry-packs';
 
 @Injectable()
 export class ComplianceCenterService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly ai?: AIService,
+  ) {}
 
   packs() {
     return { packs: INDUSTRY_PACKS, notice: '规则包用于发布前检查提示，依据状态为待审核，不构成法律意见。' };
@@ -82,25 +95,48 @@ export class ComplianceCenterService {
     return { packId: lexicon.packId, lexiconHits: hits };
   }
 
+  private async rewriteNaturally(text: string, hits: ReturnType<typeof matchLexicon>): Promise<{ rewritten: string; engine: 'deepseek' | 'rules' }> {
+    const fallback = hits.length ? rewriteWithLexicon(text, hits) : text;
+    if (!hits.length || !this.ai || !textRewriteConfigured(process.env)) return { rewritten: fallback, engine: 'rules' };
+    try {
+      const generated = await this.ai.generateText({
+        prompt: complianceRewritePrompt(text, hits),
+        maxTokens: 1600,
+        temperature: 0.2,
+        route: 'review',
+      });
+      const rewritten = String(generated.content ?? '').trim();
+      if (!rewritten) return { rewritten: fallback, engine: 'rules' };
+      const leftover = matchLexicon(rewritten, 'general', hits.filter((hit) => hit.source === 'custom').map((hit) => ({ word: hit.word, category: hit.category, replacement: hit.replacement })));
+      if (leftover.length) return { rewritten: rewriteWithLexicon(rewritten, leftover), engine: 'deepseek' };
+      return { rewritten, engine: 'deepseek' };
+    } catch {
+      return { rewritten: fallback, engine: 'rules' };
+    }
+  }
+
   async rewritePreview(tenantId: string, textRaw: unknown) {
     const text = String(textRaw ?? '').slice(0, 20000);
     if (!text.trim()) throw new BadRequestException('请输入要改写的正文');
     const lexicon = await this.lexiconFor(tenantId);
     const hits = matchLexicon(text, lexicon.packId, lexicon.custom);
-    const rewritten = hits.length ? rewriteWithLexicon(text, hits) : text;
+    const { rewritten, engine } = await this.rewriteNaturally(text, hits);
     return {
       original: text,
       rewritten,
       changed: rewritten !== text,
       hits,
       diff: diffText(text, rewritten),
-      notice: hits.length ? '已按当前规则包和自定义词库生成改写稿，请核对后采纳。' : '当前规则包和自定义词库没有命中，无需改写。',
+      engine,
+      notice: hits.length
+        ? (engine === 'deepseek' ? '已按当前规则包调用模型生成通顺改写稿，请核对后采纳。' : '已按当前规则包和自定义词库生成改写稿，请核对后采纳。')
+        : '当前规则包和自定义词库没有命中，无需改写。',
     };
   }
 
   async archives(tenantId: string, query: { from?: string; to?: string; platform?: string; status?: string; q?: string }) {
-    const from = query.from ? new Date(query.from) : new Date(Date.now() - 90 * 86400000);
-    const to = query.to ? new Date(query.to) : new Date();
+    const from = parseArchiveBound(query.from, false, new Date(Date.now() - 90 * 86400000));
+    const to = parseArchiveBound(query.to, true, new Date());
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new BadRequestException('请填写正确的开始和结束日期');
     const contents = await this.prisma.content.findMany({
       where: {

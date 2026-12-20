@@ -4,6 +4,16 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PublishService } from './publish.service';
 import { handoffSecret, readHandoff, signHandoff, HANDOFF_TTL_MS } from './handoff-token';
 import { sanitizeHashtags } from '../ai/hashtags';
+import { appendSignedMediaQuery } from '../../common/media-access';
+
+function signedMedia(url: string | null | undefined, tenantId: string): string | null {
+  const value = String(url ?? '').trim();
+  if (!value) return null;
+  if (/^https:\/\//i.test(value) || value.startsWith('data:') || value.startsWith('/api/v1/ai/media/') || value.startsWith('/api/v1/video/media/') || value.startsWith('/api/v1/materials/file/')) {
+    return appendSignedMediaQuery(value, tenantId);
+  }
+  return null;
+}
 
 function packFromKit(kit: {
   title: string;
@@ -13,15 +23,17 @@ function packFromKit(kit: {
   aiLabel: string | null;
   platformName: string;
   videos?: Array<{ id: string; durationSeconds: number; aspectRatio: string; posterUrl: string | null; videoUrl: string | null; aiGeneratedLabel: string; status: string }>;
-}) {
+}, tenantId: string) {
   const hashtags = sanitizeHashtags(kit.body.match(/#[^\s#]{1,30}/g) ?? []);
-  const videos = (kit.videos ?? []).filter((item) => item.videoUrl && /^(https:|data:video\/|\/api\/v1\/video\/media\/)/i.test(item.videoUrl));
+  const videos = (kit.videos ?? [])
+    .filter((item) => item.videoUrl && /^(https:|data:video\/|\/api\/v1\/video\/media\/)/i.test(item.videoUrl))
+    .map((item) => ({ ...item, videoUrl: signedMedia(item.videoUrl, tenantId), posterUrl: signedMedia(item.posterUrl, tenantId) }));
   return {
     platformName: kit.platformName,
     title: kit.title,
     body: kit.body,
     hashtags,
-    coverUrl: kit.coverUrl && /^https:\/\//i.test(kit.coverUrl) ? kit.coverUrl : null,
+    coverUrl: signedMedia(kit.coverUrl, tenantId),
     aiLabel: kit.aiGenerated ? (kit.aiLabel || '【本内容由 AI 生成】') : null,
     videos,
   };
@@ -43,7 +55,7 @@ export class PublishHandoffController {
       available: true,
       token: signHandoff({ taskId: id, tenantId: req.user.tenantId }, secret),
       expiresInSeconds: HANDOFF_TTL_MS / 1000,
-      pack: packFromKit(kit),
+      pack: packFromKit(kit, req.user.tenantId),
     };
   }
 
@@ -56,6 +68,6 @@ export class PublishHandoffController {
       throw new BadRequestException(read.error === 'expired' ? '链接已失效，请回到电脑上重新打开发布材料' : '链接无效');
     }
     const kit = await this.publishService.getManualKit(read.taskId, read.tenantId);
-    return { pack: packFromKit(kit) };
+    return { pack: packFromKit(kit, read.tenantId) };
   }
 }
