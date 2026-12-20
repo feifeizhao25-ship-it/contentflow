@@ -12,6 +12,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { AnalyticsOverview, AnalyticsPeriod } from '@/lib/page-data';
 import { formatCnDate } from '@/lib/cn-display';
+import { platformNameZh } from '@/lib/platform-variants';
 
 function StatCard({ label, value, hint, tone = 'default' }: { label: string; value: number; hint?: string; tone?: 'default' | 'good' | 'bad' | 'warn' }) {
     const color = tone === 'good' ? 'text-emerald-600' : tone === 'bad' ? 'text-rose-600' : tone === 'warn' ? 'text-amber-600' : 'text-zinc-900';
@@ -81,12 +82,8 @@ export function AiUsage({ period, label }: { period: AnalyticsPeriod; label: str
     );
 }
 
-const PLATFORM_ZH: Record<string, string> = {
-    xhs: '小红书', douyin: '抖音', weixin: '视频号', wechat_mp: '公众号', weibo: '微博', bilibili: 'B站', zhihu: '知乎',
-};
-
 function platformName(value: string): string {
-    return PLATFORM_ZH[value] || value;
+    return platformNameZh(value);
 }
 
 function engagementSource(value: string): string {

@@ -15,4 +15,12 @@ describe('话题标签去掉半句话残片', () => {
     const tags = extractStructuredHashtags('【话题标签】#肩颈很容易 #不知不觉中变 #肩颈放松 #办公室');
     expect(tags).toEqual(['#肩颈放松', '#办公室']);
   });
+
+  it('拒绝口语半句残片，保留 2 到 8 字名词短语', () => {
+    expect(sanitizeHashtags(['#手脚总是凉', '#想喝点热', '#肩颈很容易', '#不知不觉中变', '#冬季养生', '#手脚冰凉调理']))
+      .toEqual(['#冬季养生', '#手脚冰凉调理']);
+    const extracted = extractStructuredHashtags('【话题标签】#手脚总是凉 #想喝点热 #肩颈很容易 #不知不觉中变 #冬季养生');
+    expect(extracted).toEqual(['#冬季养生']);
+    expect(extracted.join('')).not.toMatch(/手脚总是凉|想喝点热|肩颈很容易|不知不觉中变/);
+  });
 });

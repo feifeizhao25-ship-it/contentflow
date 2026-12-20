@@ -882,6 +882,7 @@ class VideoJob {
   final String aspectRatio;
   final String? posterUrl;
   final String? videoUrl;
+  final String? playbackUrl;
   final String aiGeneratedLabel;
 
   const VideoJob({
@@ -891,6 +892,7 @@ class VideoJob {
     required this.aspectRatio,
     this.posterUrl,
     this.videoUrl,
+    this.playbackUrl,
     required this.aiGeneratedLabel,
   });
 
@@ -902,6 +904,7 @@ class VideoJob {
       aspectRatio: (json['aspectRatio'] ?? '').toString(),
       posterUrl: json['posterUrl']?.toString(),
       videoUrl: json['videoUrl']?.toString(),
+      playbackUrl: (json['playbackUrl'] ?? json['videoUrl'])?.toString(),
       aiGeneratedLabel: (json['aiGeneratedLabel'] ?? '本视频由 AI 生成').toString(),
     );
   }

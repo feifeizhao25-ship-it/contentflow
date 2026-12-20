@@ -23,10 +23,11 @@ import {
   type AspectRatio,
   type CreditLot,
 } from './video-rules';
-import { createMinimaxVideo, queryMinimaxVideo, videoEngineMode, videoModelName, MinimaxVideoError } from './minimax-video';
+import { createMinimaxPortraitFrame, createMinimaxVideo, queryMinimaxVideo, videoEngineMode, videoModelName, MinimaxVideoError } from './minimax-video';
 import { stubVideoAsset } from './video-stub';
 import { MemoryVideoLedger, type VideoJobRecord, type VideoLedger, type VideoOrderRecord } from './video-ledger';
 import { needsPersist, persistGeneratedVideo, safeMediaHost, type PersistedVideo } from './video-persist';
+import { appendSignedMediaQuery } from '../../common/media-access';
 
 export interface VideoRuntime {
   env?: Record<string, string | undefined>;
@@ -50,6 +51,7 @@ function presentJob(job: VideoJobRecord) {
     contentId: job.contentId,
     posterUrl: job.posterUrl,
     videoUrl: job.videoUrl,
+    playbackUrl: job.videoUrl ? appendSignedMediaQuery(job.videoUrl, job.tenantId) : job.videoUrl,
     videoBytes: job.videoBytes,
     videoMime: job.videoMime,
     aiGeneratedLabel: job.aiGeneratedLabel || VIDEO_AI_LABEL,
@@ -216,7 +218,17 @@ export class VideoService {
         job.videoUrl = stub.videoUrl;
         job.aiGeneratedLabel = stub.aiGeneratedLabel;
       } else {
-        const created = await createMinimaxVideo({ env, prompt, duration, aspect: aspectResult.aspect, fetchImpl: this.runtime.fetchImpl });
+        const firstFrameImage = aspectResult.aspect === '9:16'
+          ? await createMinimaxPortraitFrame({ env, prompt, fetchImpl: this.runtime.fetchImpl })
+          : null;
+        const created = await createMinimaxVideo({
+          env,
+          prompt,
+          duration,
+          aspect: aspectResult.aspect,
+          firstFrameImage: firstFrameImage || undefined,
+          fetchImpl: this.runtime.fetchImpl,
+        });
         job.provider = 'minimax';
         job.providerTaskId = created.taskId;
         job.costCny = estimate;
@@ -264,7 +276,7 @@ export class VideoService {
   private async applyPersistedVideo(job: VideoJobRecord, sourceUrl: string): Promise<void> {
     job.videoUrl = sourceUrl;
     if (!needsPersist(sourceUrl, this.env())) return;
-    const persisted = await this.persist(sourceUrl);
+    const persisted = await this.persist(sourceUrl, job);
     if (!persisted) {
       this.logger.warn(`短视频持久化失败，暂时保留供应商地址 host=${safeMediaHost(sourceUrl)}`);
       return;
@@ -272,11 +284,20 @@ export class VideoService {
     job.videoUrl = persisted.url;
     job.videoBytes = persisted.bytes;
     job.videoMime = persisted.mimeType;
+    if (job.videoUrl) {
+      const { rememberMediaOwnerFromUrl } = await import('../../common/media-access');
+      await rememberMediaOwnerFromUrl(job.videoUrl, { tenantId: job.tenantId, userId: job.userId }, this.env()).catch(() => undefined);
+    }
   }
 
-  private persist(sourceUrl: string): Promise<PersistedVideo | null> {
+  private persist(sourceUrl: string, job?: VideoJobRecord): Promise<PersistedVideo | null> {
     if (this.runtime.persistImpl) return this.runtime.persistImpl(sourceUrl);
-    return persistGeneratedVideo(sourceUrl, { env: this.env() });
+    return persistGeneratedVideo(sourceUrl, {
+      env: this.env(),
+      tenantId: job?.tenantId,
+      userId: job?.userId,
+      aspectRatio: job?.aspectRatio,
+    });
   }
 
   private async persistHistorical(job: VideoJobRecord): Promise<VideoJobRecord> {

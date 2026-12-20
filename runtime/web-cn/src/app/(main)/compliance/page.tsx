@@ -5,6 +5,31 @@ import { Button } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { message } from '@/lib/antd-app';
+import { platformNameZh } from '@/lib/platform-variants';
+
+function DiffView({ preview }: { preview: any }) {
+  const [mode, setMode] = useState<'inline' | 'side'>('inline');
+  return (
+    <div className="text-sm space-y-2">
+      <p>{preview.notice}</p>
+      <div className="flex gap-2">
+        <Button size="small" type={mode === 'inline' ? 'primary' : 'default'} onClick={() => setMode('inline')}>对照高亮</Button>
+        <Button size="small" type={mode === 'side' ? 'primary' : 'default'} onClick={() => setMode('side')}>原文与改写后</Button>
+      </div>
+      {mode === 'side' ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <article className="rounded border p-2"><h3 className="font-bold">原文</h3><p className="whitespace-pre-wrap leading-7">{preview.original}</p></article>
+          <article className="rounded border p-2"><h3 className="font-bold">改写后</h3><p className="whitespace-pre-wrap leading-7">{preview.rewritten}</p></article>
+        </div>
+      ) : (
+        <p className="leading-7">{(preview.diff ?? []).map((part: any, index: number) => (
+          <span key={index} className={part.type === 'delete' ? 'mx-0.5 rounded bg-red-100 px-0.5 line-through' : part.type === 'insert' ? 'mx-0.5 rounded bg-emerald-100 px-0.5' : ''}>{part.text}</span>
+        ))}</p>
+      )}
+      {preview.hits?.length ? <p>命中：{preview.hits.map((hit: any) => hit.word).join('、')}</p> : null}
+    </div>
+  );
+}
 
 export default function ComplianceCenterPage() {
   const [packs, setPacks] = useState<Array<{ id: string; name: string; hint: string }>>([]);
@@ -16,19 +41,39 @@ export default function ComplianceCenterPage() {
   const [preview, setPreview] = useState<any>(null);
   const [archives, setArchives] = useState<any[]>([]);
   const [notice, setNotice] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [status, setStatus] = useState('');
+  const [platform, setPlatform] = useState('');
+  const [keyword, setKeyword] = useState('');
+
+  const archiveQuery = useCallback(() => {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (status) params.set('status', status);
+    if (platform) params.set('platform', platform);
+    if (keyword) params.set('q', keyword);
+    const suffix = params.toString();
+    return suffix ? `/compliance-center/archives?${suffix}` : '/compliance-center/archives';
+  }, [from, to, status, platform, keyword]);
+
+  const loadArchives = useCallback(async () => {
+    const archive = await apiClient.get<any>(archiveQuery());
+    setArchives(archive.rows ?? []);
+    setNotice(archive.notice ?? '');
+  }, [archiveQuery]);
 
   const load = useCallback(async () => {
-    const [pack, list, archive] = await Promise.all([
+    const [pack, list] = await Promise.all([
       apiClient.get<any>('/compliance-center/pack'),
       apiClient.get<any>('/compliance-center/words'),
-      apiClient.get<any>('/compliance-center/archives'),
     ]);
     setPacks(pack.packs ?? []);
     setPackId(pack.packId ?? 'general');
     setWords(list.words ?? []);
-    setArchives(archive.rows ?? []);
-    setNotice(archive.notice ?? '');
-  }, []);
+    await loadArchives();
+  }, [loadArchives]);
 
   useEffect(() => { void load().catch((error) => setNotice(safeErrorText(error, '合规中心暂时无法加载'))); }, [load]);
 
@@ -67,24 +112,44 @@ export default function ComplianceCenterPage() {
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">一键合规改写</h2>
         <textarea aria-label="待改写正文" className="w-full rounded border p-2 text-sm" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
-        <Button onClick={() => void apiClient.post('/compliance-center/rewrite-preview', { text }).then(setPreview).catch((error) => message.error(safeErrorText(error, '改写失败')))}>生成改写对比</Button>
-        {preview ? (
-          <div className="text-sm space-y-2">
-            <p>{preview.notice}</p>
-            <p className="leading-7">{(preview.diff ?? []).map((part: any, index: number) => (
-              <span key={index} className={part.type === 'delete' ? 'bg-red-100 line-through' : part.type === 'insert' ? 'bg-emerald-100' : ''}>{part.text}</span>
-            ))}</p>
-            <Button type="primary" onClick={() => { setText(preview.rewritten); message.success('已采纳改写稿，请再核对一遍'); }}>采纳改写</Button>
-          </div>
-        ) : null}
+        <Button onClick={() => void apiClient.post('/compliance-center/rewrite-preview', { text }).then((res) => { setPreview(res); }).catch((error) => message.error(safeErrorText(error, '改写失败')))}>生成改写对比</Button>
+        {preview ? <DiffView preview={{ ...preview, original: preview.original ?? text }} /> : null}
+        {preview ? <Button type="primary" onClick={() => { setText(preview.rewritten); message.success('已采纳改写稿，请再核对一遍'); }}>采纳改写</Button> : null}
       </section>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">合规档案</h2>
+        <div className="grid gap-2 md:grid-cols-2 text-sm">
+          <label>开始日期<input aria-label="开始日期" type="date" className="mt-1 w-full rounded border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label>结束日期<input aria-label="结束日期" type="date" className="mt-1 w-full rounded border px-2 py-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <label>状态
+            <select aria-label="档案状态" className="mt-1 w-full rounded border px-2 py-1" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">全部状态</option>
+              <option value="draft">草稿</option>
+              <option value="approved">已通过</option>
+              <option value="published">已发布</option>
+            </select>
+          </label>
+          <label>平台
+            <select aria-label="档案平台" className="mt-1 w-full rounded border px-2 py-1" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              <option value="">全部平台</option>
+              <option value="douyin">抖音</option>
+              <option value="xiaohongshu">小红书</option>
+              <option value="wechat_mp">微信公众号</option>
+              <option value="bilibili">B站</option>
+              <option value="weibo">微博</option>
+              <option value="zhihu">知乎</option>
+              <option value="toutiao">今日头条</option>
+              <option value="kuaishou">快手</option>
+            </select>
+          </label>
+          <label className="md:col-span-2">关键词<input aria-label="档案关键词" className="mt-1 w-full rounded border px-2 py-1" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="标题或正文关键词" /></label>
+        </div>
+        <Button onClick={() => void loadArchives().catch((error) => setNotice(safeErrorText(error, '筛选失败')))}>按条件筛选档案</Button>
         {notice ? <p className="text-sm text-zinc-600">{notice}</p> : null}
         <ul className="text-sm space-y-1">
-          {archives.map((row) => <li key={row.id}>{row.title} · {row.status} · 命中 {row.hitCount} 条</li>)}
+          {archives.map((row) => <li key={row.id}>{row.title} · {row.status} · {(row.platforms || []).map((item: string) => platformNameZh(item)).join('、') || '未标明平台'} · 命中 {row.hitCount} 条</li>)}
         </ul>
-        <Button onClick={() => void apiClient.download('/compliance-center/archives/export', '合规证明档案.json')}>导出合规证明档案</Button>
+        <Button onClick={() => void apiClient.download(`/compliance-center/archives/export${archiveQuery().includes('?') ? archiveQuery().slice(archiveQuery().indexOf('?')) : ''}`, '合规证明档案.json')}>导出合规证明档案</Button>
       </section>
     </div>
   );

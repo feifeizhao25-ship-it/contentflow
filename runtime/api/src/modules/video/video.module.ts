@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { PrismaService } from '../../database/prisma.service';
+import { AIModule } from '../ai/ai.module';
 import { PrismaVideoLedger } from './video-ledger';
 import { VideoController } from './video.controller';
 import { VideoMediaController } from './video-media.controller';
@@ -8,6 +10,14 @@ import { VideoService } from './video.service';
 import { StoryboardService } from './storyboard.service';
 
 @Module({
+  imports: [
+    AIModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({ secret: config.get<string>('JWT_SECRET') }),
+    }),
+  ],
   controllers: [VideoController, VideoMediaController],
   providers: [
     {

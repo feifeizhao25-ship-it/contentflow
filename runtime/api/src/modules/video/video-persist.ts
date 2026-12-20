@@ -38,6 +38,9 @@ export interface PersistVideoOptions {
   fetchImpl?: typeof fetch;
   lookup?: (host: string) => Promise<string[]>;
   now?: () => Date;
+  tenantId?: string;
+  userId?: string;
+  aspectRatio?: '9:16' | '16:9';
 }
 
 function trim(value: string | undefined): string {
@@ -237,15 +240,25 @@ export async function persistGeneratedVideo(sourceUrl: string, opts: PersistVide
   const cfg = loadVideoPersistConfig(env);
   try {
     const media = await downloadProviderVideo(sourceUrl, cfg, opts);
+    let buffer = media.buffer;
+    if (opts.aspectRatio === '9:16' || opts.aspectRatio === '16:9') {
+      const { enforceRequestedAspect } = await import('./video-aspect');
+      const enforced = await enforceRequestedAspect(buffer, opts.aspectRatio);
+      buffer = enforced.buffer;
+    }
     if (cfg.oss) {
       try {
-        const url = await uploadVideoToOss(media.buffer, media.mimeType, cfg.oss, opts);
-        return { url, bytes: media.buffer.length, mimeType: media.mimeType, storage: 'oss' };
+        const url = await uploadVideoToOss(buffer, media.mimeType, cfg.oss, opts);
+        return { url, bytes: buffer.length, mimeType: media.mimeType, storage: 'oss' };
       } catch {
         // OSS 失败时落到本地目录，避免素材只剩会过期的供应商外链。
       }
     }
-    const stored = await new VideoFileStore(cfg.storeDir).put(media.buffer);
+    const stored = await new VideoFileStore(cfg.storeDir).put(buffer);
+    if (opts.tenantId) {
+      const { rememberMediaOwner } = await import('../../common/media-access');
+      await rememberMediaOwner('video', stored.file, { tenantId: opts.tenantId, userId: opts.userId }, env).catch(() => undefined);
+    }
     return {
       url: localVideoPublicUrl(stored.file, cfg.publicBase),
       bytes: stored.bytes,

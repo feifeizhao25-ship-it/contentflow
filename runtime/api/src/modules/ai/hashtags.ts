@@ -18,17 +18,20 @@ function cleanToken(raw: string): string {
   return raw.replace(/^[#＃]+/, '').replace(/[#＃].*$/, '').trim();
 }
 
-/** 半句话、时间状语和虚词收尾的片段不能当话题。 */
+/** 半句话、口语谓宾残片和时间状语不能当话题。完整名词短语（如「冬季养生」「手脚冰凉调理」）保留。 */
 function looksLikeHalfSentence(part: string): boolean {
   if (/[。！？!?，,；;：:]/.test(part)) return true;
   if (/(一到|一吹|加上|以后|之后|的时候|起来|来说|而言)/.test(part)) return true;
   if (/更容易|反而比|比夏天|比冬天|很容易|不知不觉/.test(part)) return true;
+  // 口语从句碎片：总是 / 想喝 / 有点 / 变得 / 就会 / 怎么 / 为什么 等，不是独立话题。
+  if (/(总是|想喝|很容易|不知不觉|有点|变得|就会|怎么|为什么|怎样|如何)/.test(part)) return true;
   if (/^(冬天|夏天|春天|秋天|今天|明天|昨天)/.test(part) && [...part].length >= 4) return true;
   if (/[的了着过]$/.test(part)) return true;
   // 副词、程度补语或未完动词收尾，多半是从半句截出来的残片。
   if (/(很容易|非常|比较|更加|越来越|渐渐|慢慢|悄悄|正在|已经|突然|反而|甚至|几乎|简直|特别|十分|相当|有点|有些|不知不觉中?)$/.test(part)) return true;
   if (/[很更最也都就才还又再]$/.test(part) && [...part].length >= 3) return true;
   if (/变$/.test(part) && /(不知不觉|很容易|慢慢|渐渐|正在|已经|中变)/.test(part)) return true;
+  if (/(总是凉|想喝点|点热)$/.test(part)) return true;
   return false;
 }
 

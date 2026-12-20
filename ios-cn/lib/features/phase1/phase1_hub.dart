@@ -18,6 +18,9 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
   final _secret = TextEditingController();
   final _rewrite = TextEditingController();
   final _csv = TextEditingController(text: '任务编号,作品链接,阅读或播放,点赞,评论,收藏,分享,完播率,净增粉丝\n');
+  final _taskId = TextEditingController();
+  final _views = TextEditingController();
+  final _likes = TextEditingController();
   final _topic = TextEditingController();
   String _notice = '';
   Map<String, dynamic>? _roi;
@@ -50,6 +53,16 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
       if (!mounted) return;
       setState(() => _notice = friendlyError(error, fallback: '暂时无法读取工作台数据'));
     }
+  }
+
+  double _barValue(dynamic views, List<dynamic> rows) {
+    final current = (views is num) ? views.toDouble() : 0;
+    var max = 1.0;
+    for (final row in rows) {
+      final value = row is Map ? row['views'] : 0;
+      if (value is num && value.toDouble() > max) max = value.toDouble();
+    }
+    return (current / max).clamp(0, 1);
   }
 
   @override
@@ -126,11 +139,41 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
           Text('${_roi?['notice'] ?? '正在读取回流数据'}'),
           if (_roi?['available'] == true)
             for (final row in (_roi?['platforms'] as List? ?? const []))
-              Text('${row['platform']}：阅读或播放 ${row['views']}，点赞 ${row['likes']}'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${row['platformName'] ?? row['platform']}：阅读或播放 ${row['views']}，点赞 ${row['likes']}，评论 ${row['comments']}，收藏 ${row['saves']}，分享 ${row['shares']}'),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(value: _barValue(row['views'], _roi?['platforms'] as List? ?? const [])),
+                  ],
+                ),
+              ),
+          const Text('下一篇选题建议', style: TextStyle(fontWeight: FontWeight.bold)),
           Text('${_topics?['notice'] ?? ''}'),
           if (_topics?['available'] == true)
             for (final row in (_topics?['topics'] as List? ?? const []))
               Text('${row['title']}：${row['reason']}'),
+          TextField(controller: _taskId, decoration: const InputDecoration(labelText: '任务编号')),
+          TextField(controller: _views, decoration: const InputDecoration(labelText: '阅读或播放'), keyboardType: TextInputType.number),
+          TextField(controller: _likes, decoration: const InputDecoration(labelText: '点赞'), keyboardType: TextInputType.number),
+          FilledButton(
+            onPressed: () async {
+              try {
+                await ref.read(apiClientProvider).recordEngagement({
+                  'taskId': _taskId.text.trim(),
+                  'views': int.tryParse(_views.text.trim()) ?? 0,
+                  'likes': int.tryParse(_likes.text.trim()) ?? 0,
+                });
+                setState(() => _notice = '已保存真实指标，同一任务再次提交会覆盖上次数字');
+                await _load();
+              } catch (error) {
+                setState(() => _notice = friendlyError(error, fallback: '录入没有成功'));
+              }
+            },
+            child: const Text('保存本条指标'),
+          ),
           TextField(controller: _csv, maxLines: 4, decoration: const InputDecoration(labelText: '粘贴表格文本真实指标')),
           FilledButton(
             onPressed: () async {

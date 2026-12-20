@@ -30,6 +30,8 @@ await check('封面：空响应、空白地址及非图片网络地址协议不�
   }
   assert.equal(generatedCoverUrl({ url: ' https://example.cn/a.png ' }), 'https://example.cn/a.png');
   assert.equal(generatedCoverUrl({ success:true, data:{ url:'https://example.cn/a.png' } }), 'https://example.cn/a.png');
+  assert.equal(generatedCoverUrl({ url: '/api/v1/ai/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png' }), '/api/v1/ai/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png');
+  assert.equal(generatedCoverUrl({ success:true, data: { url: '/api/v1/ai/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg' } }), '/api/v1/ai/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg');
 });
 
 

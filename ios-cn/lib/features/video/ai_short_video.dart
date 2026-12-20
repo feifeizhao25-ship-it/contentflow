@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/authenticated_media.dart';
 import '../../core/error_text.dart';
 import '../../core/providers.dart';
 import '../../data/api_exception.dart';
@@ -290,9 +291,9 @@ class _VideoCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text('${job.durationSeconds} 秒 · ${job.aspectRatio} · ${job.statusLabel}'),
           Text(job.aiGeneratedLabel.isEmpty ? _label : job.aiGeneratedLabel, style: const TextStyle(fontSize: 12)),
-          if (job.videoUrl != null && job.videoUrl!.startsWith('http'))
+          if ((job.playbackUrl ?? job.videoUrl ?? '').isNotEmpty)
             TextButton(
-              onPressed: () => Clipboard.setData(ClipboardData(text: job.videoUrl!)),
+              onPressed: () => Clipboard.setData(ClipboardData(text: job.playbackUrl ?? job.videoUrl!)),
               child: const Text('复制视频地址'),
             ),
         ],
@@ -315,12 +316,9 @@ class _VideoCard extends StatelessWidget {
         }
       }
     }
-    if (url.startsWith('http')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.network(url, height: 140, width: double.infinity, fit: BoxFit.cover),
-      );
-    }
-    return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: AppNetworkImage(url: url, height: 140, width: double.infinity, fit: BoxFit.cover),
+    );
   }
 }

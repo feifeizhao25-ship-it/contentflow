@@ -1,19 +1,45 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import { AIService } from '../ai/ai.service';
+import { textRewriteConfigured } from '../ai/compliance-fix';
 import { VideoService } from './video.service';
-import { buildStoryboardShots, type StoryboardShot } from './storyboard';
+import { buildStoryboardShots, parseStoryboardJson, storyboardPrompt, type StoryboardShot } from './storyboard';
 
 @Injectable()
 export class StoryboardService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly video: VideoService,
+    @Optional() private readonly ai?: AIService,
   ) {}
+
+  private async generateShots(input: { topic: string; body?: string; platform?: string }): Promise<{ shots: StoryboardShot[]; engine: 'deepseek' | 'fallback' }> {
+    if (this.ai && textRewriteConfigured(process.env)) {
+      try {
+        const generated = await this.ai.generateText({
+          prompt: storyboardPrompt({ topic: input.topic, body: input.body, platform: input.platform, targetSeconds: 30 }),
+          maxTokens: 1800,
+          temperature: 0.4,
+          route: 'bulk',
+        });
+        const parsed = parseStoryboardJson(String(generated.content ?? ''), input.topic, input.body);
+        if (parsed?.length) return { shots: parsed, engine: 'deepseek' };
+      } catch {
+        /* 模型不可用时走整句回退 */
+      }
+    }
+    return { shots: buildStoryboardShots(input.topic, input.body), engine: 'fallback' };
+  }
 
   async create(tenantId: string, userId: string, input: { topic?: string; body?: string; platform?: string; contentId?: string }) {
     const topic = String(input.topic ?? '').trim();
     if (!topic) throw new BadRequestException('请填写分镜主题');
-    const shots = buildStoryboardShots(topic, input.body);
+    let body = String(input.body ?? '').trim();
+    if (!body && input.contentId) {
+      const content = await this.prisma.content.findFirst({ where: { id: String(input.contentId), tenant_id: tenantId }, select: { body: true, title: true } });
+      body = String(content?.body || content?.title || '');
+    }
+    const { shots } = await this.generateShots({ topic, body, platform: input.platform });
     const row = await this.prisma.videoStoryboard.create({
       data: {
         tenant_id: tenantId,
@@ -50,12 +76,12 @@ export class StoryboardService {
     if (!shot) throw new BadRequestException('没有这个镜头号');
     const job = await this.video.generate(tenantId, userId, {
       prompt: `${shot.visual}。口播：${shot.voiceover}`,
-      durationSeconds: shot.durationSeconds,
+      durationSeconds: shot.durationSeconds >= 10 ? 10 : 6,
       platform: row.platform || undefined,
       confirmFee,
     });
     shot.jobId = job.id;
-    shot.videoUrl = job.videoUrl;
+    shot.videoUrl = job.playbackUrl || job.videoUrl;
     shot.status = job.status === 'completed' ? '已生成' : '生成中';
     const saved = await this.prisma.videoStoryboard.update({
       where: { id: row.id },

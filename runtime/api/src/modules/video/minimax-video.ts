@@ -38,7 +38,17 @@ export function videoEngineMode(env: Record<string, string | undefined>): VideoE
   return 'minimax';
 }
 
-export function buildMinimaxVideoBody(model: string, prompt: string, duration: VideoDuration, aspect: AspectRatio) {
+/**
+ * Hailuo-2.3 文生视频不接受 aspect_ratio，默认 16:9。
+ * 9:16 必须带 9:16 首帧走图生视频；提示词里的「竖屏」只是辅助，不能单独保证比例。
+ */
+export function buildMinimaxVideoBody(
+  model: string,
+  prompt: string,
+  duration: VideoDuration,
+  aspect: AspectRatio,
+  firstFrameImage?: string,
+) {
   const orientation = aspect === '9:16' ? '竖屏 9:16。' : '横屏 16:9。';
   return {
     model,
@@ -47,6 +57,7 @@ export function buildMinimaxVideoBody(model: string, prompt: string, duration: V
     resolution: '768P',
     prompt_optimizer: false,
     aigc_watermark: true,
+    ...(firstFrameImage ? { first_frame_image: firstFrameImage } : {}),
   };
 }
 
@@ -108,13 +119,32 @@ export async function createMinimaxVideo(opts: {
   prompt: string;
   duration: VideoDuration;
   aspect: AspectRatio;
+  firstFrameImage?: string;
   fetchImpl?: typeof fetch;
 }): Promise<{ taskId: string }> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const base = videoApiBase(opts.env);
-  const body = buildMinimaxVideoBody(videoModelName(opts.env), opts.prompt, opts.duration, opts.aspect);
+  const body = buildMinimaxVideoBody(videoModelName(opts.env), opts.prompt, opts.duration, opts.aspect, opts.firstFrameImage);
   const json = await requestJson(`${base}/v1/video_generation`, videoApiKey(opts.env), { method: 'POST', body: JSON.stringify(body) }, fetchImpl);
   return parseVideoCreate(json);
+}
+
+/** 为 9:16 图生视频准备首帧。失败返回 null，由调用方改走裁切或如实标注横屏。 */
+export async function createMinimaxPortraitFrame(opts: {
+  env: Record<string, string | undefined>;
+  prompt: string;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const { resolveMinimaxConfig, minimaxImage } = await import('../ai/minimax-provider');
+  const cfg = resolveMinimaxConfig(opts.env);
+  if (!cfg.imageEnabled) return null;
+  try {
+    const image = await minimaxImage(cfg, `竖屏 9:16 短视频首帧，画面不要出现文字：${opts.prompt}`.slice(0, 400), '720x1280', fetchImpl);
+    return `data:${image.mimeType};base64,${image.buffer.toString('base64')}`;
+  } catch {
+    return null;
+  }
 }
 
 export async function queryMinimaxVideo(opts: {

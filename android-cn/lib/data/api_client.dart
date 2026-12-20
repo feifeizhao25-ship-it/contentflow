@@ -339,6 +339,10 @@ class ApiClient {
     return _handle(() => _dio.post('/analytics/engagement/import-csv', data: {'csv': csv}), (payload) => _extractMap(payload));
   }
 
+  Future<Map<String, dynamic>> recordEngagement(Map<String, dynamic> body) {
+    return _handle(() => _dio.post('/analytics/engagement', data: body), (payload) => _extractMap(payload));
+  }
+
   Future<Map<String, dynamic>> bindWechatCredentials(String appId, String appSecret) {
     return _handle(
       () => _dio.post('/wechat-open/credentials', data: {'appId': appId, 'appSecret': appSecret}),
