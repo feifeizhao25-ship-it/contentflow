@@ -1,14 +1,50 @@
-import { Body, Controller, Get, Param, Post, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Optional, Param, Post, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { VideoService } from './video.service';
+import { StoryboardService } from './storyboard.service';
 
 @ApiTags('video')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('video')
 export class VideoController {
-  constructor(private readonly video: VideoService) {}
+  constructor(
+    private readonly video: VideoService,
+    @Optional() private readonly storyboard?: StoryboardService,
+  ) {}
+
+  @Post('storyboards')
+  @ApiOperation({ summary: '生成结构化多镜头分镜脚本' })
+  createStoryboard(@Request() req: any, @Body() body: { topic?: string; body?: string; platform?: string; contentId?: string }) {
+    return this.storyboard!.create(req.user.tenantId, req.user.sub, body ?? {});
+  }
+
+  @Get('storyboards')
+  @ApiOperation({ summary: '我的分镜列表' })
+  listStoryboards(@Request() req: any) {
+    return this.storyboard!.list(req.user.tenantId);
+  }
+
+  @Get('storyboards/:id')
+  storyboardDetail(@Request() req: any, @Param('id') id: string) {
+    return this.storyboard!.get(req.user.tenantId, id);
+  }
+
+  @Post('storyboards/:id/shots/:index/generate')
+  generateShot(@Request() req: any, @Param('id') id: string, @Param('index') index: string, @Body() body: { confirmFee?: boolean }) {
+    return this.storyboard!.generateShot(req.user.tenantId, req.user.sub, id, index, body?.confirmFee);
+  }
+
+  @Post('storyboards/:id/generate-all')
+  generateAll(@Request() req: any, @Param('id') id: string, @Body() body: { confirmFee?: boolean }) {
+    return this.storyboard!.generateAll(req.user.tenantId, req.user.sub, id, body?.confirmFee);
+  }
+
+  @Get('storyboards/:id/export')
+  exportStoryboard(@Request() req: any, @Param('id') id: string) {
+    return this.storyboard!.exportPack(req.user.tenantId, id);
+  }
 
   @Get('pricing')
   @ApiOperation({ summary: '≤20 秒短视频价目（不列入会员）' })

@@ -48,6 +48,18 @@ export const MANUAL_PLATFORMS: Record<string, { name: string; hosts: readonly st
     publishUrl: 'https://mp.weixin.qq.com/',
     guide: '这是人工确认发布，不是自动发布。复制文案后自己到公众号后台发表。手机端不承诺一键代发。',
   },
+  toutiao: {
+    name: '头条号',
+    hosts: ['toutiao.com', 'mp.toutiao.com'],
+    publishUrl: 'https://mp.toutiao.com/',
+    guide: '复制素材包后打开头条号后台，自己点发布，再回到这里记录状态。',
+  },
+  baijiahao: {
+    name: '百家号',
+    hosts: ['baijiahao.baidu.com'],
+    publishUrl: 'https://baijiahao.baidu.com/',
+    guide: '复制素材包后打开百家号后台，自己点发布，再回到这里记录状态。',
+  },
 };
 
 /** 公众号作品链接仍可回填，但不走人工确认代发。 */

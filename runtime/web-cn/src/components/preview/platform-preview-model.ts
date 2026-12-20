@@ -13,6 +13,8 @@ export const PREVIEW_PLATFORMS = [
   { id: 'weixin', name: '视频号', kind: 'vertical', foldAt: 60 },
   { id: 'bilibili', name: 'B站', kind: 'intro', foldAt: 100 },
   { id: 'zhihu', name: '知乎', kind: 'answer', foldAt: 140 },
+  { id: 'toutiao', name: '头条号', kind: 'article', foldAt: 120 },
+  { id: 'baijiahao', name: '百家号', kind: 'article', foldAt: 120 },
 ] as const;
 
 export type PreviewPlatformId = (typeof PREVIEW_PLATFORMS)[number]['id'];

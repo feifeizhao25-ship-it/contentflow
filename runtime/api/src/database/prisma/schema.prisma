@@ -51,6 +51,9 @@ model Tenant {
   activity_logs     ActivityLog[]
   orders            PaymentOrder[]
   team_invites      TeamInvite[]
+  compliance_setting TenantComplianceSetting?
+  sensitive_words    TenantSensitiveWord[]
+  video_storyboards  VideoStoryboard[]
 
   @@index([slug])
   @@index([plan])
@@ -1557,4 +1560,46 @@ model VideoJob {
   @@index([tenant_id, created_at])
   @@index([tenant_id, content_id])
   @@map("video_jobs")
+}
+
+/// 工作区当前选用的行业合规规则包。
+model TenantComplianceSetting {
+  tenant_id  String   @id
+  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  pack_id    String   @default("general")
+  updated_at DateTime @updatedAt
+
+  @@map("tenant_compliance_settings")
+}
+
+/// 账号/团队级自定义敏感词。只属于当前工作区。
+model TenantSensitiveWord {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  word        String
+  category    String   @default("自定义")
+  replacement String   @default("")
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@unique([tenant_id, word])
+  @@index([tenant_id])
+  @@map("tenant_sensitive_words")
+}
+
+/// 多镜头短视频分镜。shots 保存镜头号、画面、口播、时长、字幕和已生成任务。
+model VideoStoryboard {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user_id    String
+  title      String
+  platform   String?
+  shots      Json
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([tenant_id, created_at])
+  @@map("video_storyboards")
 }

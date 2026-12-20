@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { parseAnalyticsOverview, type AnalyticsOverview } from '@/lib/page-data';
 import { AiUsage, EngagementPlaceholder, FailureReasons, PublishStats, UserEngagement } from '@/components/analytics/OwnDataOverview';
+import { RoiBoard } from '@/components/analytics/RoiBoard';
 
 /**
  * 数据分析：只用自有数据（发布任务、内容、AI 生成记录），时间按北京时间。
@@ -130,6 +131,7 @@ export default function AnalyticsPage() {
                     </div>
                     <EngagementPlaceholder engagement={overview.engagement} />
                     <UserEngagement data={overview.userEngagement} />
+                    <RoiBoard />
                     <GrowthGoalForm />
                     <PublishTimeHint />
                 </>

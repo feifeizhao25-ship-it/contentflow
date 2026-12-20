@@ -490,8 +490,8 @@ export class ContentPackService {
             }
         }
         const platforms = Array.isArray(body?.platforms) && body.platforms.length
-            ? body.platforms.map(String).slice(0, 7)
-            : ['xhs', 'douyin', 'weixin', 'wechat_mp', 'bilibili', 'weibo', 'zhihu'];
+            ? body.platforms.map(String).slice(0, 9)
+            : ['xhs', 'douyin', 'weixin', 'wechat_mp', 'bilibili', 'weibo', 'zhihu', 'toutiao', 'baijiahao'];
         return generatePlatformImageSet({
             topic,
             script,

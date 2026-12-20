@@ -29,6 +29,8 @@ const PLATFORMS = [
   { name: '公众号', ratio: '16:9' as const },
   { name: 'B站', ratio: '16:9' as const },
   { name: '知乎', ratio: '16:9' as const },
+  { name: '头条号', ratio: '16:9' as const },
+  { name: '百家号', ratio: '16:9' as const },
   { name: '微博', ratio: null },
 ];
 
@@ -191,6 +193,7 @@ export function ShortVideoPanel({ contentId, promptHint }: { contentId?: string;
         <Button onClick={openPurchase}>购买时长</Button>
         <Button type="primary" loading={busy} onClick={generate}>生成短视频</Button>
       </div>
+      <StoryboardBlock promptHint={promptHint} platform={platform} />
       <div className="mt-4 space-y-3">
         {jobs.map((job) => (
           <article key={job.id} className="rounded-xl border border-zinc-200 p-3">
@@ -202,5 +205,44 @@ export function ShortVideoPanel({ contentId, promptHint }: { contentId?: string;
         ))}
       </div>
     </Card>
+  );
+}
+
+function StoryboardBlock({ promptHint, platform }: { promptHint?: string; platform: string }) {
+  const [topic, setTopic] = useState(promptHint || '');
+  const [board, setBoard] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="mt-4 rounded-xl border border-zinc-200 p-3 space-y-2">
+      <h3 className="font-bold text-sm">多镜头分镜</h3>
+      <p className="text-xs text-zinc-600">先生成镜头号、画面、口播、时长和字幕，再按镜头调用短视频。未生成的镜头不会显示假视频。</p>
+      <Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="分镜主题" />
+      <div className="flex flex-wrap gap-2">
+        <Button loading={busy} onClick={() => {
+          setBusy(true);
+          void apiClient.post('/video/storyboards', { topic, platform }).then(setBoard).catch((error) => message.error(safeErrorText(error, '分镜生成失败'))).finally(() => setBusy(false));
+        }}>生成分镜脚本</Button>
+        {board?.id ? <Button onClick={() => {
+          modal.confirm({
+            title: '按分镜连续生成短视频？',
+            content: '每个镜头都会按当前秒数余额单独计费。请确认后再生成。',
+            okText: '确认生成',
+            cancelText: '取消',
+            onOk: () => apiClient.post(`/video/storyboards/${board.id}/generate-all`, { confirmFee: true }).then((res: any) => setBoard(res.storyboard)),
+          });
+        }}>连续生成全部分镜</Button> : null}
+        {board?.id ? <Button onClick={() => void apiClient.download(`/video/storyboards/${board.id}/export`, '分镜脚本.json')}>导出分镜</Button> : null}
+      </div>
+      {(board?.shots ?? []).map((shot: any) => (
+        <article key={shot.index} className="rounded-lg bg-zinc-50 p-2 text-xs space-y-1">
+          <p>镜头 {shot.index} · {shot.durationSeconds} 秒 · {shot.status || '未生成'}</p>
+          <p>画面：{shot.visual}</p>
+          <p>口播：{shot.voiceover}</p>
+          <p>字幕：{shot.subtitle}</p>
+          {shot.videoUrl ? <video className="w-full rounded" controls src={shot.videoUrl} /> : null}
+          {board?.id ? <Button size="small" onClick={() => void apiClient.post(`/video/storyboards/${board.id}/shots/${shot.index}/generate`, { confirmFee: true }).then((res: any) => setBoard(res.storyboard)).catch((error) => message.error(safeErrorText(error, '这一镜没有生成成功')))}>生成这一镜</Button> : null}
+        </article>
+      ))}
+    </section>
   );
 }

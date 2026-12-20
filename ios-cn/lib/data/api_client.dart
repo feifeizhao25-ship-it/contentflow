@@ -319,6 +319,44 @@ class ApiClient {
   Future<List<ContentAnalytics>> getContentAnalytics() async =>
       const <ContentAnalytics>[];
 
+  Future<Map<String, dynamic>> getRoiBoard() {
+    return _handle(() => _dio.get('/analytics/roi'), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> getNextTopics() {
+    return _handle(() => _dio.get('/analytics/next-topics'), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> importEngagementCsv(String csv) {
+    return _handle(() => _dio.post('/analytics/engagement/import-csv', data: {'csv': csv}), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> bindWechatCredentials(String appId, String appSecret) {
+    return _handle(
+      () => _dio.post('/wechat-open/credentials', data: {'appId': appId, 'appSecret': appSecret}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> getCompliancePack() {
+    return _handle(() => _dio.get('/compliance-center/pack'), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> setCompliancePack(String packId) {
+    return _handle(() => _dio.put('/compliance-center/pack', data: {'packId': packId}), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> previewComplianceRewrite(String text) {
+    return _handle(() => _dio.post('/compliance-center/rewrite-preview', data: {'text': text}), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> createStoryboard(String topic, String platform) {
+    return _handle(
+      () => _dio.post('/video/storyboards', data: {'topic': topic, 'platform': platform}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
   // ============== Subscription ==============
 
   /// 套餐与本月用量：服务端 GET /billing/subscription 是唯一来源。

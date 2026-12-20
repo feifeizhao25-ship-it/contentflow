@@ -38,7 +38,7 @@ check('导航不再写「一键多平台发布」，发布页顶部常驻如实�
 });
 
 check('官方自动发布未接通前，抖音、B站和知乎也走人工确认，不假装能自动发', () => {
-  assert.deepEqual(MANUAL_PLATFORMS.map((p) => p.id), ['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu']);
+  assert.deepEqual(MANUAL_PLATFORMS.map((p) => p.id), ['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu', 'toutiao', 'baijiahao']);
   assert.match(PUBLISH_CHANNEL_NOTICE, /需企业主体并完成公众号认证/);
   assert.doesNotMatch(PUBLISH_CHANNEL_NOTICE, /一键全平台发布/);
   assert.ok(isManualPlatform('douyin') && isManualPlatform('bilibili') && isManualPlatform('xhs') && isManualPlatform('zhihu'));

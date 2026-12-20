@@ -75,6 +75,17 @@ export class ComplianceCheckController {
     }
     // 候选规则默认不改变 passed，也不拦截生成。界面必须把命中标成「待审核」，不能当成已经检查通过。
     const candidateHits = isGlobal ? [] : matchCandidateRuleHits(text);
+    let lexiconHits: Array<{ word: string; category: string; replacement: string; source: string }> = [];
+    let packId = 'general';
+    if (!isGlobal && this.prisma && req?.user?.tenantId) {
+      try {
+        const setting = await this.prisma.tenantComplianceSetting.findUnique({ where: { tenant_id: req.user.tenantId } });
+        const words = await this.prisma.tenantSensitiveWord.findMany({ where: { tenant_id: req.user.tenantId } });
+        const { matchLexicon } = await import('../compliance-center/industry-packs');
+        packId = setting?.pack_id || 'general';
+        lexiconHits = matchLexicon(text, packId, words.map((row) => ({ word: row.word, category: row.category, replacement: row.replacement })));
+      } catch { /* 词库读取失败时仍返回基础合规结果 */ }
+    }
     // 规则命中数与未检查项一并返回：「clear」只代表这批规则没发现，不代表可以发布。
     const rulesChecked = 'rulesChecked' in result ? result.rulesChecked : undefined;
     const notChecked = 'notChecked' in result ? result.notChecked : undefined;
@@ -91,7 +102,7 @@ export class ComplianceCheckController {
       ...(market ? { targetMarket: market, disclosureHint: disclosureHint(market) } : {}),
       candidateHits: candidateHits.map((hit) => this.exposeHit(hit, isGlobal, '候选规则，待审核，不构成已通过')),
       hits: result.hits.map((hit) => this.exposeHit(hit, isGlobal)),
-      ...(!isGlobal ? { suggestions: suggestionsForText(text).suggestions } : {}),
+      ...(!isGlobal ? { suggestions: suggestionsForText(text).suggestions, packId, lexiconHits } : {}),
     };
   }
 

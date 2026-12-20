@@ -1,0 +1,28 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Button } from 'antd';
+import { apiClient } from '@/lib/api-client';
+import { safeErrorText } from '@/lib/api-error';
+
+export default function ExtensionGuidePage() {
+  const [guide, setGuide] = useState<{ name?: string; steps?: string[]; platforms?: string[] } | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiClient.get<any>('/extension/guide').then(setGuide).catch((err) => setError(safeErrorText(err, '暂时无法读取安装说明')));
+  }, []);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+      <h1 className="text-2xl font-black">分发侠一键填单浏览器助手</h1>
+      <p className="text-sm text-zinc-600">适用于谷歌浏览器和微软 Edge。助手只在你已登录的发布页填入标题、正文、话题和封面提示，最终发布由你亲自点击，不会代发，也不会读取密码。</p>
+      {error ? <p className="text-sm text-amber-800">{error}</p> : null}
+      <ol className="list-decimal space-y-2 pl-5 text-sm">
+        {(guide?.steps ?? []).map((step) => <li key={step}>{step}</li>)}
+      </ol>
+      <p className="text-sm">支持平台：{(guide?.platforms ?? []).join('、') || '加载中'}</p>
+      <Button type="primary" onClick={() => void apiClient.download('/extension/package.zip', '分发侠填单助手.zip')}>下载扩展压缩包</Button>
+    </div>
+  );
+}

@@ -16,6 +16,8 @@ export const MANUAL_PLATFORMS = [
     { id: 'weixin', name: '视频号', icon: '💬', publishUrl: 'https://channels.weixin.qq.com/' },
     { id: 'weibo', name: '微博', icon: '📣', publishUrl: 'https://weibo.com/' },
     { id: 'zhihu', name: '知乎', icon: '🎓', publishUrl: 'https://zhuanlan.zhihu.com/write' },
+    { id: 'toutiao', name: '头条号', icon: '📰', publishUrl: 'https://mp.toutiao.com/' },
+    { id: 'baijiahao', name: '百家号', icon: '📘', publishUrl: 'https://baijiahao.baidu.com/' },
 ] as const;
 
 // 首发不提供自动发布开关。公众号是否可走 freepublish 由服务端 /publish/channels 决定。
@@ -30,7 +32,7 @@ export function manualPublishUrl(id: string): string | null {
 }
 
 export const PUBLISH_CHANNEL_NOTICE =
-    `微信公众号是唯一的官方发布通道，${WECHAT_MP_AUTH_HINT}。没配好时不能代发。抖音、小红书、B站、视频号、微博、知乎都是人工确认发布：复制素材包后打开该平台的官方发布页，你自己点发布，系统只记录状态。微博不接接口。`;
+    `微信公众号是唯一的官方发布通道，${WECHAT_MP_AUTH_HINT}。没配好时不能代发。抖音、小红书、B站、视频号、微博、知乎、头条号、百家号都是人工确认发布：复制素材包后打开该平台的官方发布页，你自己点发布，系统只记录状态。微博不接接口。`;
 
 export function isManualPlatform(id: string): boolean {
     return MANUAL_PLATFORMS.some((p) => p.id === id);

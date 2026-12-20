@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "分发侠一键填单浏览器助手",
+  "version": "1.0.0",
+  "description": "在已登录的国内内容平台发布页填入标题、正文、话题和封面提示。最终发布由你亲自点击。",
+  "action": { "default_popup": "popup.html", "default_title": "分发侠填单助手" },
+  "permissions": ["activeTab", "storage", "scripting"],
+  "host_permissions": [
+    "https://mp.weixin.qq.com/*",
+    "https://creator.xiaohongshu.com/*",
+    "https://creator.douyin.com/*",
+    "https://member.bilibili.com/*",
+    "https://zhuanlan.zhihu.com/*",
+    "https://www.zhihu.com/*",
+    "https://mp.toutiao.com/*",
+    "https://baijiahao.baidu.com/*",
+    "https://weibo.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mp.weixin.qq.com/*",
+        "https://creator.xiaohongshu.com/*",
+        "https://creator.douyin.com/*",
+        "https://member.bilibili.com/*",
+        "https://zhuanlan.zhihu.com/*",
+        "https://www.zhihu.com/*",
+        "https://mp.toutiao.com/*",
+        "https://baijiahao.baidu.com/*",
+        "https://weibo.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

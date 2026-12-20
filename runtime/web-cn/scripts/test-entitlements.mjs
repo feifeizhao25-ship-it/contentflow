@@ -118,7 +118,8 @@ check('即将上线的权益会出现在套餐卡上（专业版：AI 视频、�
     const proPlan = buildFallbackPlans(registry).find((p) => p.id === 'pro');
     assert.ok(proPlan.features.includes('30 创作点/月'));
     assert.ok(!proPlan.comingSoonFeatures.includes('30 创作点/月'));
-    assert.ok(proPlan.comingSoonFeatures.includes('5 秒 AI 视频按创作点计费，尚未开通'));
+    assert.ok(proPlan.features.includes('MiniMax 短视频按创作点计费，最长 20 秒'));
+    assert.ok(!proPlan.comingSoonFeatures.includes('5 秒 AI 视频按创作点计费，尚未开通'));
     assert.ok(team.features.includes('100 创作点/月'));
     assert.ok(!team.comingSoonFeatures.some((feature) => feature.includes('平台账号') || feature === '团队协作与审批'));
     assert.ok(team.features.includes('团队协作与审批'));

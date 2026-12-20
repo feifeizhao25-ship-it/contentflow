@@ -3,7 +3,7 @@ import { evaluateDomesticRequest } from '../../common/domestic-request-complianc
 import type { VideoDuration } from './video-catalog';
 
 const VERTICAL = new Set(['douyin', '抖音', 'xhs', '小红书', 'weixin', '视频号', 'channels', 'shipinhao']);
-const HORIZONTAL = new Set(['wechat_mp', '公众号', 'wechat', 'bilibili', 'b站', '哔哩哔哩', 'zhihu', '知乎']);
+const HORIZONTAL = new Set(['wechat_mp', '公众号', 'wechat', 'bilibili', 'b站', '哔哩哔哩', 'zhihu', '知乎', 'toutiao', '头条号', '头条', 'baijiahao', '百家号']);
 const EITHER = new Set(['weibo', '微博']);
 
 export type AspectRatio = '9:16' | '16:9';

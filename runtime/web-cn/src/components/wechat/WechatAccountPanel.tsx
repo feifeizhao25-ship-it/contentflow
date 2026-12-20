@@ -17,6 +17,9 @@ export function WechatAccountPanel() {
   const [loading, setLoading] = useState(true);
   const [binding, setBinding] = useState(false);
   const [notice, setNotice] = useState('');
+  const [appId, setAppId] = useState('');
+  const [appSecret, setAppSecret] = useState('');
+  const [savingCred, setSavingCred] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -90,6 +93,19 @@ export function WechatAccountPanel() {
       <Button type="primary" loading={binding} onClick={() => void bind()}>
         授权绑定微信公众号
       </Button>
+      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 space-y-2">
+        <p className="text-sm font-medium">用开发者凭证绑定</p>
+        <p className="text-xs text-zinc-600">填写公众号应用编号和应用密钥。密钥加密保存，页面不会回显明文。校验失败会给出中文原因，不会显示绑定成功。</p>
+        <input aria-label="公众号应用编号" className="w-full rounded border border-zinc-300 px-2 py-1 text-sm" value={appId} onChange={(event) => setAppId(event.target.value)} placeholder="公众号应用编号" />
+        <input aria-label="公众号应用密钥" type="password" autoComplete="new-password" className="w-full rounded border border-zinc-300 px-2 py-1 text-sm" value={appSecret} onChange={(event) => setAppSecret(event.target.value)} placeholder="公众号应用密钥，保存后不再显示" />
+        <Button loading={savingCred} onClick={() => {
+          setSavingCred(true);
+          void apiClient.post('/wechat-open/credentials', { appId: appId.trim(), appSecret: appSecret.trim() })
+            .then(() => { setAppSecret(''); message.success('公众号凭证已校验并加密保存'); return load(); })
+            .catch((error) => message.error(safeErrorText(error, '公众号凭证校验没有成功')))
+            .finally(() => setSavingCred(false));
+        }}>校验并保存凭证</Button>
+      </div>
     </section>
   );
 }

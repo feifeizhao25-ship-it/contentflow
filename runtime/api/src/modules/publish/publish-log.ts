@@ -19,6 +19,8 @@ export const PUBLISH_PLATFORM_NAMES: Record<string, string> = {
   weibo: '微博',
   kuaishou: '快手',
   zhihu: '知乎',
+  toutiao: '头条号',
+  baijiahao: '百家号',
 };
 
 export const PUBLISH_STATUS_NAMES: Record<string, string> = {

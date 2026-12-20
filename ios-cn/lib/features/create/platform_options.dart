@@ -13,6 +13,8 @@ const List<MapEntry<String, String>> kPlatforms = [
   MapEntry('bilibili', 'B站'),
   MapEntry('weibo', '微博'),
   MapEntry('zhihu', '知乎'),
+  MapEntry('toutiao', '头条号'),
+  MapEntry('baijiahao', '百家号'),
 ];
 
 const List<String> kDefaultPlatforms = ['xhs', 'douyin', 'wechat_mp'];

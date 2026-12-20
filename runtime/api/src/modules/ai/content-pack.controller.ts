@@ -54,7 +54,7 @@ export class ContentPackController {
     async adapt(@Body() body: { body?: string; platforms?: string[]; topic?: string; title?: string }) {
         const text = String(body?.body ?? '').slice(0, 20000);
         if (!text.trim()) throw new BadRequestException('请先准备正文');
-        const platforms = Array.isArray(body?.platforms) && body.platforms.length ? body.platforms.map(String).slice(0, 7) : ['xhs'];
+        const platforms = Array.isArray(body?.platforms) && body.platforms.length ? body.platforms.map(String).slice(0, 9) : ['xhs'];
         const title = String(body?.title ?? '');
         const topic = String(body?.topic ?? '');
         const base = [...new Set(platforms)].map((platform) => adaptOnePlatform(text, platform, topic, undefined, title));

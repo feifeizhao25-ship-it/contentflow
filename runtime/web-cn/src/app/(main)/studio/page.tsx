@@ -47,6 +47,8 @@ const PLATFORMS = [
   { id: 'wechat_mp', name: '公众号', color: '#16a34a', icon: '📰' },
   { id: 'weibo', name: '微博', color: '#ff8200', icon: '📣' },
   { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '🎓' },
+  { id: 'toutiao', name: '头条号', color: '#f04142', icon: '📰' },
+  { id: 'baijiahao', name: '百家号', color: '#2932e1', icon: '📘' },
 ];
 
 function CoverTemplate() {

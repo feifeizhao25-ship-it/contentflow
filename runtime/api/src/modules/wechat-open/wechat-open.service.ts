@@ -37,6 +37,10 @@ export class WechatOpenService {
     return this.platform.bindAccount(tenantId, userId, authCode, state);
   }
 
+  bindCredentials(tenantId: string, userId: string, appId: string, appSecret: string, nickname?: string) {
+    return this.platform.bindCredentials(tenantId, userId, appId, appSecret, nickname);
+  }
+
   unbindAccount(tenantId: string, id: string) {
     return this.platform.unbindAccount(tenantId, id);
   }
@@ -140,10 +144,10 @@ export class WechatOpenService {
             created_by: input.userId || null,
             publish_type: 'wechat_mp',
             status: input.status,
-            platform_post_id: input.publishId ?? null,
+            platform_post_id: input.publishId ?? input.mediaId ?? null,
             error_message: input.errorMessage ?? null,
-            error_details: input.mediaId ? { mediaId: input.mediaId, stage: input.status } : undefined,
-            completed_at: input.status === 'published' ? new Date() : null,
+            error_details: input.mediaId ? { mediaId: input.mediaId, stage: input.status, pushedAt: new Date().toISOString() } : undefined,
+            completed_at: input.status === 'published' || input.status === 'wechat_draft' ? new Date() : null,
           },
         });
       },
@@ -162,7 +166,7 @@ export class WechatOpenService {
       account_nickname: input.nickname,
       avatar_url: input.avatarUrl,
       account_type: input.accountType,
-      auth_type: 'wechat_open_oauth',
+      auth_type: input.authType || 'wechat_open_oauth',
       auth_data_encrypted: input.accessCipher,
       auth_refresh_token_encrypted: input.refreshCipher,
       auth_expires_at: new Date(input.expiresAt),
@@ -216,6 +220,7 @@ function toStored(row: {
   auth_data_encrypted: string | null;
   auth_refresh_token_encrypted: string | null;
   auth_expires_at: Date | null;
+  auth_type?: string | null;
 }): StoredWechatAccount {
   return {
     id: row.id,
@@ -228,5 +233,6 @@ function toStored(row: {
     accessCipher: row.auth_data_encrypted,
     refreshCipher: row.auth_refresh_token_encrypted,
     expiresAt: row.auth_expires_at ? row.auth_expires_at.getTime() : null,
+    authType: row.auth_type ?? null,
   };
 }

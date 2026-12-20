@@ -90,6 +90,7 @@ function harness(env: NodeJS.ProcessEnv, handlers: Record<string, (url: string, 
           accessCipher: input.accessCipher,
           refreshCipher: input.refreshCipher,
           expiresAt: input.expiresAt,
+          authType: input.authType || found.authType,
           status: 'active',
         });
         return found;
@@ -105,6 +106,7 @@ function harness(env: NodeJS.ProcessEnv, handlers: Record<string, (url: string, 
         accessCipher: input.accessCipher,
         refreshCipher: input.refreshCipher,
         expiresAt: input.expiresAt,
+        authType: input.authType || 'wechat_open_oauth',
       };
       serial += 1;
       accounts.push(created);
@@ -337,6 +339,22 @@ describe('微信开放平台第三方平台', () => {
     expect(realNamePublishBlock(null, true)).toContain('注销');
     expect(realNamePublishBlock({ status: 'active', phone_verified: false, real_name_verified: false }, true)).toContain('手机号');
     expect(realNamePublishBlock({ status: 'active', phone_verified: true, real_name_verified: false }, true)).toContain('实名');
+  });
+
+  it('开发者凭证校验成功后加密保存，响应不含明文密钥', async () => {
+    const box = harness({ WEBHOOK_ENCRYPTION_KEY: ENCRYPTION_KEY }, {
+      'cgi-bin/token': () => ({ access_token: 'cred-token', expires_in: 7200 }),
+    });
+    const bound = await box.platform.bindCredentials('tenant-1', 'user-1', 'wx12345678abcd', 'secret-value-not-for-echo', '测试号');
+    expect(bound.ok).toBe(true);
+    if (bound.ok) {
+      expect(bound.account.authorizerAppId).toBe('wx12345678abcd');
+      expect(bound.account.bindMethod).toBe('开发者凭证');
+      expect(JSON.stringify(bound)).not.toContain('secret-value-not-for-echo');
+    }
+    expect(box.accounts[0].accessCipher).toBeTruthy();
+    expect(box.accounts[0].accessCipher).not.toContain('secret-value-not-for-echo');
+    expect(decryptSecret(box.accounts[0].accessCipher!, ENCRYPTION_KEY)).toBe('secret-value-not-for-echo');
   });
 
   it('服务可以装配，授权事件入口读取原始报文', () => {

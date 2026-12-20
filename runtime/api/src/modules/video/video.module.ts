@@ -5,6 +5,7 @@ import { PrismaVideoLedger } from './video-ledger';
 import { VideoController } from './video.controller';
 import { VideoMediaController } from './video-media.controller';
 import { VideoService } from './video.service';
+import { StoryboardService } from './storyboard.service';
 
 @Module({
   controllers: [VideoController, VideoMediaController],
@@ -43,6 +44,7 @@ import { VideoService } from './video.service';
       },
       inject: [PrismaService, ConfigService],
     },
+    StoryboardService,
   ],
   exports: [VideoService],
 })
