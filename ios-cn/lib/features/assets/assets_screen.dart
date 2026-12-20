@@ -7,6 +7,7 @@ import 'local_image.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../create/platform_cover.dart';
+import '../../core/authenticated_media.dart';
 import 'drafts_view.dart';
 import '../video/ai_short_video.dart';
 import '../../core/error_text.dart';
@@ -249,10 +250,10 @@ class AssetsScreen extends ConsumerWidget {
           fit: StackFit.expand,
           children: [
             asset.thumbnail != null
-                ? Image.network(
-                    asset.thumbnail!,
+                ? AppNetworkImage(
+                    url: asset.thumbnail!,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
+                    errorBuilder: (_) =>
                         Container(color: Theme.of(context).colorScheme.surfaceContainerHighest),
                   )
                 : Container(color: Theme.of(context).colorScheme.surfaceContainerHighest),

@@ -22,6 +22,10 @@ console.log('QA web fix tests');
 check('Markdown 标题井号在预览中去掉，重复 AI 标识只留一次', () => {
   assert.equal(readableMarkdown('# 冬季久坐肩颈僵？\n正文'), '冬季久坐肩颈僵？\n正文');
   assert.equal(readableMarkdown('【本内容由 AI 生成】\n【本内容由 AI 生成】\n正文').split('【本内容由 AI 生成】').length - 1, 1);
+  const historical = '【本内容由 AI 生成】\n冬季久坐肩颈僵？办公室5分钟放松法\n\n【本内容由 AI 生成】\n正文';
+  assert.equal(readableMarkdown(historical).split('【本内容由 AI 生成】').length - 1, 1);
+  assert.equal(readableMarkdown(historical).startsWith('【本内容由 AI 生成】'), true);
+  assert.match(readableMarkdown(historical), /冬季久坐肩颈僵？办公室5分钟放松法/);
 });
 
 check('创作页复用已有内容编号，定时发布不再重复新建草稿', () => {

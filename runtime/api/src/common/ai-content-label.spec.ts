@@ -19,6 +19,15 @@ describe('labelAiGeneratedText', () => {
     expect(labelAiGeneratedText(`${AI_TEXT_LABEL}\n${AI_TEXT_LABEL}\n正文内容`)).toBe(`${AI_TEXT_LABEL}\n正文内容`);
   });
 
+  it('两段标识之间夹了标题时也只保留文首一次', () => {
+    const historical = `${AI_TEXT_LABEL}\n冬季久坐肩颈僵？办公室5分钟放松法\n\n${AI_TEXT_LABEL}\n正文...`;
+    const labeled = labelAiGeneratedText(historical);
+    expect(labeled.split(AI_TEXT_LABEL).length - 1).toBe(1);
+    expect(labeled.startsWith(`${AI_TEXT_LABEL}\n`)).toBe(true);
+    expect(labeled).toContain('冬季久坐肩颈僵？办公室5分钟放松法');
+    expect(labeled).toContain('正文...');
+  });
+
   it('still emits the label for empty content', () => {
     expect(labelAiGeneratedText('')).toBe(AI_TEXT_LABEL);
   });

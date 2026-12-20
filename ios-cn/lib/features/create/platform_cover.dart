@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/authenticated_media.dart';
+
 /// 平台封面。支持本地 SVG、图片数据和服务端地址，并给出加载和失败状态。
 class PlatformCover extends StatelessWidget {
   final String? url;
@@ -75,14 +77,10 @@ Widget buildCoverImage(BuildContext context, String url, {BoxFit fit = BoxFit.co
       return const Center(child: Text('配图暂时无法显示', style: TextStyle(fontSize: 12)));
     }
   }
-  return Image.network(
-    url,
+  return AppNetworkImage(
+    url: url,
     fit: fit,
-    loadingBuilder: (context, child, progress) {
-      if (progress == null) return child;
-      return const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)));
-    },
-    errorBuilder: (_, __, ___) => const Center(child: Text('配图暂时无法显示', style: TextStyle(fontSize: 12))),
+    errorBuilder: (_) => const Center(child: Text('配图暂时无法显示', style: TextStyle(fontSize: 12))),
   );
 }
 

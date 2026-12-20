@@ -22,9 +22,13 @@ function cleanToken(raw: string): string {
 function looksLikeHalfSentence(part: string): boolean {
   if (/[。！？!?，,；;：:]/.test(part)) return true;
   if (/(一到|一吹|加上|以后|之后|的时候|起来|来说|而言)/.test(part)) return true;
-  if (/更容易|反而比|比夏天|比冬天/.test(part)) return true;
+  if (/更容易|反而比|比夏天|比冬天|很容易|不知不觉/.test(part)) return true;
   if (/^(冬天|夏天|春天|秋天|今天|明天|昨天)/.test(part) && [...part].length >= 4) return true;
   if (/[的了着过]$/.test(part)) return true;
+  // 副词、程度补语或未完动词收尾，多半是从半句截出来的残片。
+  if (/(很容易|非常|比较|更加|越来越|渐渐|慢慢|悄悄|正在|已经|突然|反而|甚至|几乎|简直|特别|十分|相当|有点|有些|不知不觉中?)$/.test(part)) return true;
+  if (/[很更最也都就才还又再]$/.test(part) && [...part].length >= 3) return true;
+  if (/变$/.test(part) && /(不知不觉|很容易|慢慢|渐渐|正在|已经|中变)/.test(part)) return true;
   return false;
 }
 
@@ -99,6 +103,7 @@ export function sanitizeHashtags(tags: readonly string[], avoidTerms: readonly s
     if (latin) {
       if (word.length < 2 || word.length > 24) continue;
     } else if (len < 2 || len > 8) continue;
+    if (!latin && looksLikeHalfSentence(word)) continue;
     if (avoid.some((term) => word.includes(term))) continue;
     if (tagBlocked(word)) continue;
     push(`#${word}`);
