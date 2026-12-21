@@ -156,6 +156,68 @@ await check('polling survives network errors but surfaces an expired login', asy
   }), (e) => e.status === 401);
 });
 
+await check('polling with orderNo treats reconcile paid as activation even if subscription lags', async () => {
+  const urls = [];
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    orderNo: 'CF1',
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      if (String(url).includes('/billing/orders/reconcile')) return json(200, { data: { status: 'paid' } });
+      return json(200, { data: { plan: 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, true);
+  assert.ok(urls.some((url) => url.includes('/billing/subscription')));
+  assert.ok(urls.some((url) => url.includes('/billing/orders/reconcile')));
+});
+
+await check('polling with orderNo stops when reconcile reports the order closed', async () => {
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    orderNo: 'CF1',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/billing/orders/reconcile')) return json(200, { data: { status: 'closed' } });
+      return json(200, { data: { plan: 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, false);
+});
+
+await check('polling with orderNo keeps waiting after a transient reconcile error', async () => {
+  let reconciles = 0;
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    orderNo: 'CF1',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/billing/orders/reconcile')) {
+        reconciles++;
+        if (reconciles === 1) return json(503, { message: '支付平台暂未确认订单状态，请稍后核对' });
+        return json(200, { data: { status: 'paid' } });
+      }
+      return json(200, { data: { plan: 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, true);
+  assert.equal(reconciles, 2);
+});
+
+await check('polling without orderNo does not call reconcile', async () => {
+  const urls = [];
+  let n = 0;
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      n++;
+      return json(200, { data: { plan: n >= 2 ? 'pro' : 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, true);
+  assert.ok(urls.every((url) => url.includes('/billing/subscription')));
+  assert.equal(urls.some((url) => url.includes('/reconcile')), false);
+});
+
 await check('alipay synchronous return is recognised', () => {
   const p = new URLSearchParams('out_trade_no=CF1&method=alipay.trade.page.pay.return&sign=x');
   assert.equal(isAlipayReturn(p), true);
@@ -165,6 +227,7 @@ await check('alipay synchronous return is recognised', () => {
 await check('pricing page creates orders instead of always sending users to login', () => {
   const page = fs.readFileSync(path.join(ROOT, 'src/app/(main)/pricing/page.tsx'), 'utf8');
   assert.match(page, /createCheckoutOrder\(/);
+  assert.match(page, /waitForActivation\(before, planId, \{ signal: controller\.signal, orderNo \}\)/);
   assert.match(page, /fetchCurrentUser\(\)/);
   assert.match(page, /<QRCode/);
   const handler = page.slice(page.indexOf('const handlePurchase'), page.indexOf('const confirmPayment'));
