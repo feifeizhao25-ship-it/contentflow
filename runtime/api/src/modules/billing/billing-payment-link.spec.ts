@@ -19,7 +19,7 @@ describe('retrying a checkout', () => {
       findFirst: jest.fn().mockResolvedValue(existing),
       create: jest.fn().mockImplementation(({ data }) => (saved = { id: 'order', ...data })),
       update: jest.fn().mockImplementation(({ data }) => (saved = { ...saved, ...data })),
-    } };
+    }, subscription: { findUnique: jest.fn().mockResolvedValue(null) } };
     return { db, service: new BillingService(db as any) };
   }
   it('persists the link and returns it on retry without placing another provider order', async () => {

@@ -12,6 +12,12 @@ import { PrismaService } from '../../database/prisma.service';
 import { CN_PLANS, LEGACY_CN_PLANS, CN_PLAN_VERSION, ChinaPlanDefinition } from './plans.constant';
 import { createAlipayPagePay } from './alipay.adapter';
 import { createWeChatNativePay } from './wechat-pay.adapter';
+import {
+  moneyNumber,
+  quoteUpgrade,
+  snapshotQuote,
+  type UpgradeQuote,
+} from './upgrade-proration';
 
 export type BillingCycle = 'monthly' | 'yearly';
 export type PaymentMethod = 'wechat' | 'alipay' | 'bank_transfer';
@@ -56,8 +62,8 @@ export class BillingService {
     if (plan.quotaStatus === 'unconfirmed') {
       throw new BadRequestException('商务版额度尚未确认，不能在线开通。请使用「联系我们」。确认前不构成承诺。');
     }
-    const amount = input.billingCycle === 'yearly' ? plan.priceYearlyCny : plan.priceMonthlyCny;
-    if (amount == null || amount <= 0) throw new BadRequestException('套餐价格未配置');
+    const originalAmount = input.billingCycle === 'yearly' ? plan.priceYearlyCny : plan.priceMonthlyCny;
+    if (originalAmount == null || originalAmount <= 0) throw new BadRequestException('套餐价格未配置');
 
     const replay = (existing: any) => {
       const sameRequest = existing.plan_id === input.planId
@@ -67,13 +73,15 @@ export class BillingService {
       if (existing.status === 'pending' && existing.payment_method !== 'bank_transfer' && !existing.payment_url) {
         throw new ConflictException('订单支付链接正在生成或需要核对，请勿重复购买');
       }
-      return { ...existing, paymentUrl: existing.status === 'pending' ? existing.payment_url ?? null : null };
+      return this.presentOrder(existing);
     };
     const where = { tenant_id: tenantId, idempotency_key: idempotencyKey };
     const existing = await this.prisma.paymentOrder.findFirst({ where });
     if (existing) return replay(existing);
 
     this.assertProviderReady(input.paymentMethod);
+    const quote = await this.quoteForTenant(tenantId, plan.id, input.billingCycle, originalAmount);
+    const amount = quote.payableAmount;
     const orderNo = `CF${Date.now()}${randomUUID().replace(/-/g, '').slice(0, 10)}`;
     let order;
     try {
@@ -87,7 +95,15 @@ export class BillingService {
           billing_cycle: input.billingCycle,
           order_type: 'subscription',
           product_name: plan.name,
-          plan_snapshot: { version: CN_PLAN_VERSION, ...plan },
+          plan_snapshot: {
+            version: CN_PLAN_VERSION,
+            ...plan,
+            originalAmount: quote.originalAmount,
+            creditAmount: quote.creditAmount,
+            payableAmount: quote.payableAmount,
+            isUpgrade: quote.isUpgrade,
+            remainingDays: quote.remainingDays,
+          },
           amount,
           currency: 'CNY',
           payment_method: input.paymentMethod,
@@ -104,7 +120,7 @@ export class BillingService {
       }
       throw error;
     }
-    if (input.paymentMethod === 'bank_transfer') return { ...order, paymentUrl: null };
+    if (input.paymentMethod === 'bank_transfer') return this.presentOrder({ ...order, paymentUrl: null });
     try {
       const payment = input.paymentMethod === 'alipay'
         ? createAlipayPagePay({ orderNo, amount, subject: plan.name })
@@ -114,10 +130,92 @@ export class BillingService {
       const saved = await this.prisma.paymentOrder.update({
         where: { order_no: orderNo }, data: { payment_url: payment.paymentUrl },
       });
-      return { ...saved, paymentUrl: saved.status === 'pending' ? saved.payment_url : null };
+      return this.presentOrder(saved);
     } catch {
       throw new ServiceUnavailableException('支付结果暂未确认，订单已保留，请核对该订单，勿重复购买');
     }
+  }
+
+  async quoteUpgradeForTenant(tenantId: string, planId: string, billingCycle: BillingCycle) {
+    if (!['monthly', 'yearly'].includes(billingCycle)) {
+      throw new BadRequestException('billingCycle 只支持 monthly 或 yearly');
+    }
+    const plan = CN_PLANS.find((item) => item.id === planId);
+    if (!plan || plan.id === 'free' || plan.custom) {
+      throw new BadRequestException(planId === 'enterprise'
+        ? '企业定制版需联系顾问签约开通，暂不支持在线直接下单'
+        : '该套餐不能通过自助订单购买');
+    }
+    const originalAmount = billingCycle === 'yearly' ? plan.priceYearlyCny : plan.priceMonthlyCny;
+    if (originalAmount == null || originalAmount <= 0) throw new BadRequestException('套餐价格未配置');
+    const quote = await this.quoteForTenant(tenantId, plan.id, billingCycle, originalAmount);
+    return { planId: plan.id, billingCycle, ...quote };
+  }
+
+  async quoteUpgradesForTenant(tenantId: string, billingCycle: BillingCycle) {
+    if (!['monthly', 'yearly'].includes(billingCycle)) {
+      throw new BadRequestException('billingCycle 只支持 monthly 或 yearly');
+    }
+    const current = await this.currentQuoteInput(tenantId);
+    const quotes = [];
+    for (const plan of CN_PLANS) {
+      if (plan.id === 'free' || plan.custom) continue;
+      const originalAmount = billingCycle === 'yearly' ? plan.priceYearlyCny : plan.priceMonthlyCny;
+      if (originalAmount == null || originalAmount <= 0) continue;
+      quotes.push({
+        planId: plan.id,
+        billingCycle,
+        ...quoteUpgrade({
+          current,
+          targetPlanId: plan.id,
+          targetBillingCycle: billingCycle,
+          targetPrice: originalAmount,
+        }),
+      });
+    }
+    return { billingCycle, quotes };
+  }
+
+  private async quoteForTenant(
+    tenantId: string,
+    planId: string,
+    billingCycle: BillingCycle,
+    targetPrice: number,
+  ): Promise<UpgradeQuote> {
+    return quoteUpgrade({
+      current: await this.currentQuoteInput(tenantId),
+      targetPlanId: planId,
+      targetBillingCycle: billingCycle,
+      targetPrice,
+    });
+  }
+
+  private async currentQuoteInput(tenantId: string) {
+    const subscription = await this.prisma.subscription.findUnique({ where: { tenant_id: tenantId } });
+    if (!subscription) return null;
+    return {
+      plan: subscription.plan,
+      status: subscription.status,
+      amount: subscription.amount,
+      billingCycle: subscription.billing_cycle,
+      periodStart: subscription.current_period_start,
+      periodEnd: subscription.current_period_end,
+    };
+  }
+
+  private presentOrder(order: any) {
+    const snapshot = snapshotQuote(order.plan_snapshot);
+    const amount = moneyNumber(order.amount);
+    return {
+      ...order,
+      amount,
+      originalAmount: snapshot?.originalAmount ?? amount,
+      creditAmount: snapshot?.creditAmount ?? 0,
+      payableAmount: snapshot?.payableAmount ?? amount,
+      isUpgrade: snapshot?.isUpgrade ?? false,
+      remainingDays: snapshot?.remainingDays ?? 0,
+      paymentUrl: order.status === 'pending' ? order.payment_url ?? order.paymentUrl ?? null : null,
+    };
   }
 
   private assertProviderReady(method: PaymentMethod) {
@@ -264,11 +362,19 @@ export class BillingService {
       });
       if (claimed.count !== 1) throw new ConflictException('订单状态已变化，请刷新后重试');
       const previous = await tx.subscription.findUnique({ where: { tenant_id: order.tenant_id } });
-      const remaining = previous?.status === 'active' && previous.plan === plan.id
+      const snapshot = order.plan_snapshot as (ChinaPlanDefinition & { isUpgrade?: boolean; originalAmount?: number }) | null;
+      const upgrade = Boolean(snapshot?.isUpgrade);
+      // 同档同周期续费：从当前到期日往后延。升级补差价：旧套餐剩余时长已折成抵扣，新套餐从现在起算一个完整周期。
+      const remaining = !upgrade && previous?.status === 'active' && previous.plan === plan.id
         && previous.current_period_end && new Date(previous.current_period_end).getTime() > now.getTime();
       const periodEnd = subscriptionPeriodEnd(
         remaining ? new Date(previous.current_period_end) : now,
         order.billing_cycle === 'yearly' ? 'yearly' : 'monthly',
+      );
+      const listAmount = moneyNumber(
+        snapshot?.originalAmount
+          ?? (order.billing_cycle === 'yearly' ? plan.priceYearlyCny : plan.priceMonthlyCny)
+          ?? order.amount,
       );
       const limits = {
         max_accounts: plan.platformLimit,
@@ -282,11 +388,11 @@ export class BillingService {
         where: { tenant_id: order.tenant_id },
         create: {
           tenant_id: order.tenant_id, plan: plan.id, billing_cycle: order.billing_cycle,
-          amount: order.amount, currency: order.currency, current_period_start: now,
+          amount: listAmount, currency: order.currency, current_period_start: now,
           current_period_end: periodEnd, status: 'active', payment_method: order.payment_method,
         },
         update: {
-          plan: plan.id, billing_cycle: order.billing_cycle, amount: order.amount,
+          plan: plan.id, billing_cycle: order.billing_cycle, amount: listAmount,
           current_period_start: now, current_period_end: periodEnd, status: 'active',
           cancel_at_period_end: false, cancelled_at: null, payment_method: order.payment_method,
         },

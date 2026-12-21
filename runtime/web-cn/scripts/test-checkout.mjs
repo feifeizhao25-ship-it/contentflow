@@ -11,10 +11,14 @@ import {
   PaymentError,
   checkoutAction,
   createCheckoutOrder,
+  fetchUpgradeQuotes,
   reconcileCheckoutOrder,
   isActivated,
   isAlipayReturn,
   newIdempotencyKey,
+  planCardState,
+  checkoutModalTitle,
+  upgradePriceCopy,
   waitForActivation,
 } from '../src/lib/payment-service.ts';
 import { safeRedirectTarget } from '../src/lib/safe-redirect.ts';
@@ -44,7 +48,25 @@ await check('order is created by the backend with an idempotency key and no clie
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers['idempotency-key'], 'cf-web-12345678');
   assert.deepEqual(JSON.parse(calls[0].init.body), { planId: 'pro', billingCycle: 'monthly', paymentMethod: 'wechat' });
-  assert.deepEqual(order, { orderNo: 'CF1', amount: 99, paymentMethod: 'wechat', paymentUrl: 'weixin://wxpay/bizpayurl?pr=abc' });
+  assert.deepEqual(order, {
+    orderNo: 'CF1', amount: 99, originalAmount: 99, creditAmount: 0, isUpgrade: false, remainingDays: 0,
+    paymentMethod: 'wechat', paymentUrl: 'weixin://wxpay/bizpayurl?pr=abc',
+  });
+});
+
+await check('upgrade quotes come from the backend and the modal copy shows the credit', async () => {
+  const quotes = await fetchUpgradeQuotes('monthly', async (url) => {
+    assert.equal(url, '/api/v1/billing/upgrade-quotes?billingCycle=monthly');
+    return json(200, { data: { quotes: [{
+      planId: 'pro', billingCycle: 'monthly', originalAmount: 99, creditAmount: 59,
+      payableAmount: 40, isUpgrade: true, remainingDays: 30,
+    }] } });
+  });
+  assert.equal(quotes[0].payableAmount, 40);
+  assert.equal(
+    upgradePriceCopy(quotes[0]),
+    '升级补差价：原价 ¥99.00，抵扣当前套餐剩余 ¥59.00，本次实付 ¥40.00',
+  );
 });
 
 await check('reconciliation sends only the order number and preserves backend refusal', async () => {
@@ -224,9 +246,66 @@ await check('alipay synchronous return is recognised', () => {
   assert.equal(isAlipayReturn(new URLSearchParams('plan=pro')), false);
 });
 
+await check('signed-in plan cards show current, renewal, included, and upgrade states', () => {
+  const now = Date.parse('2026-12-21T00:00:00+08:00');
+  const creator = { plan: 'creator', renewalDate: '2027-01-20T00:00:00.000Z', expired: false };
+  const guestCreator = planCardState({ planId: 'creator', snapshot: null, yearly: false, now });
+  assert.equal(guestCreator.buttonText, '立即开通');
+  assert.equal(guestCreator.disabled, false);
+
+  const current = planCardState({ planId: 'creator', snapshot: creator, yearly: false, now });
+  assert.equal(current.current, true);
+  assert.equal(current.renewing, true);
+  assert.equal(current.buttonText, '续费 1 个月');
+  assert.match(current.badge ?? '', /当前套餐 · 有效期至 2027-01-20/);
+  assert.equal(checkoutModalTitle('创作者', current), '续费创作者');
+
+  const yearlyRenew = planCardState({ planId: 'creator', snapshot: creator, yearly: true, quote: { isUpgrade: true, creditAmount: 59 }, now });
+  assert.equal(yearlyRenew.buttonText, '升级补差价');
+  assert.equal(checkoutModalTitle('创作者', yearlyRenew), '升级到创作者');
+  const yearlyCurrent = planCardState({ planId: 'creator', snapshot: creator, yearly: true, now });
+  assert.equal(yearlyCurrent.buttonText, '续费 1 年');
+
+  const upgrade = planCardState({
+    planId: 'pro', snapshot: creator, yearly: false, now,
+    quote: { isUpgrade: true, creditAmount: 59 },
+  });
+  assert.equal(upgrade.buttonText, '升级补差价');
+  assert.equal(upgrade.upgrading, true);
+  assert.equal(checkoutModalTitle('专业版', upgrade), '升级到专业版');
+
+  const included = planCardState({
+    planId: 'creator',
+    snapshot: { plan: 'pro', renewalDate: '2027-01-20T00:00:00.000Z' },
+    yearly: false,
+    now,
+  });
+  assert.equal(included.buttonText, '已包含在当前套餐');
+  assert.equal(included.disabled, true);
+
+  const expired = planCardState({
+    planId: 'creator',
+    snapshot: { plan: 'creator', renewalDate: '2026-01-01T00:00:00.000Z', expired: true },
+    yearly: false,
+    now,
+  });
+  assert.equal(expired.buttonText, '立即开通');
+  assert.equal(expired.current, false);
+});
+
 await check('pricing page creates orders instead of always sending users to login', () => {
   const page = fs.readFileSync(path.join(ROOT, 'src/app/(main)/pricing/page.tsx'), 'utf8');
   assert.match(page, /createCheckoutOrder\(/);
+  assert.match(page, /fetchUpgradeQuotes\(/);
+  assert.match(page, /fetchSubscriptionSnapshot\(/);
+  assert.match(page, /planCardState\(/);
+  assert.match(page, /refreshMembership\(/);
+  const payment = fs.readFileSync(path.join(ROOT, 'src/lib/payment-service.ts'), 'utf8');
+  assert.match(payment, /升级补差价/);
+  assert.match(payment, /当前套餐 · 有效期至/);
+  assert.match(payment, /已包含在当前套餐/);
+  assert.match(payment, /续费 1 个月/);
+  assert.match(page, /这是续费，不是重复购买同一时段/);
   assert.match(page, /waitForActivation\(before, planId, \{ signal: controller\.signal, orderNo \}\)/);
   assert.match(page, /fetchCurrentUser\(\)/);
   assert.match(page, /<QRCode/);

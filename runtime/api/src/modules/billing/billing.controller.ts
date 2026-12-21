@@ -245,6 +245,30 @@ export class BillingController {
     };
   }
 
+  @Get('upgrade-quote')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '预览升级补差价（只读，金额以后端计算为准）' })
+  async getUpgradeQuote(
+    @Request() req: any,
+    @Query('planId') planId: string,
+    @Query('billingCycle') billingCycle: BillingCycle,
+  ) {
+    if (!planId) throw new BadRequestException('缺少 planId');
+    return this.billingService.quoteUpgradeForTenant(req.user.tenantId, planId, billingCycle || 'monthly');
+  }
+
+  @Get('upgrade-quotes')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '预览当前周期下各可购套餐的升级补差价' })
+  async getUpgradeQuotes(
+    @Request() req: any,
+    @Query('billingCycle') billingCycle: BillingCycle,
+  ) {
+    return this.billingService.quoteUpgradesForTenant(req.user.tenantId, billingCycle || 'monthly');
+  }
+
   @Post('orders')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
