@@ -2,6 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiOrigin, buildUpstreamHeaders } from '../../../lib/api-proxy';
 
 /**
+ * 登录 cookie 是否带 Secure。
+ *
+ * 生产构建默认只在 HTTPS 请求上启用 Secure。备案前的 HTTP 预览（例如
+ * `http://121.196.199.65/`）如果仍带 Secure，Chrome 会丢掉 `ff_token` /
+ * `ff_refresh_token`，已登录页面会被送回 `/login`。
+ *
+ * `COOKIE_SECURE=true|false` 可显式覆盖；未设置时看 `x-forwarded-proto`
+ * 的第一段（逗号分隔、去空白、小写），没有该头则回退到请求 URL 协议。
+ */
+export function isSecureCookieRequest(request: NextRequest): boolean {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  const forwarded = request.headers.get('x-forwarded-proto');
+  const proto = (forwarded?.split(',')[0]?.trim() || request.nextUrl.protocol.replace(':', '')).toLowerCase();
+  return process.env.NODE_ENV === 'production' && proto === 'https';
+}
+
+/**
  * 登录 / 注册类路由：转给后端，成功后把令牌写进 httpOnly cookie（浏览器脚本读不到令牌）。
  *
  * - 客户端地址（X-Forwarded-For）必须转给后端：后端按地址限流，转不过去就是全站共用一个额度。
@@ -38,9 +56,10 @@ export async function proxyAuth(request: NextRequest, upstreamPath: string, succ
   }
 
   const response = NextResponse.json({ user: auth.user }, { status: successStatus });
+  const secure = isSecureCookieRequest(request);
   response.cookies.set('ff_token', auth.token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure,
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
@@ -48,7 +67,7 @@ export async function proxyAuth(request: NextRequest, upstreamPath: string, succ
   if (auth.refreshToken) {
     response.cookies.set('ff_refresh_token', auth.refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure,
       sameSite: 'strict',
       path: '/api/auth',
       maxAge: 60 * 60 * 24 * 30,
