@@ -18,6 +18,7 @@ import {
   waitForActivation,
 } from '../src/lib/payment-service.ts';
 import { safeRedirectTarget } from '../src/lib/safe-redirect.ts';
+import { isUuidV4, randomUuid } from '../src/lib/random-uuid.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
@@ -75,7 +76,35 @@ await check('non-manager gets an understandable reason', async () => {
 await check('idempotency key fits backend limits (8–128)', () => {
   const key = newIdempotencyKey();
   assert.ok(key.length >= 8 && key.length <= 128);
+  assert.match(key, /^cf-web-/);
   assert.notEqual(key, newIdempotencyKey());
+});
+
+await check('idempotency key still works when crypto.randomUUID is missing (HTTP preview)', () => {
+  const cryptoObj = globalThis.crypto;
+  const original = cryptoObj.randomUUID;
+  try {
+    Object.defineProperty(cryptoObj, 'randomUUID', { configurable: true, value: undefined });
+    const key = newIdempotencyKey();
+    assert.match(key, /^cf-web-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    assert.ok(key.length >= 8 && key.length <= 128);
+    assert.equal(isUuidV4(key.slice('cf-web-'.length)), true);
+    assert.notEqual(key, newIdempotencyKey());
+  } finally {
+    Object.defineProperty(cryptoObj, 'randomUUID', { configurable: true, value: original });
+  }
+});
+
+await check('UUID helper falls back to timestamp/random when crypto is unavailable', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  try {
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+    const value = randomUuid();
+    assert.equal(isUuidV4(value), true);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+    else delete globalThis.crypto;
+  }
 });
 
 await check('alipay redirects only to https cashier; wechat renders weixin:// as QR', () => {
@@ -127,6 +156,68 @@ await check('polling survives network errors but surfaces an expired login', asy
   }), (e) => e.status === 401);
 });
 
+await check('polling with orderNo treats reconcile paid as activation even if subscription lags', async () => {
+  const urls = [];
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    orderNo: 'CF1',
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      if (String(url).includes('/billing/orders/reconcile')) return json(200, { data: { status: 'paid' } });
+      return json(200, { data: { plan: 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, true);
+  assert.ok(urls.some((url) => url.includes('/billing/subscription')));
+  assert.ok(urls.some((url) => url.includes('/billing/orders/reconcile')));
+});
+
+await check('polling with orderNo stops when reconcile reports the order closed', async () => {
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    orderNo: 'CF1',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/billing/orders/reconcile')) return json(200, { data: { status: 'closed' } });
+      return json(200, { data: { plan: 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, false);
+});
+
+await check('polling with orderNo keeps waiting after a transient reconcile error', async () => {
+  let reconciles = 0;
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    orderNo: 'CF1',
+    fetchImpl: async (url) => {
+      if (String(url).includes('/billing/orders/reconcile')) {
+        reconciles++;
+        if (reconciles === 1) return json(503, { message: '支付平台暂未确认订单状态，请稍后核对' });
+        return json(200, { data: { status: 'paid' } });
+      }
+      return json(200, { data: { plan: 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, true);
+  assert.equal(reconciles, 2);
+});
+
+await check('polling without orderNo does not call reconcile', async () => {
+  const urls = [];
+  let n = 0;
+  const ok = await waitForActivation({ plan: 'free', renewalDate: null }, 'pro', {
+    sleep: async () => {},
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      n++;
+      return json(200, { data: { plan: n >= 2 ? 'pro' : 'free', renewalDate: null } });
+    },
+  });
+  assert.equal(ok, true);
+  assert.ok(urls.every((url) => url.includes('/billing/subscription')));
+  assert.equal(urls.some((url) => url.includes('/reconcile')), false);
+});
+
 await check('alipay synchronous return is recognised', () => {
   const p = new URLSearchParams('out_trade_no=CF1&method=alipay.trade.page.pay.return&sign=x');
   assert.equal(isAlipayReturn(p), true);
@@ -136,6 +227,7 @@ await check('alipay synchronous return is recognised', () => {
 await check('pricing page creates orders instead of always sending users to login', () => {
   const page = fs.readFileSync(path.join(ROOT, 'src/app/(main)/pricing/page.tsx'), 'utf8');
   assert.match(page, /createCheckoutOrder\(/);
+  assert.match(page, /waitForActivation\(before, planId, \{ signal: controller\.signal, orderNo \}\)/);
   assert.match(page, /fetchCurrentUser\(\)/);
   assert.match(page, /<QRCode/);
   const handler = page.slice(page.indexOf('const handlePurchase'), page.indexOf('const confirmPayment'));

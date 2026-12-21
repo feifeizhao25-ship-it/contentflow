@@ -7,6 +7,8 @@
  * - 商户资料未配置时后端返回 503，这里把原因原样展示给用户，不假装成功。
  */
 
+import { randomUuid } from './random-uuid';
+
 export type PaymentMethod = 'wechat' | 'alipay';
 export type BillingCycle = 'monthly' | 'yearly';
 
@@ -70,7 +72,7 @@ export function explainStatus(status: number): string {
 
 /** 同一次「确认支付」只用一个幂等键：网络重试不会建出第二笔订单。 */
 export function newIdempotencyKey(): string {
-  return `cf-web-${crypto.randomUUID()}`;
+  return `cf-web-${randomUuid()}`;
 }
 
 export async function createCheckoutOrder(
@@ -148,6 +150,7 @@ export interface WaitOptions {
   fetchImpl?: FetchLike;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  orderNo?: string;
 }
 
 /** 轮询后端直到权益到账；超时或取消返回 false（用户可能还没扫码，或回调还在路上）。 */
@@ -166,6 +169,12 @@ export async function waitForActivation(
     try {
       const current = await fetchSubscriptionSnapshot(options.fetchImpl);
       if (isActivated(before, current, planId)) return true;
+      // 备案前 HTTP 预览可能收不到支付回调。有订单号时主动向支付平台核对，不必干等到超时。
+      if (options.orderNo) {
+        const status = await reconcileCheckoutOrder(options.orderNo, options.fetchImpl);
+        if (status === 'paid') return true;
+        if (status === 'closed') return false;
+      }
     } catch (error) {
       if (error instanceof PaymentError && error.status === 401) throw error;
       // 其他网络抖动：继续等

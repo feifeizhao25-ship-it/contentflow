@@ -8,6 +8,7 @@ import { safeErrorText } from '@/lib/api-error';
 import { countVariantSignals, highlightTerms, textDiff } from '@/lib/variant-board';
 import { titleCharCount, titleLimitFor } from '@/lib/title-limit';
 import { stripMarkdownStars } from '@/lib/formula-preview';
+import { randomUuid } from '@/lib/random-uuid';
 
 interface VariantCard {
   platform: string;
@@ -104,7 +105,7 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
     setBusy(platform + (tone || ''));
     try {
       const res = await apiClient.post<any>('/content-pack/regenerate-platform', {
-        body: card.body, platform, topic, tone, personaId, requestId: crypto.randomUUID(),
+        body: card.body, platform, topic, tone, personaId, requestId: randomUuid(),
       });
       const next = stripMarkdownStars(String(res?.variant?.body ?? ''));
       if (!next) throw new Error('empty');

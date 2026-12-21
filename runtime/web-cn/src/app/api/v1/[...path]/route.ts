@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isSecureCookieRequest } from '@/app/api/_lib/auth-proxy';
 import { apiOrigin, buildUpstreamHeaders, FORWARDED_RESPONSE_HEADERS } from '@/lib/api-proxy';
 
 /**
@@ -58,7 +59,7 @@ async function proxy(
     if (token) {
       response.cookies.set('ff_token', token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: isSecureCookieRequest(request),
         sameSite: 'lax',
         path: '/',
         maxAge: 60 * 60 * 24 * 7,

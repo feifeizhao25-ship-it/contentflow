@@ -186,7 +186,7 @@ function PricingContent() {
         if (!keepScreen) setCheckout({ step: 'waiting', orderNo });
         try {
             const before = baseline.current ?? { plan: '', renewalDate: null };
-            const ok = await waitForActivation(before, planId, { signal: controller.signal });
+            const ok = await waitForActivation(before, planId, { signal: controller.signal, orderNo });
             if (controller.signal.aborted) return;
             setCheckout(ok ? { step: 'done' } : { step: 'timeout', orderNo });
             if (ok) message.success('会员已开通');
