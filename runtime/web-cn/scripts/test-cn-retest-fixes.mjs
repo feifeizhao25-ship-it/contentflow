@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { storyboardPayload } from '../src/lib/storyboard-request.ts';
 import { rankingPlatformNames, rankingPlatformName } from '../src/lib/platform-ranking.ts';
 import { platformNameZh } from '../src/lib/platform-variants.ts';
+import { contentStatusText } from '../src/lib/status-labels.ts';
 
 const payload = storyboardPayload({
   title: '冬季手脚冰凉怎么调',
@@ -54,6 +55,22 @@ assert.deepEqual(
 );
 assert.equal(platformNameZh('微信公众号'), '微信公众号');
 assert.notEqual(rankingPlatformName('wechat'), '其他平台');
+assert.equal(platformNameZh('baijiahao'), '百家号');
+assert.equal(platformNameZh('weixin'), '视频号');
+assert.equal(platformNameZh('wechat_mp'), '微信公众号');
+assert.equal(platformNameZh('wechat'), '微信公众号');
+assert.equal(platformNameZh('wechat_official'), '微信公众号');
+assert.notEqual(platformNameZh('weixin'), '微信公众号');
+assert.equal(contentStatusText('draft'), '草稿');
+assert.equal(contentStatusText('published'), '已发布');
+assert.equal(contentStatusText('pending_review'), '待审核');
+assert.equal(contentStatusText('approved'), '已通过');
+assert.equal(contentStatusText('rejected'), '已驳回');
+
+const compliancePage = readFileSync(new URL('../src/app/(main)/compliance/page.tsx', import.meta.url), 'utf8');
+assert.match(compliancePage, /contentStatusText\(row\.status\)/);
+assert.match(compliancePage, /platformNameZh\(item\)/);
+assert.doesNotMatch(compliancePage, /\{row\.status\}/);
 
 const rankingUi = readFileSync(new URL('../src/components/analytics/RoiBoard.tsx', import.meta.url), 'utf8');
 assert.match(rankingUi, /rankingPlatformNames\(row\)/);

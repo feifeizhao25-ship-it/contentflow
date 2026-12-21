@@ -4,6 +4,7 @@ import { AIService } from '../ai/ai.service';
 import { textRewriteConfigured } from '../ai/compliance-fix';
 import { canonicalPlatform } from '../../common/platform-canonical';
 import { platformLabelZh } from '../../common/platform-label';
+import { recordTextCostSafe } from '../system/record-text-cost';
 import {
   AI_TYPE_TEXT,
   AI_TYPE_TEXT_EN,
@@ -492,6 +493,7 @@ export class AnalyticsService {
           temperature: 0.4,
           route: 'title',
         });
+        await recordTextCostSafe(this.prisma, tenantId, generated, 'next_topics');
         const raw = String(generated.content ?? '');
         const start = raw.indexOf('{');
         const end = raw.lastIndexOf('}');

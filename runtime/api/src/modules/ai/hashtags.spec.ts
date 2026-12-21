@@ -30,4 +30,23 @@ describe('话题标签去掉半句话残片', () => {
     expect(sanitizeHashtags(['#冬季养生', '#护颈指南', '#职场健康'])).toEqual(['#冬季养生', '#护颈指南', '#职场健康']);
     expect(sanitizeHashtags(['#又不想太麻烦', '#冬季养生', '#下午三四点那种', '#护颈指南'])).toEqual(['#冬季养生', '#护颈指南']);
   });
+
+  it('正文含「与其点外卖」「最治愈的瞬间」时绝不产出切片残片或形容词标签', () => {
+    const body = [
+      '冬天窝在家里，与其点外卖，不如煮一杯热饮。',
+      '这是最治愈的瞬间，适合做成冬季居家热饮。',
+      '【话题标签】#冬季居家热饮 #三款简单暖身饮品 #最治愈 #瞬间 #其点外卖',
+    ].join('\n');
+    const structured = extractStructuredHashtags(body, 8);
+    const fromBody = keywordHashtags(body, 8);
+    const fromTopic = keywordHashtags('冬季居家热饮 三款简单暖身饮品', 8);
+    const cleaned = sanitizeHashtags(['#其点外卖', '#最治愈', '#瞬间', '#冬季居家热饮', '#暖身饮品']);
+    expect(structured.join(' ')).not.toMatch(/其点外卖|最治愈|瞬间/);
+    expect(fromBody.join(' ')).not.toMatch(/其点外卖|最治愈|瞬间/);
+    expect(cleaned).toEqual(['#冬季居家热饮', '#暖身饮品']);
+    expect(structured).toEqual(['#冬季居家热饮', '#三款简单暖身饮品']);
+    expect(fromTopic).toEqual(['#冬季居家热饮', '#三款简单暖身饮品']);
+    expect(structured.every((tag) => /^#[\u4e00-\u9fff]{2,8}$/.test(tag))).toBe(true);
+    expect(fromTopic.every((tag) => /^#[\u4e00-\u9fff]{2,8}$/.test(tag))).toBe(true);
+  });
 });

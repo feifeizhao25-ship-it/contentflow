@@ -15,8 +15,7 @@ export interface PlatformVariantView {
 export const PLATFORM_NAMES_ZH: Record<string, string> = {
   xhs: '小红书', xiaohongshu: '小红书', redbook: '小红书', 小红书: '小红书',
   douyin: '抖音', 抖音: '抖音',
-  wechat_channels: '视频号', shipinhao: '视频号', 视频号: '视频号',
-  weixin: '微信公众号',
+  wechat_channels: '视频号', shipinhao: '视频号', 视频号: '视频号', weixin: '视频号',
   wechat: '微信公众号', wechat_mp: '微信公众号', wechat_oa: '微信公众号', wechat_official: '微信公众号',
   mp: '微信公众号', gongzhonghao: '微信公众号', 微信公众号: '微信公众号', 公众号: '微信公众号',
   bilibili: 'B站', bili: 'B站', B站: 'B站',
@@ -24,6 +23,7 @@ export const PLATFORM_NAMES_ZH: Record<string, string> = {
   kuaishou: '快手', 快手: '快手',
   zhihu: '知乎', 知乎: '知乎',
   toutiao: '今日头条', jinritoutiao: '今日头条', 今日头条: '今日头条', 头条号: '今日头条',
+  baijiahao: '百家号', baijia: '百家号', 百家号: '百家号',
 };
 
 export function platformNameZh(id: string): string {

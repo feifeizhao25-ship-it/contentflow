@@ -1,6 +1,6 @@
 /**
- * 话题标签：优先用模型标出的完整语义标签，否则按标点和虚词切出词组。
- * 绝不按固定字数把一句话切成四字残片。
+ * 话题标签：优先用模型标出的完整语义标签，否则只从标题/主题抽取干净名词短语。
+ * 不再把正文句子按「与」「的」等虚词切开去拼标签，避免「与其点外卖」变成「其点外卖」。
  * 最终标签都过广告法/合规词扫描和 avoidTerms，命中的整条丢掉。
  */
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
@@ -9,10 +9,19 @@ import { isGlobalMarket } from '../../common/i18n/market-text';
 
 const TAG_STOP = new Set(['的', '了', '和', '与', '或', '及', '在', '把', '被', '让', '为', '是', '就', '也', '都', '而', '但', '如果', '如何', '怎么', '怎样', '什么', '为什么', '可以', '我们', '你们', '这个', '一个', '进行', '通过', '以及', '不要', '请', '将', '对', '从', '到', '等', '并', '且', '还', '很', '更', '这', '那', '有', '没', '不', '要', '会', '能', '用', '做', '写', '说', '看', '给', '去', '来', '上', '下', '中', '愿意', '每天', '才', '后', '前', '里', '一条', '面向', '关于']);
 
-/** 先切长连接词，再切单字虚词。只在这些边界断开，不用固定字数。 */
-const PHRASE_SPLIT = /[^\u4e00-\u9fffA-Za-z0-9]+|(?:怎么样|为什么|如何|怎么|以及|或者|还是|才能|可以|为了|用来|用于|关于|一条|面向|周边|愿意|每天|不要|请把|帮我|的|地|得|和|与|或|及|把|被|让|在|从|向|对|给|用|写|做|为|才)/;
+/**
+ * 主题/标题抽词：可按标点和部分连接词断开。
+ * 故意不含「与」，避免「与其点外卖」被切成「其点外卖」。
+ */
+const TOPIC_PHRASE_SPLIT = /[^\u4e00-\u9fffA-Za-z0-9]+|(?:怎么样|为什么|如何|怎么|以及|或者|还是|才能|可以|为了|用来|用于|关于|一条|面向|周边|愿意|每天|不要|请把|帮我|的|地|得|和|或|及|把|被|让|在|从|向|对|给|用|写|做|为|才)/;
 
 const STRUCTURED_LINE = /【\s*话题标签\s*】\s*([^\n]+)|(?:^|\n)\s*话题标签\s*[:：]\s*([^\n]+)/g;
+
+/** 切开后落在词首的虚词、程度词，说明这是半句残片而不是名词短语。 */
+const DANGLING_START = /^(其|而|但|却|并|且|或|若|因|故|最|很|太|更|真|超|极|与)/;
+
+/** 单独拿出来没有主题信息的泛称。 */
+const FILLER_NOUNS = new Set(['瞬间', '时候', '感觉', '地方', '东西', '事情', '问题', '方法']);
 
 function cleanToken(raw: string): string {
   return raw.replace(/^[#＃]+/, '').replace(/[#＃].*$/, '').trim();
@@ -45,12 +54,32 @@ function looksLikeHalfSentence(part: string): boolean {
   return false;
 }
 
+/** 国内标签必须是 2–8 个汉字的名词短语，不能是形容词、泛称或切开的半句。 */
+export function isCleanChineseNounHashtag(part: string): boolean {
+  const word = cleanToken(part);
+  if (!/^(?=.*[\u4e00-\u9fff])[\u4e00-\u9fffA-Za-z0-9]{2,8}$/.test(word)) return false;
+  if (TAG_STOP.has(word) || FILLER_NOUNS.has(word)) return false;
+  if (DANGLING_START.test(word)) return false;
+  if (/这是一|脚本|草稿|标题/.test(word)) return false;
+  if (word.includes('的')) return false;
+  if (/^(这是|那是|就是|不如|适合)/.test(word)) return false;
+  if (looksLikeHalfSentence(word)) return false;
+  // 动宾或「点外卖」这类从句子里切出来的碎片。
+  if (/^(点|去|来|做|写|看|买|吃|喝).{1,6}$/.test(word) && /(外卖|东西|一下)/.test(word)) return false;
+  if (/点外卖$/.test(word)) return false;
+  return true;
+}
+
 function acceptToken(raw: string, tags: string[], maxChars: number): void {
   const part = cleanToken(raw);
-  const len = [...part].length;
-  if (len < 2 || len > maxChars || TAG_STOP.has(part)) return;
-  if (/这是一|脚本|草稿|标题/.test(part)) return;
-  if (looksLikeHalfSentence(part)) return;
+  const latin = /^[A-Za-z0-9]+$/.test(part);
+  if (isGlobalMarket() || latin) {
+    const len = latin ? part.length : [...part].length;
+    if (len < 2 || len > (latin ? 24 : maxChars) || TAG_STOP.has(part)) return;
+    if (!latin && looksLikeHalfSentence(part)) return;
+  } else if (!isCleanChineseNounHashtag(part) || [...part].length > maxChars) {
+    return;
+  }
   const tag = `#${part}`;
   if (!tags.includes(tag)) tags.push(tag);
 }
@@ -69,16 +98,26 @@ export function extractStructuredHashtags(text: string, limit = 5): string[] {
 }
 
 /**
- * 按标点、连接词和虚词切出 2–8 字的词组。
- * 切不开的长句直接丢掉，不再按 4 个字硬切。
+ * 从标题或主题抽出 2–8 字名词短语。
+ * 只按标点和主题连接词断开，不拿正文句子来切，也不按固定字数硬切。
  */
 export function keywordHashtags(text: string, count: number): string[] {
   const clean = stripDomesticPlatformPrefix(text)
     .replace(/[#＃]/g, ' ')
     .replace(/【[^】\n]{0,12}】/g, ' ');
   const tags: string[] = [];
-  for (const piece of clean.split(PHRASE_SPLIT)) {
-    acceptToken(piece, tags, 8);
+  for (const clause of clean.split(/[^\u4e00-\u9fffA-Za-z0-9]+/)) {
+    const piece = clause.trim();
+    if (!piece) continue;
+    if ([...piece].length <= 8) {
+      acceptToken(piece, tags, 8);
+    } else {
+      // 只有超长主题/标题才按连接词拆名词短语；2–8 字的句子不再按「的」「与」切开。
+      for (const part of piece.split(TOPIC_PHRASE_SPLIT)) {
+        acceptToken(part, tags, 8);
+        if (tags.length >= count) break;
+      }
+    }
     if (tags.length >= count) break;
   }
   return tags.slice(0, Math.max(0, count));
@@ -115,8 +154,12 @@ export function sanitizeHashtags(tags: readonly string[], avoidTerms: readonly s
     const len = [...word].length;
     if (latin) {
       if (word.length < 2 || word.length > 24) continue;
-    } else if (len < 2 || len > 8) continue;
-    if (!latin && looksLikeHalfSentence(word)) continue;
+    } else if (isGlobalMarket()) {
+      if (len < 2 || len > 8) continue;
+      if (looksLikeHalfSentence(word)) continue;
+    } else if (!isCleanChineseNounHashtag(word)) {
+      continue;
+    }
     if (avoid.some((term) => word.includes(term))) continue;
     if (tagBlocked(word)) continue;
     push(`#${word}`);
