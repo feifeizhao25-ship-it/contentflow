@@ -6,6 +6,7 @@ import '../../core/cn_format.dart';
 
 import '../../core/providers.dart';
 import '../voice/voice.dart';
+import '../compliance/compliance_library_screen.dart';
 
 class Phase1HubScreen extends ConsumerStatefulWidget {
   const Phase1HubScreen({super.key});
@@ -25,6 +26,7 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
   final _topic = TextEditingController();
   final _storyBody = TextEditingController();
   String _notice = '';
+  String _roiStatus = '';
   Map<String, dynamic>? _roi;
   Map<String, dynamic>? _topics;
   Map<String, dynamic>? _preview;
@@ -127,6 +129,12 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
             },
             child: const Text('一键合规改写'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const ValueKey('open-compliance-library'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ComplianceLibraryScreen())),
+            child: const Text('合规档案与自定义词库'),
+          ),
           if (_preview != null) ...[
             Text('${_preview!['notice'] ?? ''}'),
             Text('${_preview!['rewritten'] ?? ''}'),
@@ -162,25 +170,45 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
           if (_topics?['available'] == true)
             for (final row in (_topics?['topics'] as List? ?? const []))
               Text('${row['title']}：${row['reason']}'),
+          const Text('仅支持对已标记发布的任务回填指标。待手动发布的任务需要先确认已经发出。'),
           TextField(controller: _taskId, decoration: const InputDecoration(labelText: '任务编号')),
           TextField(controller: _views, decoration: const InputDecoration(labelText: '阅读或播放'), keyboardType: TextInputType.number),
           TextField(controller: _likes, decoration: const InputDecoration(labelText: '点赞'), keyboardType: TextInputType.number),
           FilledButton(
+            key: const ValueKey('save-roi'),
             onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
               try {
                 await ref.read(apiClientProvider).recordEngagement({
                   'taskId': _taskId.text.trim(),
                   'views': int.tryParse(_views.text.trim()) ?? 0,
                   'likes': int.tryParse(_likes.text.trim()) ?? 0,
                 });
-                setState(() => _notice = '已保存真实指标，同一任务再次提交会覆盖上次数字');
+                const message = '已保存真实指标，同一任务再次提交会覆盖上次数字';
+                setState(() {
+                  _notice = message;
+                  _roiStatus = message;
+                });
+                if (!mounted) return;
+                messenger.showSnackBar(const SnackBar(content: Text(message)));
                 await _load();
               } catch (error) {
-                setState(() => _notice = friendlyError(error, fallback: '录入没有成功'));
+                final message = friendlyError(error, fallback: '录入没有成功');
+                setState(() {
+                  _notice = message;
+                  _roiStatus = message;
+                });
+                if (!mounted) return;
+                messenger.showSnackBar(SnackBar(content: Text(message)));
               }
             },
             child: const Text('保存本条指标'),
           ),
+          if (_roiStatus.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_roiStatus, key: const ValueKey('roi-inline-status')),
+            ),
           TextField(controller: _csv, maxLines: 4, decoration: const InputDecoration(labelText: '粘贴表格文本真实指标')),
           FilledButton(
             onPressed: () async {

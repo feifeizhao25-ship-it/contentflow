@@ -29,6 +29,18 @@ import {
   resolveTextProvider,
 } from './market-routing';
 import { localAiStubEnabled, localStubCompletion } from './local-ai-stub';
+import {
+  decodeRecognizeImage,
+  IMAGE_RECOGNIZE_GLOBAL_ONLY,
+  IMAGE_RECOGNIZE_UNAVAILABLE,
+  localStubRecognizeResult,
+  moderateRecognizeHint,
+  moderateRecognizeRemote,
+  QWEN_VL_DEFAULT_MODEL,
+  recognizeImageWithQwen,
+  type RecognizeImageInput,
+  type RecognizeImageResult,
+} from './image-recognize';
 import { PromptResultCache, promptCacheKey } from './prompt-result-cache';
 import {
   chatBody,
@@ -1381,5 +1393,69 @@ ${content}
     const { generated: result, parsed, scenes } = ok;
     const { content: _content, ...meta } = result;
     return { title: String(parsed?.title || input.topic), scenes, ...meta };
+  }
+
+  imageRecognizeStatus() {
+    if (!isDomesticMarket(this.marketRegion) && this.marketRegion) {
+      return { available: false, notice: IMAGE_RECOGNIZE_GLOBAL_ONLY };
+    }
+    if (this.localStub) return { available: true, notice: '当前为本地联调，识别结果不会调用外部模型。' };
+    if (!this.qwenApiKey) return { available: false, notice: IMAGE_RECOGNIZE_UNAVAILABLE };
+    return { available: true, notice: '可拍摄或从相册选择图片，识别画面内容并给出可写主题。' };
+  }
+
+  /** 识别前审核。失败或不可达时抛错，调用方不得再占额度或调模型。 */
+  async assertRecognizeImageAllowed(input: RecognizeImageInput): Promise<void> {
+    if (!isDomesticMarket(this.marketRegion) && this.marketRegion) {
+      throw new BadRequestException(IMAGE_RECOGNIZE_GLOBAL_ONLY);
+    }
+    let image;
+    try {
+      image = decodeRecognizeImage(input);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : '图片无法识别');
+    }
+    const hint = String(input.hint ?? '').slice(0, 200);
+    const hintModeration = moderateRecognizeHint(hint);
+    if (hintModeration.blocked) {
+      throw new BadRequestException({
+        message: hintModeration.message,
+        error: hintModeration.unreachable ? 'IMAGE_MODERATION_UNREACHABLE' : 'IMAGE_MODERATION_BLOCKED',
+      });
+    }
+    const remote = await moderateRecognizeRemote(
+      image,
+      String(this.configService.get('IMAGE_RECOGNIZE_MODERATION_URL', '') ?? ''),
+    );
+    if (remote.blocked) {
+      throw new BadRequestException({
+        message: remote.message,
+        error: remote.unreachable ? 'IMAGE_MODERATION_UNREACHABLE' : 'IMAGE_MODERATION_BLOCKED',
+      });
+    }
+  }
+
+  /**
+   * 国内版拍照/图片识别。先过每日费用上限与内容审核；审核失败或不可达时不调用模型。
+   */
+  async recognizeImage(input: RecognizeImageInput): Promise<RecognizeImageResult> {
+    await this.assertRecognizeImageAllowed(input);
+    const image = decodeRecognizeImage(input);
+    const hint = String(input.hint ?? '').slice(0, 200);
+    if (this.localStub) return localStubRecognizeResult();
+    if (!this.qwenApiKey) throw new ServiceUnavailableException({ message: IMAGE_RECOGNIZE_UNAVAILABLE, error: 'AI_NOT_CONFIGURED' });
+    try {
+      return await recognizeImageWithQwen({
+        image,
+        hint,
+        apiKey: this.qwenApiKey,
+        model: String(this.configService.get('QWEN_VL_MODEL', QWEN_VL_DEFAULT_MODEL) || QWEN_VL_DEFAULT_MODEL),
+        endpoint: DOMESTIC_CHAT_ENDPOINTS.qwen,
+      });
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(`图片识别失败：${error instanceof Error ? error.message : 'unknown'}`);
+      throw new ServiceUnavailableException({ message: '图片识别服务暂不可用，请稍后再试', error: 'AI_UNAVAILABLE' });
+    }
   }
 }

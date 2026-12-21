@@ -202,6 +202,10 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
               minLines: 2,
               maxLines: 4,
               maxLength: 1500,
+              buildCounter: (context, {required currentLength, required isFocused, maxLength}) {
+                final left = (maxLength ?? 1500) - currentLength;
+                return Text('还可输入 $left 字', style: const TextStyle(fontSize: 12, color: Colors.black54));
+              },
               decoration: const InputDecoration(
                 labelText: '视频描述',
                 hintText: '描述画面里的场景、主体和光线',

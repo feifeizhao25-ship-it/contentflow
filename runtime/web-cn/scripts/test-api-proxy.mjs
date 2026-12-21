@@ -6,6 +6,7 @@
  *    src/app/api/v1/[...path]/route.ts 生效，请求不带 Authorization 直达后端，
  *    所有需要登录的接口一律 401。
  * 2. 代理：有 cookie 补 Bearer；没有 cookie 也转发（支付通知、公开套餐）；
+ *    移动端无 cookie 时透传合法的 Authorization: Bearer；
  *    支付签名头、幂等键、X-Forwarded-For 原样转发；不转发 cookie 与伪造的内部头。
  */
 import assert from 'node:assert/strict';
@@ -74,11 +75,22 @@ check('video playback forwards Range and keeps 206 validators', () => {
   }
 });
 
-check('raw cookies and client-supplied Authorization are not forwarded', () => {
-  const h = buildUpstreamHeaders(fakeRequest({ cookie: 'ff_token=a; other=b', authorization: 'Bearer forged', 'x-internal-secret': 'x' }));
+check('raw cookies and non-Bearer Authorization are not forwarded', () => {
+  const h = buildUpstreamHeaders(fakeRequest({ cookie: 'ff_token=a; other=b', authorization: 'Basic forged', 'x-internal-secret': 'x' }));
   assert.equal(h.get('cookie'), null);
   assert.equal(h.get('authorization'), null);
   assert.equal(h.get('x-internal-secret'), null);
+});
+
+check('mobile Bearer token is forwarded when there is no ff_token cookie', () => {
+  const h = buildUpstreamHeaders(fakeRequest({ authorization: 'Bearer mobile-jwt', 'content-type': 'application/json' }));
+  assert.equal(h.get('authorization'), 'Bearer mobile-jwt');
+  assert.equal(h.get('content-type'), 'application/json');
+});
+
+check('ff_token cookie wins over a client-supplied Bearer token', () => {
+  const h = buildUpstreamHeaders(fakeRequest({ authorization: 'Bearer forged' }, { ff_token: 'cookie-jwt' }));
+  assert.equal(h.get('authorization'), 'Bearer cookie-jwt');
 });
 
 if (failures) { console.error(`${failures} failure(s)`); process.exit(1); }

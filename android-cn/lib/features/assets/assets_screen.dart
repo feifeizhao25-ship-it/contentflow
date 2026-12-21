@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'local_image.dart';
+import '../../core/asset_display.dart';
+import '../create/image_recognize_screen.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../create/platform_cover.dart';
@@ -87,6 +89,12 @@ class AssetsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            key: const ValueKey('asset-recognize'),
+            tooltip: '拍照识别',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImageRecognizeScreen())),
+            icon: const Icon(Icons.document_scanner_outlined),
           ),
           IconButton(
             onPressed: () => _showUploadDialog(context),
@@ -219,7 +227,7 @@ class AssetsScreen extends ConsumerWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        asset.name ?? _getAssetTypeName(asset.type),
+                        friendlyAssetName(asset),
                         style: const TextStyle(fontSize: 11),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -305,17 +313,6 @@ class AssetsScreen extends ConsumerWidget {
     return Icon(icon, size: 14, color: color);
   }
 
-  String _getAssetTypeName(AssetType type) {
-    switch (type) {
-      case AssetType.image:
-        return '图片';
-      case AssetType.video:
-        return '视频';
-      case AssetType.script:
-        return '脚本';
-    }
-  }
-
   void _showAssetDetail(BuildContext context, Asset asset) {
     showModalBottomSheet(
       context: context,
@@ -335,7 +332,7 @@ class AssetsScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    asset.name ?? '素材',
+                    friendlyAssetName(asset),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

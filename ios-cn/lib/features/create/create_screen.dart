@@ -15,6 +15,7 @@ import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
 import '../../core/markdown_text.dart';
 import '../video/ai_short_video.dart';
+import 'image_recognize_screen.dart';
 
 /// 服务端返回了空内容包时给用户看的说明。
 const kEmptyPackMessage = '这次没有生成出内容（服务端返回为空），未保存，也不算一次成功生成。请重新生成。';
@@ -212,7 +213,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                   controller: _topicController,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    hintText: '例如: Python入门教程',
+                    hintText: '例如：短视频入门教程',
                     hintStyle: const TextStyle(color: Colors.grey),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -231,6 +232,16 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               const SizedBox(width: 10),
               VoiceMicButton(controller: _topicController, copy: voiceCopyZh, controlKey: 'voice-mic-topic'),
             ],
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('create-recognize'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImageRecognizeScreen())),
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: const Text('拍照识别 / 图片识别'),
+            ),
           ),
           const SizedBox(height: 16),
           PlatformPicker(

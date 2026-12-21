@@ -87,21 +87,31 @@ export interface LexiconHit {
   source: 'pack' | 'custom';
 }
 
+export function isAllowlistCategory(category: unknown): boolean {
+  return String(category ?? '').trim() === '白名单';
+}
+
 export function matchLexicon(text: string, packId: string, custom: Array<{ word: string; category: string; replacement: string }>): LexiconHit[] {
   const hits: LexiconHit[] = [];
   const seen = new Set<string>();
+  const allow = custom
+    .filter((item) => isAllowlistCategory(item.category))
+    .map((item) => String(item.word ?? '').trim())
+    .filter(Boolean);
+  const allowed = (word: string) => allow.some((phrase) => phrase.includes(word) && text.includes(phrase));
   for (const item of packTerms(packId)) {
     const matched = item.word === '第一'
       ? /第一(?!时间|次|步|章|节|条|天|周|月|年|段|篇|句|行|点|部分|阶段)/.test(text)
       : text.includes(item.word);
-    if (matched && !seen.has(item.word)) {
+    if (matched && !seen.has(item.word) && !allowed(item.word)) {
       hits.push({ ...item, source: 'pack' });
       seen.add(item.word);
     }
   }
   for (const item of custom) {
+    if (isAllowlistCategory(item.category)) continue;
     const word = String(item.word ?? '').trim();
-    if (word && text.includes(word) && !seen.has(word)) {
+    if (word && text.includes(word) && !seen.has(word) && !allowed(word)) {
       hits.push({ word, category: item.category || '自定义', replacement: item.replacement || '', source: 'custom' });
       seen.add(word);
     }

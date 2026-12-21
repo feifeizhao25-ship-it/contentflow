@@ -726,12 +726,14 @@ class User {
 
   String get planText {
     switch (plan) {
+      case 'creator':
+        return '创作者';
       case 'pro':
-        return '个人版';
+        return '专业版';
       case 'team':
         return '团队版';
       case 'enterprise':
-        return '商务版';
+        return '企业定制版';
       default:
         return '免费版';
     }

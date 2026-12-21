@@ -9,6 +9,6 @@ void main() {
       'tenant': {'plan': 'pro'},
     });
     expect(user.plan, 'pro');
-    expect(user.planText, '个人版');
+    expect(user.planText, '专业版');
   });
 }

@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('小林'), findsOneWidget);
-    expect(find.text('个人版'), findsWidgets);
+    expect(find.text('专业版'), findsWidgets);
     expect(find.text('请求失败，请稍后再试'), findsNothing);
     expect(find.byKey(const ValueKey('account-retry')), findsNothing);
     expect(find.byType(RefreshIndicator), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('小林'), findsOneWidget);
-    expect(find.text('个人版'), findsWidgets);
+    expect(find.text('专业版'), findsWidgets);
     expect(calls, 1);
 
     await _pull(tester, find.byType(CustomScrollView));

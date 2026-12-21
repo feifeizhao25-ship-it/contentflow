@@ -362,6 +362,43 @@ class ApiClient {
     return _handle(() => _dio.post('/compliance-center/rewrite-preview', data: {'text': text}), (payload) => _extractMap(payload));
   }
 
+  Future<Map<String, dynamic>> listComplianceWords() {
+    return _handle(() => _dio.get('/compliance-center/words'), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> saveComplianceWord({required String word, String replacement = '', String category = '自定义'}) {
+    return _handle(
+      () => _dio.post('/compliance-center/words', data: {'word': word, 'replacement': replacement, 'category': category}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<void> deleteComplianceWord(String id) async {
+    await _handle(() => _dio.delete('/compliance-center/words/$id'), (payload) => payload);
+  }
+
+  Future<Map<String, dynamic>> listComplianceArchives({String? q, String? status, String? platform}) {
+    return _handle(
+      () => _dio.get('/compliance-center/archives', queryParameters: {
+        if (q != null && q.isNotEmpty) 'q': q,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (platform != null && platform.isNotEmpty) 'platform': platform,
+      }),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> recognizeImage({required String imageBase64, required String mimeType, String hint = ''}) {
+    return _handle(
+      () => _dio.post('/ai/recognize-image', data: {'imageBase64': imageBase64, 'mimeType': mimeType, 'hint': hint}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> recognizeImageStatus() {
+    return _handle(() => _dio.get('/ai/recognize-image/status'), (payload) => _extractMap(payload));
+  }
+
   Future<Map<String, dynamic>> createStoryboard(String topic, String platform, {String body = '', String? contentId}) {
     return _handle(
       () => _dio.post('/video/storyboards', data: {
@@ -384,6 +421,17 @@ class ApiClient {
     return _handle(
       () => _dio.get('/billing/subscription'),
       (payload) => SubscriptionStatus.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<Map<String, dynamic>> getBillingPlans() {
+    return _handle(() => _dio.get('/billing/plans', queryParameters: {'market': 'cn'}), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> getUpgradeQuotes({String billingCycle = 'monthly'}) {
+    return _handle(
+      () => _dio.get('/billing/upgrade-quotes', queryParameters: {'billingCycle': billingCycle}),
+      (payload) => _extractMap(payload),
     );
   }
 
