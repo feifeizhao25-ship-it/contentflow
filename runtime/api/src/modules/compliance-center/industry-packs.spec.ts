@@ -14,6 +14,15 @@ describe('行业合规规则包', () => {
     expect(diffText('我们内部代号天字号', rewritten).some((part) => part.type !== 'equal')).toBe(true);
   });
 
+  it('白名单词不记为命中，并放过被它覆盖的规则包用语', () => {
+    const custom = [
+      { word: '最佳实践', category: '白名单', replacement: '' },
+      { word: '天字号', category: '自定义', replacement: '重点项目' },
+    ];
+    expect(matchLexicon('请参考最佳实践完成配置', 'general', custom)).toEqual([]);
+    expect(matchLexicon('我们内部代号天字号', 'general', custom).some((hit) => hit.word === '天字号')).toBe(true);
+  });
+
   it('医疗根治按上下文改写，不拼出不通顺残句', () => {
     const hits = matchLexicon('这款产品宣称可以根治糖尿病。', 'medical', []);
     const rewritten = rewriteWithLexicon('这款产品宣称可以根治糖尿病。', hits);

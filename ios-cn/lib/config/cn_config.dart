@@ -3,6 +3,7 @@ class AppConfig {
   static const region = 'CN';
   static const locale = 'zh-CN';
   static const _configuredApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const officialWebBaseUrl = 'https://www.fenfaxia.com';
 
   static String get apiBaseUrl => validateApiBaseUrl(_configuredApiBaseUrl);
 
@@ -21,7 +22,7 @@ class AppConfig {
     return normalized;
   }
 
-  /// 网页端地址：优先 --dart-define=WEB_BASE_URL；没给时用 API 地址去掉 /api/v1（同域部署）。
+  /// 公开网页地址：优先 --dart-define=WEB_BASE_URL；没给时用正式站点，不跟 API 测试隧道走。
   static const _configuredWebBaseUrl = String.fromEnvironment('WEB_BASE_URL');
 
   static String get webBaseUrl => deriveWebBaseUrl(_configuredWebBaseUrl, _configuredApiBaseUrl);
@@ -29,8 +30,8 @@ class AppConfig {
   static String deriveWebBaseUrl(String web, String api) {
     final explicit = web.trim().replaceFirst(RegExp(r'/$'), '');
     if (explicit.startsWith('https://')) return explicit;
-    final normalizedApi = api.trim().replaceFirst(RegExp(r'/$'), '');
-    return normalizedApi.replaceFirst(RegExp(r'/api/v1$'), '');
+    // api 仅保留参数兼容旧调用；公开法务页不再从 API 地址推导，避免露出临时隧道域名。
+    return officialWebBaseUrl;
   }
 
   static String get privacyUrl => '$webBaseUrl/privacy';
@@ -38,6 +39,9 @@ class AppConfig {
 
   /// 网页端「设置 → 账号与数据」：手机号注册、需要短信验证等情况在这里注销
   static String get accountSettingsUrl => '$webBaseUrl/settings';
+
+  /// 网页端定价与支付页。手机端暂不拉起原生支付。
+  static String get pricingUrl => '$webBaseUrl/pricing';
 
   // 平台
   static const platforms = [

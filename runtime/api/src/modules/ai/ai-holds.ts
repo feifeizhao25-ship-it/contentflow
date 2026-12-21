@@ -15,4 +15,5 @@ export const AI_HOLD_TOKENS = {
   content_pack: 10000,
   compliance_rewrite: 2000,
   image: IMAGE_TOKEN_EQUIVALENT,
+  image_recognize: 4000,
 } as const;

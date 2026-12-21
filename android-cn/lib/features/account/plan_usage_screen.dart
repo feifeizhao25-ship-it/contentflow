@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/cn_config.dart';
+import '../../core/plan_names.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
@@ -8,6 +10,20 @@ import 'package:contentflow_cn/core/friendly_error.dart';
 /// 套餐与用量：全部来自服务端 GET /billing/subscription，没有本地推算或占位数字。
 final subscriptionStatusProvider = FutureProvider.autoDispose<SubscriptionStatus>((ref) {
   return ref.read(apiClientProvider).getSubscriptionStatus();
+});
+
+final billingPlansProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final payload = await ref.read(apiClientProvider).getBillingPlans();
+  final plans = payload['plans'];
+  if (plans is! List) return const [];
+  return plans.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+});
+
+final upgradeQuotesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final payload = await ref.read(apiClientProvider).getUpgradeQuotes();
+  final quotes = payload['quotes'];
+  if (quotes is! List) return const [];
+  return quotes.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
 });
 
 String _num(int n) {
@@ -20,19 +36,12 @@ String _num(int n) {
   return n < 0 ? '-$b' : b.toString();
 }
 
-String _planName(String plan) {
-  switch (plan) {
-    case 'free':
-      return '免费版';
-    case 'pro':
-      return '个人版';
-    case 'team':
-      return '团队版';
-    case 'enterprise':
-      return '商务版';
-    default:
-      return plan;
-  }
+String _planName(String plan) => chinaPlanName(plan);
+
+String _money(dynamic value) {
+  final n = value is num ? value.toDouble() : double.tryParse('$value');
+  if (n == null) return '—';
+  return n == n.roundToDouble() ? '¥${n.toStringAsFixed(0)}' : '¥${n.toStringAsFixed(2)}';
 }
 
 String _date(DateTime d) => '${d.year}年${d.month}月${d.day}日';
@@ -123,6 +132,8 @@ class PlanUsageScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(subscriptionStatusProvider);
+    final plans = ref.watch(billingPlansProvider);
+    final quotes = ref.watch(upgradeQuotesProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('套餐与用量')),
       body: status.when(
@@ -133,11 +144,18 @@ class PlanUsageScreen extends ConsumerWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('暂时无法获取套餐与用量，请稍后重试', textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: () => ref.invalidate(subscriptionStatusProvider), child: const Text('重试')),
+              OutlinedButton(
+                onPressed: () {
+                  ref.invalidate(subscriptionStatusProvider);
+                  ref.invalidate(billingPlansProvider);
+                  ref.invalidate(upgradeQuotesProvider);
+                },
+                child: const Text('重试'),
+              ),
             ]),
           ),
         ),
-        data: (s) => _Body(status: s),
+        data: (s) => _Body(status: s, plans: plans, quotes: quotes),
       ),
     );
   }
@@ -145,7 +163,9 @@ class PlanUsageScreen extends ConsumerWidget {
 
 class _Body extends StatelessWidget {
   final SubscriptionStatus status;
-  const _Body({required this.status});
+  final AsyncValue<List<Map<String, dynamic>>> plans;
+  final AsyncValue<List<Map<String, dynamic>>> quotes;
+  const _Body({required this.status, required this.plans, required this.quotes});
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -224,7 +244,71 @@ class _Body extends StatelessWidget {
             ]),
           ),
         ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('可购套餐与升级补差价', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              const Text('价格和补差价以后端实时报价为准。手机端暂不拉起支付，请前往网页端完成支付。'),
+              const SizedBox(height: 8),
+              plans.when(
+                loading: () => const LinearProgressIndicator(),
+                error: (_, __) => const Text('暂时无法读取套餐列表，请稍后重试'),
+                data: (items) {
+                  if (items.isEmpty) return const Text('暂时没有可展示的套餐');
+                  final quoteRows = quotes.asData?.value ?? const <Map<String, dynamic>>[];
+                  return Column(
+                    children: [
+                      for (final plan in items)
+                        _PlanTile(
+                          plan: plan,
+                          currentPlan: status.plan,
+                          quote: quoteRows.cast<Map<String, dynamic>?>().firstWhere(
+                                (item) => item?['planId'] == plan['id'],
+                                orElse: () => null,
+                              ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              if (quotes.hasError) const Padding(padding: EdgeInsets.only(top: 8), child: Text('暂时无法读取升级补差价，请稍后重试')),
+              const SizedBox(height: 8),
+              SelectableText('网页端支付地址：${AppConfig.pricingUrl}'),
+            ]),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _PlanTile extends StatelessWidget {
+  final Map<String, dynamic> plan;
+  final String currentPlan;
+  final Map<String, dynamic>? quote;
+  const _PlanTile({required this.plan, required this.currentPlan, required this.quote});
+
+  @override
+  Widget build(BuildContext context) {
+    final id = '${plan['id'] ?? ''}';
+    final name = '${plan['name'] ?? chinaPlanName(id)}';
+    final monthly = plan['priceMonthlyCny'];
+    final features = (plan['features'] as List? ?? const []).map((item) => '$item').where((item) => item.trim().isNotEmpty).toList();
+    final current = id == currentPlan;
+    final upgrade = quote != null && quote!['isUpgrade'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$name${current ? ' · 当前套餐' : ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(monthly == null ? '价格待确认' : '每月 ${_money(monthly)}'),
+        if (upgrade)
+          Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
+        for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        const Text('前往网页端完成支付', style: TextStyle(fontSize: 12)),
+      ]),
     );
   }
 }

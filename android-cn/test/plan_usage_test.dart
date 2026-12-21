@@ -33,6 +33,29 @@ Widget _app(Widget child, Object result) => ProviderScope(
           if (result is Exception) throw result;
           return SubscriptionStatus.fromJson(result as Map<String, dynamic>);
         }),
+        billingPlansProvider.overrideWith((ref) async => [
+              {
+                'id': 'creator',
+                'name': '创作者',
+                'priceMonthlyCny': 59,
+                'features': ['最多10个平台账号', '每月200条发布'],
+              },
+              {
+                'id': 'pro',
+                'name': '专业版',
+                'priceMonthlyCny': 99,
+                'features': ['最多20个平台账号', '每月500篇发布'],
+              },
+            ]),
+        upgradeQuotesProvider.overrideWith((ref) async => [
+              {
+                'planId': 'pro',
+                'originalAmount': 99,
+                'creditAmount': 20,
+                'payableAmount': 79,
+                'isUpgrade': true,
+              },
+            ]),
       ],
       child: MaterialApp(home: child),
     );
@@ -53,13 +76,20 @@ void main() {
   });
 
   testWidgets('shows plan, real AI usage and limits from the server', (tester) async {
+    tester.view.physicalSize = const Size(420, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(const PlanUsageScreen(), _json()));
     await tester.pumpAndSettle();
     expect(find.text('套餐与用量'), findsOneWidget);
     expect(find.text('本月已用 250 / 1,000 令牌'), findsWidgets);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.25);
-    expect(find.text('个人版'), findsOneWidget);
+    expect(find.text('专业版'), findsWidgets);
+    expect(find.text('创作者'), findsOneWidget);
+    expect(find.textContaining('每月 ¥59'), findsOneWidget);
+    expect(find.textContaining('本次应付 ¥79'), findsOneWidget);
+    expect(find.text('前往网页端完成支付'), findsWidgets);
     expect(_hasCjk(tester), isTrue);
   });
 

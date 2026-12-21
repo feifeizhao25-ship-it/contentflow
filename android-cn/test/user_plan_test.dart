@@ -9,7 +9,7 @@ void main() {
       'tenant': {'plan': 'pro'},
     });
     expect(user.plan, 'pro');
-    expect(user.planText, '个人版');
+    expect(user.planText, '专业版');
   });
 
   test('顶层 plan 仍可用，两边都没有时才是免费版', () {

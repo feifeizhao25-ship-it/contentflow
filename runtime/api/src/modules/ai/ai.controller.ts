@@ -250,6 +250,57 @@ export class AIController {
     return asrPlan(process.env);
   }
 
+  @Get('recognize-image/status')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '图片识别是否已开通' })
+  recognizeImageStatus() {
+    return this.aiService.imageRecognizeStatus();
+  }
+
+  @Post('recognize-image')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '拍照或相册图片识别。审核失败或费用达上限时不调用模型' })
+  async recognizeImage(@Request() req: any, @Body() body: { imageBase64?: string; mimeType?: string; hint?: string }, @Headers('idempotency-key') idempotencyKey?: string) {
+    const hint = typeof body?.hint === 'string' ? body.hint : '';
+    this.compliance.guardRequest(hint);
+    await this.aiService.assertRecognizeImageAllowed(body ?? {});
+    return this.allowance.withReservation({
+      tenantId: req.user.tenantId,
+      kind: 'image_recognize',
+      holdTokens: AI_HOLD_TOKENS.image_recognize,
+      idempotencyKey: normalizeIdempotencyKey(idempotencyKey),
+      run: async () => {
+        const result = await this.aiService.recognizeImage(body ?? {});
+        return {
+          tokens: result.usage.total_tokens || AI_HOLD_TOKENS.image_recognize,
+          attachContentId: 'text' as const,
+          response: {
+            summary: result.summary,
+            topics: result.topics,
+            visibleText: result.visibleText,
+            notice: result.notice,
+            aiGenerated: true,
+            aiLabel: aiTextLabel(),
+          },
+          generation: {
+            userId: req.user.sub,
+            generationType: 'image_recognize',
+            inputParams: { mimeType: body?.mimeType, hint },
+            outputContent: result.summary,
+            modelProvider: result.provider,
+            modelName: result.model,
+            tokensInput: result.usage.prompt_tokens,
+            tokensOutput: result.usage.completion_tokens,
+            costAmount: result.cost_amount ?? undefined,
+            status: 'success',
+          },
+        };
+      },
+    });
+  }
+
   @Get('media/plan')
   @ApiOperation({ summary: '图文配音与 5 秒视频的配置状态' })
   mediaPlan() {

@@ -6,7 +6,8 @@ import { apiOrigin, buildUpstreamHeaders, FORWARDED_RESPONSE_HEADERS } from '@/l
  * 浏览器 → NestJS 的唯一通道。
  *
  * 浏览器只持有 httpOnly 的 `ff_token` cookie，NestJS 只认 `Authorization: Bearer`。
- * 这里负责把前者换成后者。
+ * 这里负责把前者换成后者。移动端没有该 Cookie，只带 `Authorization: Bearer`，
+ * 没有 Cookie 时把合法 Bearer 原样转给后端。
  *
  * 2026-09-21 之前：next.config.mjs 里还有一条 `/api/v1/:path*` → api 的 rewrite。
  * Next 的 rewrite（afterFiles）**先于动态路由**生效，于是这个文件从来没被调用过：

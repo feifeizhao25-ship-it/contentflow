@@ -124,10 +124,29 @@ class AccountScreen extends ConsumerWidget {
             Icons.info_outline,
             '关于分发侠',
             '',
-            onTap: () => showAboutDialog(
+            onTap: () => showDialog<void>(
               context: context,
-              applicationName: '分发侠',
-              applicationLegalese: '内容分发与数据洞察工具。AI 生成内容需人工审核后发布。',
+              builder: (dialogContext) => AlertDialog(
+                title: const Text('关于分发侠'),
+                content: const Text('内容分发与数据洞察工具。AI 生成内容需人工审核后发布。'),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      showLicensePage(
+                        context: context,
+                        applicationName: '分发侠',
+                        applicationLegalese: '内容分发与数据洞察工具。AI 生成内容需人工审核后发布。',
+                      );
+                    },
+                    child: const Text('查看许可'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('关闭'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

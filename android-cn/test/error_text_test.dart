@@ -16,8 +16,10 @@ void main() {
     expect(friendlyError(ApiException('密码不正确', statusCode: 401)), '密码不正确');
   });
 
-  test('隐私政策 / 注销的网页地址从 API 地址推出', () {
-    expect(AppConfig.deriveWebBaseUrl('', 'https://fenfa.example.cn/api/v1'), 'https://fenfa.example.cn');
+  test('隐私政策 / 用户协议走正式站点，不跟 API 测试地址', () {
+    expect(AppConfig.deriveWebBaseUrl('', 'https://temporary-tunnel.example/api/v1'), 'https://www.fenfaxia.com');
     expect(AppConfig.deriveWebBaseUrl('https://www.example.cn/', 'https://api.example.cn/api/v1'), 'https://www.example.cn');
+    expect(AppConfig.privacyUrl, 'https://www.fenfaxia.com/privacy');
+    expect(AppConfig.termsUrl, 'https://www.fenfaxia.com/terms');
   });
 }
