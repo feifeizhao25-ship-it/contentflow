@@ -22,13 +22,20 @@ import {
     PaymentError,
     checkoutAction,
     createCheckoutOrder,
+    fetchUpgradeQuotes,
+    formatCny,
     reconcileCheckoutOrder,
     fetchSubscriptionSnapshot,
     isAlipayReturn,
     newIdempotencyKey,
+    planCardState,
+    checkoutModalTitle,
+    formatExpiryDate,
+    upgradePriceCopy,
     waitForActivation,
     type PaymentMethod,
     type SubscriptionSnapshot,
+    type UpgradeQuote,
 } from '@/lib/payment-service';
 import { safeErrorText } from '@/lib/api-error';
 
@@ -82,6 +89,8 @@ function PricingContent() {
     const [plansLoaded, setPlansLoaded] = useState(false);
     const [plansFailed, setPlansFailed] = useState(false);
     const [retrying, setRetrying] = useState(false);
+    const [upgradeQuotes, setUpgradeQuotes] = useState<Record<string, UpgradeQuote>>({});
+    const [membership, setMembership] = useState<SubscriptionSnapshot | null>(null);
     const router = useRouter();
 
     useEffect(() => {
@@ -115,6 +124,54 @@ function PricingContent() {
         void loadPlans();
     }, []);
 
+    const refreshMembership = useCallback(async () => {
+        if (!(await readSignedIn())) {
+            setUpgradeQuotes({});
+            setMembership(null);
+            return;
+        }
+        try {
+            const [snapshot, quotes] = await Promise.all([
+                fetchSubscriptionSnapshot().catch(() => null),
+                fetchUpgradeQuotes(isYearly ? 'yearly' : 'monthly'),
+            ]);
+            setMembership(snapshot);
+            const next: Record<string, UpgradeQuote> = {};
+            for (const quote of quotes) next[quote.planId] = quote;
+            setUpgradeQuotes(next);
+        } catch {
+            setUpgradeQuotes({});
+        }
+    }, [isYearly]);
+
+    useEffect(() => {
+        let cancelled = false;
+        void (async () => {
+            if (!(await readSignedIn())) {
+                if (!cancelled) {
+                    setUpgradeQuotes({});
+                    setMembership(null);
+                }
+                return;
+            }
+            try {
+                const [snapshot, quotes] = await Promise.all([
+                    fetchSubscriptionSnapshot().catch(() => null),
+                    fetchUpgradeQuotes(isYearly ? 'yearly' : 'monthly'),
+                ]);
+                if (cancelled) return;
+                setMembership(snapshot);
+                const next: Record<string, UpgradeQuote> = {};
+                for (const quote of quotes) next[quote.planId] = quote;
+                setUpgradeQuotes(next);
+            } catch {
+                if (!cancelled) setUpgradeQuotes({});
+            }
+        })();
+        const stop = () => { cancelled = true; };
+        return stop;
+    }, [isYearly]);
+
     const handleRetry = () => {
         setRetrying(true);
         void loadPlans();
@@ -135,6 +192,7 @@ function PricingContent() {
         icon: plan.id === 'enterprise' ? <CrownFilled aria-hidden /> : plan.id === 'team' ? <SafetyCertificateOutlined aria-hidden /> : plan.id === 'pro' ? <ThunderboltFilled aria-hidden /> : <RocketFilled aria-hidden />,
         buttonText: plan.id === 'free' ? '免费使用' : plan.id === 'enterprise' ? '联系顾问' : (plan.quotaStatus === 'unconfirmed') ? '联系顾问' : plan.custom ? '联系商务顾问' : '立即开通',
         custom: Boolean(plan.custom),
+        quotaStatus: plan.quotaStatus as string | undefined,
         highlight: plan.id === 'pro',
         disabled: plan.id === 'free' || plan.quotaStatus === 'unconfirmed' || (plan.quotaStatus == null && plan.id === 'enterprise'),
         color: plan.id === 'pro' ? 'text-indigo-500' : 'text-zinc-500',
@@ -149,7 +207,7 @@ function PricingContent() {
 
     // ── 下单 ──────────────────────────────────────────────────────────
     // 原来无论是否登录，点「申请开通」一律跳登录页，登录回来还是这个按钮：没有任何路径能付款。
-    const [checkoutPlan, setCheckoutPlan] = useState<{ id: string; name: string; price: number | null } | null>(null);
+    const [checkoutPlan, setCheckoutPlan] = useState<{ id: string; name: string; price: number | null; quote?: UpgradeQuote; renewing?: boolean; renewalDate?: string | null } | null>(null);
     const [payMethod, setPayMethod] = useState<PaymentMethod>('wechat');
     const [checkout, setCheckout] = useState<CheckoutState>({ step: 'choose' });
     const idempotencyKey = useRef<string>('');
@@ -172,7 +230,10 @@ function PricingContent() {
         setRechecking(true);
         try {
             const status = await reconcileCheckoutOrder(orderNo);
-            if (status === 'paid') setCheckout({ step: 'done' });
+            if (status === 'paid') {
+                setCheckout({ step: 'done' });
+                void refreshMembership();
+            }
             else message.info(status === 'closed' ? '订单已关闭，未开通会员' : '暂未确认付款，请勿重复付款');
         } catch (error) {
             message.error(safeErrorText(error, '查询失败，请稍后重试'));
@@ -189,16 +250,28 @@ function PricingContent() {
             const ok = await waitForActivation(before, planId, { signal: controller.signal, orderNo });
             if (controller.signal.aborted) return;
             setCheckout(ok ? { step: 'done' } : { step: 'timeout', orderNo });
-            if (ok) message.success('会员已开通');
+            if (ok) {
+                message.success('会员已开通');
+                void refreshMembership();
+            }
         } catch (error) {
             if (controller.signal.aborted) return;
             setCheckout({ step: 'error', message: safeErrorText(error, '查询支付结果失败') });
         }
-    }, []);
+    }, [refreshMembership]);
 
     const handlePurchase = async (id: string) => {
         const plan = displayedPlans.find((item) => item.id === id);
         if (!plan || plan.disabled) return;
+        const card = planCardState({
+            planId: plan.id,
+            snapshot: membership,
+            quote: upgradeQuotes[plan.id],
+            yearly: isYearly,
+            custom: plan.custom,
+            quotaUnconfirmed: plan.quotaStatus === 'unconfirmed' || (plan.quotaStatus == null && plan.id === 'enterprise'),
+        });
+        if (card.disabled) return;
         if (plan.custom) {
             message.info('这个套餐不能在线开通');
             return;
@@ -218,7 +291,25 @@ function PricingContent() {
             baseline.current = await fetchSubscriptionSnapshot().catch(() => null);
             idempotencyKey.current = newIdempotencyKey();
             setCheckout({ step: 'choose' });
-            setCheckoutPlan({ id: plan.id, name: plan.name, price: plan.price ?? null });
+            const quote = upgradeQuotes[plan.id];
+            const latest = baseline.current ?? membership;
+            const nextCard = planCardState({
+                planId: plan.id,
+                snapshot: latest,
+                quote,
+                yearly: isYearly,
+                custom: plan.custom,
+                quotaUnconfirmed: plan.quotaStatus === 'unconfirmed' || (plan.quotaStatus == null && plan.id === 'enterprise'),
+            });
+            if (nextCard.disabled) return;
+            setCheckoutPlan({
+                id: plan.id,
+                name: plan.name,
+                price: nextCard.upgrading ? quote!.payableAmount : (plan.price ?? null),
+                quote: nextCard.upgrading ? quote : undefined,
+                renewing: nextCard.renewing,
+                renewalDate: latest?.renewalDate ?? null,
+            });
         } finally {
             setLoadingPlan(null);
         }
@@ -349,7 +440,17 @@ function PricingContent() {
                     )}
                     {displayedPlans.map((plan) => {
                         const enterprise = plan.id === 'enterprise';
-                        const shown = enterprise ? plan.priceYearlyCny : plan.price;
+                        const quote = upgradeQuotes[plan.id];
+                        const card = planCardState({
+                            planId: plan.id,
+                            snapshot: membership,
+                            quote,
+                            yearly: isYearly,
+                            custom: plan.custom,
+                            quotaUnconfirmed: plan.quotaStatus === 'unconfirmed' || (plan.quotaStatus == null && plan.id === 'enterprise'),
+                        });
+                        const upgrading = card.upgrading;
+                        const shown = enterprise ? plan.priceYearlyCny : (upgrading ? quote.payableAmount : plan.price);
                         return (
                         <motion.div
                             key={plan.id}
@@ -366,6 +467,11 @@ function PricingContent() {
                                     {plan.badge}
                                 </div>
                             )}
+                            {card.badge && (
+                                <div className="mb-4 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700" data-testid="current-plan-badge">
+                                    {card.badge}
+                                </div>
+                            )}
 
                             <div className="mb-8">
                                 <div className={clsx("w-14 h-14 rounded-2xl flex items-center justify-center text-2xl mb-6", plan.highlight ? "bg-indigo-50 text-indigo-600" : "bg-zinc-100 text-zinc-500")}>
@@ -377,9 +483,16 @@ function PricingContent() {
 
                             <div className="mb-8 p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50">
                                 <div className="flex items-baseline gap-1">
-                                    <span className="text-4xl font-black tracking-tight">{shown == null ? '按需报价' : `¥${shown.toLocaleString('zh-CN')}`}</span>
+                                    <span className="text-4xl font-black tracking-tight">{shown == null ? '按需报价' : upgrading ? `¥${formatCny(shown)}` : `¥${shown.toLocaleString('zh-CN')}`}</span>
                                     <span className="text-zinc-700 font-medium">{enterprise ? '/年起' : (isYearly ? '/年' : '/月')}</span>
                                 </div>
+                                {upgrading && quote && (
+                                    <div className="mt-2 space-y-1 text-xs font-medium text-indigo-700" data-testid="upgrade-credit">
+                                        <div>升级补差价，原价 ¥{formatCny(quote.originalAmount)}</div>
+                                        <div>已抵扣当前套餐剩余 ¥{formatCny(quote.creditAmount)}</div>
+                                        {quote.remainingDays > 0 && <div>当前套餐还剩 {quote.remainingDays} 天</div>}
+                                    </div>
+                                )}
                                 {plan.credits && (
                                     <div className="mt-2 text-xs font-bold text-indigo-600 flex items-center gap-1">
                                         <GiftFilled aria-hidden /> 包含 {plan.credits}
@@ -408,7 +521,7 @@ function PricingContent() {
                                 size="large"
                                 onClick={() => handlePurchase(plan.id)}
                                 loading={loadingPlan === plan.id}
-                                disabled={plan.disabled}
+                                disabled={plan.disabled || card.disabled}
                                 className={clsx(
                                     "h-14 rounded-xl font-bold text-base border-none",
                                     plan.highlight
@@ -416,7 +529,7 @@ function PricingContent() {
                                         : "bg-zinc-100 text-zinc-900 hover:bg-zinc-200"
                                 )}
                             >
-                                {loadingPlan === plan.id ? '处理中...' : plan.buttonText}
+                                {loadingPlan === plan.id ? '处理中...' : card.buttonText}
                             </Button>
                         </motion.div>
                         );
@@ -435,12 +548,25 @@ function PricingContent() {
                     open={checkoutPlan !== null}
                     onCancel={closeCheckout}
                     footer={null}
-                    title={checkoutPlan ? `开通${checkoutPlan.name}` : ''}
+                    title={checkoutPlan ? checkoutModalTitle(checkoutPlan.name, { upgrading: Boolean(checkoutPlan.quote?.isUpgrade), renewing: Boolean(checkoutPlan.renewing) }) : ''}
                     destroyOnHidden
                 >
                     {checkout.step === 'choose' || checkout.step === 'creating' ? (
                         <div className="space-y-5">
-                            {checkoutPlan?.price != null && (
+                            {checkoutPlan?.quote?.isUpgrade ? (
+                                <div className="space-y-2">
+                                    <p className="text-zinc-600">{upgradePriceCopy(checkoutPlan.quote)}</p>
+                                    <p className="text-2xl font-black">本次实付 ¥{formatCny(checkoutPlan.quote.payableAmount)}</p>
+                                    <p className="text-xs text-zinc-500">付款成功后立即开通新套餐，有效期从今天起算一个完整{isYearly ? '年' : '月'}。应付金额以订单为准。</p>
+                                </div>
+                            ) : checkoutPlan?.renewing ? (
+                                <div className="space-y-2">
+                                    <p className="text-zinc-600">应付金额以订单为准：<span className="text-2xl font-black">¥{checkoutPlan.price}</span> / {isYearly ? '年（月价 × 10，送 2 个月）' : '月'}</p>
+                                    <p className="text-xs text-zinc-500">
+                                        这是续费，不是重复购买同一时段。付款成功后，有效期会从当前到期日{formatExpiryDate(checkoutPlan.renewalDate) ? `（${formatExpiryDate(checkoutPlan.renewalDate)}）` : ''}往后顺延{isYearly ? ' 1 年' : ' 1 个月'}。
+                                    </p>
+                                </div>
+                            ) : checkoutPlan?.price != null && (
                                 <p className="text-zinc-600">应付金额以订单为准：<span className="text-2xl font-black">¥{checkoutPlan.price}</span> / {isYearly ? '年（月价 × 10，送 2 个月）' : '月'}</p>
                             )}
                             <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)} disabled={checkout.step === 'creating'}>
@@ -457,7 +583,7 @@ function PricingContent() {
                     ) : checkout.step === 'qrcode' ? (
                         <div className="flex flex-col items-center gap-4">
                             <QRCode value={checkout.value} size={200} />
-                            <p className="text-zinc-600">请用微信扫码支付{checkout.amount != null ? ` ¥${checkout.amount}` : ''}</p>
+                            <p className="text-zinc-600">请用微信扫码支付{checkout.amount != null ? ` ¥${formatCny(checkout.amount)}` : ''}</p>
                             <p className="text-xs text-zinc-400">订单号 {checkout.orderNo} · 支付完成后本窗口会自动更新</p>
                         </div>
                     ) : checkout.step === 'redirecting' ? (
@@ -497,7 +623,7 @@ function PricingContent() {
                             { q: '会员所有功能都不限量吗？', a: '不是。账号、发布和生成等额度分别计算，以所选套餐的各项说明为准。' },
                             { q: '需要发票怎么办？', a: '请在付款前向服务方确认开票种类、所需信息和办理方式。' },
                             { q: '任务失败或扣费异常怎么办？', a: '请保留任务编号和订单号，核对账户记录并联系支持人员处理。退款结果以实际账单为准。' },
-                            { q: '套餐变更何时生效？', a: '请在确认订单前核对生效时间、有效期和应付金额。已购权益按照原订单约定处理。' }
+                            { q: '套餐变更何时生效？', a: '升级到更高档套餐时，会按当前套餐剩余时长自动抵扣，只需补差价。付款成功后立即按新套餐开通，有效期从当天起算一个完整周期。同档续费按原价，到期日从当前到期日往后延。请在确认订单前核对生效时间、有效期和应付金额。' }
                         ].map((item, i) => (
                             <div key={i}>
                                 <h4 className="font-bold text-lg mb-2 flex items-center gap-2">

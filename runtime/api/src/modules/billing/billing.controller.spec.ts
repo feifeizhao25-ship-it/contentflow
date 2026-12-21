@@ -197,4 +197,18 @@ describe('BillingController', () => {
       expect(controller().getPlans('mars').market).toBe('cn');
     });
   });
+
+  it('returns a server-computed upgrade quote for the authenticated tenant', async () => {
+    const billing = {
+      quoteUpgradeForTenant: jest.fn().mockResolvedValue({
+        planId: 'pro', billingCycle: 'monthly', originalAmount: 99, creditAmount: 59,
+        payableAmount: 40, isUpgrade: true, remainingDays: 30,
+      }),
+    };
+    const result = await new BillingController({} as any, billing as any).getUpgradeQuote(
+      { user: { tenantId: 'tenant-1' } }, 'pro', 'monthly',
+    );
+    expect(billing.quoteUpgradeForTenant).toHaveBeenCalledWith('tenant-1', 'pro', 'monthly');
+    expect(result.payableAmount).toBe(40);
+  });
 });

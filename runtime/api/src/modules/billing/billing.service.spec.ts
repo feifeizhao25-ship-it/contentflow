@@ -14,9 +14,21 @@ describe('BillingService', () => {
         create: jest.fn().mockImplementation(({ data }) => ({ id: 'order-id', ...data })),
         ...overrides.paymentOrder,
       },
-      subscription: overrides.subscription ?? {},
+      subscription: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        ...overrides.subscription,
+      },
       $transaction: overrides.$transaction,
     } as any;
+  }
+
+  function activeCreator(now = Date.now(), elapsedDays = 0, totalDays = 30) {
+    const day = 24 * 60 * 60 * 1000;
+    return {
+      plan: 'creator', status: 'active', amount: 59, billing_cycle: 'monthly',
+      current_period_start: new Date(now - elapsedDays * day),
+      current_period_end: new Date(now + (totalDays - elapsedDays) * day),
+    };
   }
 
   it('uses the server-side RMB price and ignores any client amount', async () => {
@@ -29,6 +41,8 @@ describe('BillingService', () => {
     }, 'intent-123456');
     expect(order.amount).toBe(99);
     expect((order as any).plan_snapshot.priceMonthlyCny).toBe(99);
+    expect((order as any).originalAmount).toBe(99);
+    expect((order as any).creditAmount).toBe(0);
     expect(order.currency).toBe('CNY');
     expect(order.status).toBe('pending');
   });
@@ -52,7 +66,7 @@ describe('BillingService', () => {
     const result = await new BillingService(db).createOrder('tenant-1', {
       planId: 'pro', billingCycle: 'monthly', paymentMethod: 'bank_transfer',
     }, 'intent-123456');
-    expect(result).toEqual({ ...existing, paymentUrl: null });
+    expect(result).toMatchObject({ ...existing, amount: 128, paymentUrl: null, creditAmount: 0 });
     expect(db.paymentOrder.create).not.toHaveBeenCalled();
   });
 
@@ -125,6 +139,110 @@ describe('BillingService', () => {
     expect(tx.paymentWebhookEvent.create).toHaveBeenCalled();
   });
 
+  it('charges only the prorated difference when an active creator upgrades to pro', async () => {
+    process.env.BANK_TRANSFER_ACCOUNT_NAME = '奥瑞科技';
+    process.env.BANK_TRANSFER_ACCOUNT_NO = 'verified-account';
+    const db = prisma({ subscription: { findUnique: jest.fn().mockResolvedValue(activeCreator()) } });
+    const order = await new BillingService(db).createOrder('tenant-1', {
+      planId: 'pro', billingCycle: 'monthly', paymentMethod: 'bank_transfer',
+    }, 'upgrade-123456');
+    expect(order.isUpgrade).toBe(true);
+    expect(order.originalAmount).toBe(99);
+    expect(order.creditAmount).toBeGreaterThan(58.9);
+    expect(order.amount).toBeLessThan(40.1);
+    expect(order.amount).toBe(order.payableAmount);
+    expect(db.paymentOrder.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        amount: order.amount,
+        plan_snapshot: expect.objectContaining({ originalAmount: 99, isUpgrade: true }),
+      }),
+    }));
+  });
+
+  it('does not credit a same-plan renewal order', async () => {
+    process.env.BANK_TRANSFER_ACCOUNT_NAME = '奥瑞科技';
+    process.env.BANK_TRANSFER_ACCOUNT_NO = 'verified-account';
+    const db = prisma({ subscription: { findUnique: jest.fn().mockResolvedValue(activeCreator(Date.now(), 10, 30)) } });
+    const order = await new BillingService(db).createOrder('tenant-1', {
+      planId: 'creator', billingCycle: 'monthly', paymentMethod: 'bank_transfer',
+    }, 'renew-12345678');
+    expect(order.isUpgrade).toBe(false);
+    expect(order.creditAmount).toBe(0);
+    expect(order.amount).toBe(59);
+  });
+
+  it('credits unused monthly time when quoting a yearly upgrade', async () => {
+    const db = prisma({ subscription: { findUnique: jest.fn().mockResolvedValue(activeCreator()) } });
+    const quote = await new BillingService(db).quoteUpgradeForTenant('tenant-1', 'pro', 'yearly');
+    expect(quote.isUpgrade).toBe(true);
+    expect(quote.originalAmount).toBe(990);
+    expect(quote.creditAmount).toBeGreaterThan(58.9);
+    expect(quote.payableAmount).toBeLessThan(931.1);
+  });
+
+  it('charges the full price when a free tenant buys a paid plan', async () => {
+    process.env.BANK_TRANSFER_ACCOUNT_NAME = '奥瑞科技';
+    process.env.BANK_TRANSFER_ACCOUNT_NO = 'verified-account';
+    const db = prisma();
+    const order = await new BillingService(db).createOrder('tenant-1', {
+      planId: 'creator', billingCycle: 'monthly', paymentMethod: 'bank_transfer',
+    }, 'free-buy-123456');
+    expect(order.isUpgrade).toBe(false);
+    expect(order.amount).toBe(59);
+  });
+
+  it('clamps leftover yearly credit when the new monthly price is lower', async () => {
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    const db = prisma({
+      subscription: {
+        findUnique: jest.fn().mockResolvedValue({
+          plan: 'creator', status: 'active', amount: 590, billing_cycle: 'yearly',
+          current_period_start: new Date(now),
+          current_period_end: new Date(now + 365 * day),
+        }),
+      },
+    });
+    const quote = await new BillingService(db).quoteUpgradeForTenant('tenant-1', 'pro', 'monthly');
+    expect(quote.isUpgrade).toBe(true);
+    expect(quote.payableAmount).toBe(0.01);
+    expect(quote.creditAmount).toBe(98.99);
+  });
+
+  it('does not credit a downgrade order', async () => {
+    process.env.BANK_TRANSFER_ACCOUNT_NAME = '奥瑞科技';
+    process.env.BANK_TRANSFER_ACCOUNT_NO = 'verified-account';
+    const now = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    const db = prisma({
+      subscription: {
+        findUnique: jest.fn().mockResolvedValue({
+          plan: 'pro', status: 'active', amount: 99, billing_cycle: 'monthly',
+          current_period_start: new Date(now),
+          current_period_end: new Date(now + 30 * day),
+        }),
+      },
+    });
+    const order = await new BillingService(db).createOrder('tenant-1', {
+      planId: 'creator', billingCycle: 'monthly', paymentMethod: 'bank_transfer',
+    }, 'downgrade-123456');
+    expect(order.isUpgrade).toBe(false);
+    expect(order.creditAmount).toBe(0);
+    expect(order.amount).toBe(59);
+  });
+
+  it('quotes the mid-cycle upgrade payable amount without creating an order', async () => {
+    const db = prisma({ subscription: { findUnique: jest.fn().mockResolvedValue(activeCreator(Date.now(), 15, 30)) } });
+    const quote = await new BillingService(db).quoteUpgradeForTenant('tenant-1', 'pro', 'monthly');
+    expect(quote.isUpgrade).toBe(true);
+    expect(quote.originalAmount).toBe(99);
+    expect(quote.creditAmount).toBeGreaterThan(29.4);
+    expect(quote.creditAmount).toBeLessThan(29.6);
+    expect(quote.payableAmount).toBeGreaterThan(69.4);
+    expect(quote.payableAmount).toBeLessThan(69.6);
+    expect(db.paymentOrder.create).not.toHaveBeenCalled();
+  });
+
   it('treats a repeated refund notification with the same refund number as success', async () => {
     const refunded = { order_no: 'CF1', status: 'refunded', payment_channel_order_no: 'payment-1', refund_channel_order_no: 'refund-1' };
     const tx = {
@@ -137,5 +255,110 @@ describe('BillingService', () => {
     expect(result).toBe(refunded);
     expect(tx.subscription.updateMany).not.toHaveBeenCalled();
     expect(tx.paymentOrder.update).not.toHaveBeenCalled();
+  });
+
+  it('activates a prorated upgrade from now and stores the new plan list price', async () => {
+    const previousEnd = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      paymentWebhookEvent: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'event-1' }),
+      },
+      paymentOrder: {
+        findUnique: jest.fn().mockResolvedValue({
+          order_no: 'CF-UP', tenant_id: 'tenant-1', plan_id: 'pro', billing_cycle: 'monthly',
+          payment_method: 'bank_transfer', amount: 40, currency: 'CNY', status: 'pending',
+          plan_snapshot: {
+            ...CN_PLANS.find((plan) => plan.id === 'pro'),
+            originalAmount: 99, creditAmount: 59, payableAmount: 40, isUpgrade: true, remainingDays: 30,
+          },
+        }),
+        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      subscription: {
+        findUnique: jest.fn().mockResolvedValue({
+          plan: 'creator', status: 'active', amount: 59, billing_cycle: 'monthly',
+          current_period_end: previousEnd,
+        }),
+        upsert: jest.fn().mockResolvedValue({ id: 'sub-1' }),
+      },
+      tenant: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const db = prisma({ $transaction: jest.fn((callback) => callback(tx)) });
+    const before = Date.now();
+    await new BillingService(db).markPaid({
+      orderNo: 'CF-UP', provider: 'bank_transfer', providerEventId: 'receipt-up',
+      providerOrderNo: 'bank-serial-up', paidAmount: 40, payloadHash: 'sha256', signatureValid: true,
+    });
+    const upsert = tx.subscription.upsert.mock.calls[0][0];
+    expect(upsert.update.plan).toBe('pro');
+    expect(upsert.update.amount).toBe(99);
+    expect(upsert.update.current_period_start.getTime()).toBeGreaterThanOrEqual(before);
+    expect(upsert.update.current_period_end.getTime()).toBeGreaterThan(previousEnd.getTime());
+    expect(upsert.update.current_period_end.getTime()).toBeLessThan(before + 40 * 24 * 60 * 60 * 1000);
+  });
+
+  it('rejects a callback whose paid amount is the full plan price instead of the prorated order amount', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      paymentWebhookEvent: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn() },
+      paymentOrder: {
+        findUnique: jest.fn().mockResolvedValue({
+          order_no: 'CF-UP', tenant_id: 'tenant-1', plan_id: 'pro', billing_cycle: 'monthly',
+          payment_method: 'alipay', amount: 40, currency: 'CNY', status: 'pending',
+          plan_snapshot: { ...CN_PLANS.find((plan) => plan.id === 'pro'), originalAmount: 99, payableAmount: 40, isUpgrade: true },
+        }),
+        updateMany: jest.fn(), update: jest.fn(),
+      },
+      subscription: { findUnique: jest.fn(), upsert: jest.fn() },
+      tenant: { update: jest.fn() },
+    };
+    const db = prisma({ $transaction: jest.fn((callback) => callback(tx)) });
+    await expect(new BillingService(db).markPaid({
+      orderNo: 'CF-UP', provider: 'alipay', providerEventId: 'evt',
+      providerOrderNo: 'ali-1', paidAmount: 99, payloadHash: 'sha256', signatureValid: true,
+    })).rejects.toThrow('支付金额或币种与订单不一致');
+    expect(tx.subscription.upsert).not.toHaveBeenCalled();
+  });
+
+  it('extends current_period_end on a same-plan renewal instead of resetting the cycle', async () => {
+    const previousEnd = new Date('2027-01-15T00:00:00.000Z');
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      paymentWebhookEvent: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'event-1' }),
+      },
+      paymentOrder: {
+        findUnique: jest.fn().mockResolvedValue({
+          order_no: 'CF-RENEW', tenant_id: 'tenant-1', plan_id: 'creator', billing_cycle: 'monthly',
+          payment_method: 'bank_transfer', amount: 59, currency: 'CNY', status: 'pending',
+          plan_snapshot: {
+            ...CN_PLANS.find((plan) => plan.id === 'creator'),
+            originalAmount: 59, creditAmount: 0, payableAmount: 59, isUpgrade: false,
+          },
+        }),
+        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      subscription: {
+        findUnique: jest.fn().mockResolvedValue({
+          plan: 'creator', status: 'active', amount: 59, billing_cycle: 'monthly',
+          current_period_end: previousEnd,
+        }),
+        upsert: jest.fn().mockResolvedValue({ id: 'sub-1' }),
+      },
+      tenant: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const db = prisma({ $transaction: jest.fn((callback) => callback(tx)) });
+    await new BillingService(db).markPaid({
+      orderNo: 'CF-RENEW', provider: 'bank_transfer', providerEventId: 'receipt-renew',
+      providerOrderNo: 'bank-serial-renew', paidAmount: 59, payloadHash: 'sha256', signatureValid: true,
+    });
+    const upsert = tx.subscription.upsert.mock.calls[0][0];
+    expect(upsert.update.current_period_end.toISOString()).toBe('2027-02-15T00:00:00.000Z');
+    expect(upsert.update.amount).toBe(59);
   });
 });

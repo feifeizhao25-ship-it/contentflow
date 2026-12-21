@@ -21,8 +21,22 @@ export interface CheckoutRequest {
 export interface CheckoutOrder {
   orderNo: string;
   amount: number | null;
+  originalAmount: number | null;
+  creditAmount: number | null;
+  isUpgrade: boolean;
+  remainingDays: number;
   paymentMethod: PaymentMethod;
   paymentUrl: string | null;
+}
+
+export interface UpgradeQuote {
+  planId: string;
+  billingCycle: BillingCycle;
+  originalAmount: number;
+  creditAmount: number;
+  payableAmount: number;
+  isUpgrade: boolean;
+  remainingDays: number;
 }
 
 export type CheckoutAction =
@@ -33,6 +47,95 @@ export type CheckoutAction =
 export interface SubscriptionSnapshot {
   plan: string;
   renewalDate: string | null;
+  expired?: boolean;
+}
+
+export const CN_PLAN_TIER_ORDER = ['free', 'creator', 'pro', 'team', 'enterprise'] as const;
+
+export function planTierRank(planId: string): number {
+  return CN_PLAN_TIER_ORDER.indexOf(planId as (typeof CN_PLAN_TIER_ORDER)[number]);
+}
+
+export function formatExpiryDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+export function isActivePaidSnapshot(snapshot: SubscriptionSnapshot | null | undefined, now = Date.now()): boolean {
+  if (!snapshot || snapshot.expired || !snapshot.plan || snapshot.plan === 'free') return false;
+  if (!snapshot.renewalDate) return true;
+  const end = Date.parse(snapshot.renewalDate);
+  return Number.isFinite(end) && end > now;
+}
+
+export interface PlanCardState {
+  buttonText: string;
+  disabled: boolean;
+  current: boolean;
+  included: boolean;
+  upgrading: boolean;
+  renewing: boolean;
+  badge: string | null;
+}
+
+/** 定价页套餐卡：当前套餐、已包含的低档、升级补差价，都按登录后的订阅快照决定。 */
+export function planCardState(input: {
+  planId: string;
+  snapshot: SubscriptionSnapshot | null;
+  quote?: Pick<UpgradeQuote, 'isUpgrade' | 'creditAmount'> | null;
+  yearly: boolean;
+  custom?: boolean;
+  quotaUnconfirmed?: boolean;
+  now?: number;
+}): PlanCardState {
+  const { planId, snapshot, quote, yearly } = input;
+  if (planId === 'free') {
+    return { buttonText: '免费使用', disabled: true, current: snapshot?.plan === 'free', included: false, upgrading: false, renewing: false, badge: snapshot?.plan === 'free' ? '当前套餐' : null };
+  }
+  if (planId === 'enterprise' || input.custom || input.quotaUnconfirmed) {
+    return { buttonText: '联系顾问', disabled: true, current: false, included: false, upgrading: false, renewing: false, badge: null };
+  }
+
+  const active = isActivePaidSnapshot(snapshot, input.now);
+  const currentRank = active ? planTierRank(snapshot!.plan) : -1;
+  const targetRank = planTierRank(planId);
+  const current = active && snapshot!.plan === planId;
+  const included = active && targetRank >= 0 && currentRank > targetRank;
+  const upgrading = Boolean(quote?.isUpgrade && (quote.creditAmount ?? 0) > 0);
+  const expiry = formatExpiryDate(snapshot?.renewalDate);
+  const badge = current ? (expiry ? `当前套餐 · 有效期至 ${expiry}` : '当前套餐') : null;
+
+  if (included) {
+    return { buttonText: '已包含在当前套餐', disabled: true, current: false, included: true, upgrading: false, renewing: false, badge: null };
+  }
+  if (upgrading) {
+    return { buttonText: '升级补差价', disabled: false, current, included: false, upgrading: true, renewing: false, badge };
+  }
+  if (current) {
+    return {
+      buttonText: yearly ? '续费 1 年' : '续费 1 个月',
+      disabled: false,
+      current: true,
+      included: false,
+      upgrading: false,
+      renewing: true,
+      badge,
+    };
+  }
+  return { buttonText: '立即开通', disabled: false, current: false, included: false, upgrading: false, renewing: false, badge: null };
+}
+
+export function checkoutModalTitle(planName: string, state: Pick<PlanCardState, 'upgrading' | 'renewing'>): string {
+  if (state.upgrading) return `升级到${planName}`;
+  if (state.renewing) return `续费${planName}`;
+  return `开通${planName}`;
 }
 
 export class PaymentError extends Error {
@@ -94,12 +197,48 @@ export async function createCheckoutOrder(
   const orderNo = order?.order_no ?? order?.orderNo;
   if (typeof orderNo !== 'string' || !orderNo) throw new PaymentError('下单结果缺少订单号', 502);
   const amount = order?.amount == null ? null : Number(order.amount);
+  const originalAmount = order?.originalAmount == null ? amount : Number(order.originalAmount);
+  const creditAmount = order?.creditAmount == null ? 0 : Number(order.creditAmount);
   return {
     orderNo,
     amount: amount != null && Number.isFinite(amount) ? amount : null,
+    originalAmount: originalAmount != null && Number.isFinite(originalAmount) ? originalAmount : null,
+    creditAmount: creditAmount != null && Number.isFinite(creditAmount) ? creditAmount : 0,
+    isUpgrade: Boolean(order?.isUpgrade),
+    remainingDays: Number.isFinite(Number(order?.remainingDays)) ? Number(order.remainingDays) : 0,
     paymentMethod: request.paymentMethod,
     paymentUrl: typeof order?.paymentUrl === 'string' && order.paymentUrl ? order.paymentUrl : null,
   };
+}
+
+export function formatCny(amount: number): string {
+  return amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** 付款弹窗里的升级补差价说明。金额以后端报价为准。 */
+export function upgradePriceCopy(quote: Pick<UpgradeQuote, 'originalAmount' | 'creditAmount' | 'payableAmount'>): string {
+  return `升级补差价：原价 ¥${formatCny(quote.originalAmount)}，抵扣当前套餐剩余 ¥${formatCny(quote.creditAmount)}，本次实付 ¥${formatCny(quote.payableAmount)}`;
+}
+
+export async function fetchUpgradeQuotes(
+  billingCycle: BillingCycle,
+  fetchImpl: FetchLike = defaultFetch,
+): Promise<UpgradeQuote[]> {
+  const response = await fetchImpl(`/api/v1/billing/upgrade-quotes?billingCycle=${billingCycle}`, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  const data = await readEnvelope(response);
+  const quotes = Array.isArray(data?.quotes) ? data.quotes : [];
+  return quotes.map((item: any) => ({
+    planId: String(item.planId ?? ''),
+    billingCycle: item.billingCycle === 'yearly' ? 'yearly' : 'monthly',
+    originalAmount: Number(item.originalAmount),
+    creditAmount: Number(item.creditAmount),
+    payableAmount: Number(item.payableAmount),
+    isUpgrade: Boolean(item.isUpgrade),
+    remainingDays: Number(item.remainingDays) || 0,
+  })).filter((item: UpgradeQuote) => item.planId && Number.isFinite(item.payableAmount));
 }
 
 /**
@@ -131,7 +270,11 @@ export async function fetchSubscriptionSnapshot(fetchImpl: FetchLike = defaultFe
     cache: 'no-store',
   });
   const data = await readEnvelope(response);
-  return { plan: String(data?.plan ?? 'free'), renewalDate: data?.renewalDate ?? null };
+  return {
+    plan: String(data?.plan ?? 'free'),
+    renewalDate: data?.renewalDate ?? null,
+    expired: Boolean(data?.expired),
+  };
 }
 
 /** 开通或续费成功：套餐变成所购套餐，或（续费同一套餐时）到期日往后推。 */
