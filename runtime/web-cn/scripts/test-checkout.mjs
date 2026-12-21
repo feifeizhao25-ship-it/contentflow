@@ -18,6 +18,7 @@ import {
   waitForActivation,
 } from '../src/lib/payment-service.ts';
 import { safeRedirectTarget } from '../src/lib/safe-redirect.ts';
+import { isUuidV4, randomUuid } from '../src/lib/random-uuid.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
@@ -75,7 +76,35 @@ await check('non-manager gets an understandable reason', async () => {
 await check('idempotency key fits backend limits (8–128)', () => {
   const key = newIdempotencyKey();
   assert.ok(key.length >= 8 && key.length <= 128);
+  assert.match(key, /^cf-web-/);
   assert.notEqual(key, newIdempotencyKey());
+});
+
+await check('idempotency key still works when crypto.randomUUID is missing (HTTP preview)', () => {
+  const cryptoObj = globalThis.crypto;
+  const original = cryptoObj.randomUUID;
+  try {
+    Object.defineProperty(cryptoObj, 'randomUUID', { configurable: true, value: undefined });
+    const key = newIdempotencyKey();
+    assert.match(key, /^cf-web-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    assert.ok(key.length >= 8 && key.length <= 128);
+    assert.equal(isUuidV4(key.slice('cf-web-'.length)), true);
+    assert.notEqual(key, newIdempotencyKey());
+  } finally {
+    Object.defineProperty(cryptoObj, 'randomUUID', { configurable: true, value: original });
+  }
+});
+
+await check('UUID helper falls back to timestamp/random when crypto is unavailable', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  try {
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+    const value = randomUuid();
+    assert.equal(isUuidV4(value), true);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+    else delete globalThis.crypto;
+  }
 });
 
 await check('alipay redirects only to https cashier; wechat renders weixin:// as QR', () => {

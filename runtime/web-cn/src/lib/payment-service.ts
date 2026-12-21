@@ -7,6 +7,8 @@
  * - 商户资料未配置时后端返回 503，这里把原因原样展示给用户，不假装成功。
  */
 
+import { randomUuid } from './random-uuid';
+
 export type PaymentMethod = 'wechat' | 'alipay';
 export type BillingCycle = 'monthly' | 'yearly';
 
@@ -70,7 +72,7 @@ export function explainStatus(status: number): string {
 
 /** 同一次「确认支付」只用一个幂等键：网络重试不会建出第二笔订单。 */
 export function newIdempotencyKey(): string {
-  return `cf-web-${crypto.randomUUID()}`;
+  return `cf-web-${randomUuid()}`;
 }
 
 export async function createCheckoutOrder(
