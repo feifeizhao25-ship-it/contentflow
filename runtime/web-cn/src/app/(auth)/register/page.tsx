@@ -183,6 +183,7 @@ export default function RegisterPage() {
             className="safe-auth"
             style={{
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
                 background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
