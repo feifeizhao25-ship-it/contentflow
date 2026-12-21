@@ -4,6 +4,7 @@ import { evaluateDomesticContent } from '../../common/domestic-content-complianc
 import { AIService } from '../ai/ai.service';
 import { textRewriteConfigured } from '../ai/compliance-fix';
 import { canonicalPlatformList, platformsMatch } from '../../common/platform-canonical';
+import { recordTextCostSafe } from '../system/record-text-cost';
 import {
   INDUSTRY_PACKS,
   complianceRewritePrompt,
@@ -96,7 +97,7 @@ export class ComplianceCenterService {
     return { packId: lexicon.packId, lexiconHits: hits };
   }
 
-  private async rewriteNaturally(text: string, hits: ReturnType<typeof matchLexicon>): Promise<{ rewritten: string; engine: 'deepseek' | 'rules' }> {
+  private async rewriteNaturally(tenantId: string, text: string, hits: ReturnType<typeof matchLexicon>): Promise<{ rewritten: string; engine: 'deepseek' | 'rules' }> {
     const fallback = hits.length ? rewriteWithLexicon(text, hits) : text;
     if (!hits.length || !this.ai || !textRewriteConfigured(process.env)) return { rewritten: fallback, engine: 'rules' };
     try {
@@ -106,6 +107,7 @@ export class ComplianceCenterService {
         temperature: 0.2,
         route: 'review',
       });
+      await recordTextCostSafe(this.prisma, tenantId, generated, 'compliance_rewrite');
       const rewritten = String(generated.content ?? '').trim();
       if (!rewritten) return { rewritten: fallback, engine: 'rules' };
       const leftover = matchLexicon(rewritten, 'general', hits.filter((hit) => hit.source === 'custom').map((hit) => ({ word: hit.word, category: hit.category, replacement: hit.replacement })));
@@ -121,7 +123,7 @@ export class ComplianceCenterService {
     if (!text.trim()) throw new BadRequestException('请输入要改写的正文');
     const lexicon = await this.lexiconFor(tenantId);
     const hits = matchLexicon(text, lexicon.packId, lexicon.custom);
-    const { rewritten, engine } = await this.rewriteNaturally(text, hits);
+    const { rewritten, engine } = await this.rewriteNaturally(tenantId, text, hits);
     return {
       original: text,
       rewritten,

@@ -8,7 +8,7 @@
  * 「第X点」「第X件事」「第X个关键是」「首先/其次」这类引导句，后面没有解释时也删掉，不留下「认的什么？」这种残句。
  * 已经收下正文后再放不下一句，就停，不跳到后面更短的句子。截断后的文末如果还在报数量，或问了还没回答的过渡问题，也删掉。
  * 模型写给编辑看的「发布前核对清单」不进入可发布正文。
- * 话题标签优先用模型标出的完整词，否则按词组提取，再过合规过滤。
+ * 话题标签优先用模型标出的完整名词短语，否则只从标题和主题提取，再过合规过滤。
  */
 import { stripDomesticPlatformMarks, stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 import { audienceSentences, isMetaDescription } from './audience-text';
@@ -49,7 +49,7 @@ export function platformRule(platform: string) {
   return RULES[platform] ?? { name: platform, maxChars: 2000, maxTitle: 50, tags: 3, style: '通用图文' };
 }
 
-/** 从主题里抽出 2–8 字的完整词组。长句切不开就丢掉，不按 4 个字硬切。 */
+/** 从主题或标题里抽出 2–8 字的完整名词短语。长句切不开就丢掉，不按 4 个字硬切，也不从正文切片。 */
 export function shortTopicTags(topic: string, count: number): string[] {
   return keywordHashtags(topic, count);
 }
@@ -233,11 +233,11 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   // 先多取一些完整标签，滤掉违禁词后再按平台数量截断。不能先截断，否则违禁词会占掉名额。
   const structured = extractStructuredHashtags(rawBody, 8);
   const topicTags = keywordHashtags(topic, 8);
-  const bodyTags = keywordHashtags(sentences.filter((sentence) => !isDanglingHeading(sentence) && !isOrphanFragment(sentence)).join('\n'), 8);
-  const keywords = [...topicTags, ...bodyTags.filter((tag) => !topicTags.includes(tag))];
+  const titleTags = (options.titles ?? []).flatMap((title) => keywordHashtags(title, 4)).filter((tag) => !topicTags.includes(tag));
+  const keywords = [...topicTags, ...titleTags];
   const avoid = options.avoidTerms ?? [];
   // 国际版仍带 #AIGenerated（英文契约）。国内标签再过一遍禁用词和 avoidTerms。
-  // 模型给出的半句标签被丢掉后，用主题和正文里的干净名词短语补齐。
+  // 模型给出的半句标签被丢掉后，只用标题和主题里的干净名词短语补齐，不再从正文句子切片。
   const tags = !rule.tags
     ? []
     : global()

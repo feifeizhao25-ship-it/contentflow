@@ -3,6 +3,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AIService } from '../ai/ai.service';
 import { textRewriteConfigured } from '../ai/compliance-fix';
 import { VideoService } from './video.service';
+import { recordTextCostSafe } from '../system/record-text-cost';
 import { buildStoryboardShots, parseStoryboardJson, storyboardPrompt, type StoryboardShot } from './storyboard';
 
 @Injectable()
@@ -13,7 +14,7 @@ export class StoryboardService {
     @Optional() private readonly ai?: AIService,
   ) {}
 
-  private async generateShots(input: { topic: string; body?: string; platform?: string }): Promise<{ shots: StoryboardShot[]; engine: 'deepseek' | 'fallback' }> {
+  private async generateShots(tenantId: string, input: { topic: string; body?: string; platform?: string }): Promise<{ shots: StoryboardShot[]; engine: 'deepseek' | 'fallback' }> {
     if (this.ai && textRewriteConfigured(process.env)) {
       try {
         const generated = await this.ai.generateText({
@@ -22,6 +23,7 @@ export class StoryboardService {
           temperature: 0.4,
           route: 'bulk',
         });
+        await recordTextCostSafe(this.prisma, tenantId, generated, 'storyboard');
         const parsed = parseStoryboardJson(String(generated.content ?? ''), input.topic, input.body);
         if (parsed?.length) return { shots: parsed, engine: 'deepseek' };
       } catch {
@@ -39,7 +41,7 @@ export class StoryboardService {
       const content = await this.prisma.content.findFirst({ where: { id: String(input.contentId), tenant_id: tenantId }, select: { body: true, title: true } });
       body = String(content?.body || content?.title || '');
     }
-    const { shots } = await this.generateShots({ topic, body, platform: input.platform });
+    const { shots } = await this.generateShots(tenantId, { topic, body, platform: input.platform });
     const row = await this.prisma.videoStoryboard.create({
       data: {
         tenant_id: tenantId,

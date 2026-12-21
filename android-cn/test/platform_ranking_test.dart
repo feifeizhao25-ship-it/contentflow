@@ -15,6 +15,9 @@ void main() {
     expect(platformName('kuaishou'), '快手');
     expect(platformName('微信公众号'), '微信公众号');
     expect(platformName('小红书'), '小红书');
+    expect(platformName('baijiahao'), '百家号');
+    expect(platformName('weixin'), '视频号');
+    expect(platformName('wechat_mp'), '微信公众号');
     expect(
       rankingPlatformNames(['wechat_mp', 'xhs', 'douyin', 'bilibili', 'weibo', 'zhihu', 'toutiao', 'kuaishou'], const []),
       '微信公众号、小红书、抖音、B站、微博、知乎、今日头条、快手',

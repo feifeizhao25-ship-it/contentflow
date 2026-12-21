@@ -6,6 +6,7 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { message } from '@/lib/antd-app';
 import { platformNameZh } from '@/lib/platform-variants';
+import { contentStatusText } from '@/lib/status-labels';
 
 function DiffView({ preview }: { preview: any }) {
   const [mode, setMode] = useState<'inline' | 'side'>('inline');
@@ -147,7 +148,7 @@ export default function ComplianceCenterPage() {
         <Button onClick={() => void loadArchives().catch((error) => setNotice(safeErrorText(error, '筛选失败')))}>按条件筛选档案</Button>
         {notice ? <p className="text-sm text-zinc-600">{notice}</p> : null}
         <ul className="text-sm space-y-1">
-          {archives.map((row) => <li key={row.id}>{row.title} · {row.status} · {(row.platforms || []).map((item: string) => platformNameZh(item)).join('、') || '未标明平台'} · 命中 {row.hitCount} 条</li>)}
+          {archives.map((row) => <li key={row.id}>{row.title} · {contentStatusText(row.status)} · {(row.platforms || []).map((item: string) => platformNameZh(item)).join('、') || '未标明平台'} · 命中 {row.hitCount} 条</li>)}
         </ul>
         <Button onClick={() => void apiClient.download(`/compliance-center/archives/export${archiveQuery().includes('?') ? archiveQuery().slice(archiveQuery().indexOf('?')) : ''}`, '合规证明档案.json')}>导出合规证明档案</Button>
       </section>
