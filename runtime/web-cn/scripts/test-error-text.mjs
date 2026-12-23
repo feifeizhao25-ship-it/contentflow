@@ -53,6 +53,9 @@ await check('apiErrorText：没有中文时按错误码对照表取中文，六�
   assert.equal(publishQuota, quota);
   assert.equal(apiErrorText({ error: { code: 'PUBLISH_MONTHLY_QUOTA', message: '本月发布次数已达上限，请升级套餐或下月再发' } }), '本月发布次数已达上限，请升级套餐或下月再发');
   const blocked = apiErrorText({ error: { code: 'CONTENT_COMPLIANCE_BLOCKED', message: 'blocked' } });
+  const highRisk = apiErrorText({ error: { code: 'CONTENT_COMPLIANCE_BLOCKED', message: '该主题涉及违法违规内容，未送去生成，也没有扣减额度。请修改主题后再试。这不是法律意见。' } });
+  assert.equal(highRisk, '该主题涉及违法违规内容，未送去生成，也没有扣减额度。请修改主题后再试。这不是法律意见。');
+  assert.equal(/CONTENT_COMPLIANCE_BLOCKED/.test(highRisk), false);
   const outage = apiErrorText({ error: { code: 'SERVICE_UNAVAILABLE', message: 'please try again later' } });
   for (const text of [missing, auth, denied, quota, blocked, outage]) assert.equal(/[㐀-鿿]/.test(text), true);
   assert.equal(new Set([missing, auth, denied, quota, blocked, outage]).size, 6);

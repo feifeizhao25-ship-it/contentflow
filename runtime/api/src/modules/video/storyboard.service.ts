@@ -5,6 +5,7 @@ import { textRewriteConfigured } from '../ai/compliance-fix';
 import { VideoService } from './video.service';
 import { recordTextCostSafe } from '../system/record-text-cost';
 import { buildStoryboardShots, parseStoryboardJson, storyboardPrompt, type StoryboardShot } from './storyboard';
+import { ComplianceService } from '../ai/compliance.service';
 
 @Injectable()
 export class StoryboardService {
@@ -12,6 +13,7 @@ export class StoryboardService {
     private readonly prisma: PrismaService,
     private readonly video: VideoService,
     @Optional() private readonly ai?: AIService,
+    @Optional() private readonly compliance?: ComplianceService,
   ) {}
 
   private async generateShots(tenantId: string, input: { topic: string; body?: string; platform?: string }): Promise<{ shots: StoryboardShot[]; engine: 'deepseek' | 'fallback' }> {
@@ -41,6 +43,7 @@ export class StoryboardService {
       const content = await this.prisma.content.findFirst({ where: { id: String(input.contentId), tenant_id: tenantId }, select: { body: true, title: true } });
       body = String(content?.body || content?.title || '');
     }
+    (this.compliance ?? new ComplianceService()).guardRequest(topic, body);
     const { shots } = await this.generateShots(tenantId, { topic, body, platform: input.platform });
     const row = await this.prisma.videoStoryboard.create({
       data: {

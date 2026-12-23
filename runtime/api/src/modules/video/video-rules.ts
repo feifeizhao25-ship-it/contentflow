@@ -36,7 +36,7 @@ export function videoPromptBlock(prompt: unknown): string | null {
   if (!text) return '请填写视频描述';
   if (text.length > 1500) return '视频描述请控制在 1500 字以内';
   const request = evaluateDomesticRequest([text]);
-  if (request.blocked) return '描述没有通过内容安全检查，不能生成视频';
+  if (request.blocked) return '该描述涉及违法违规内容，不能生成视频，也没有扣减额度';
   const screened = evaluateDomesticContent(text);
   if (screened.level === 'violation' || screened.hits.some((hit) => hit.severity === 'block')) {
     return '描述没有通过内容安全检查，不能生成视频';
