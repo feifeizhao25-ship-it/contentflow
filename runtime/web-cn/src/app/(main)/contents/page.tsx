@@ -28,6 +28,7 @@ import { complianceFromError, parseCompliance, type ComplianceView } from '@/lib
 import { FriendlyApiError } from '@/lib/api-client';
 import { contentReviewState, parseReviewPolicy, reviewNote, validateRejectReason, type ReviewPolicy } from '@/lib/content-review';
 import { PRE_PUBLISH_CHECKLIST } from '@/lib/pre-publish-checklist';
+import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 import { batchDeleteSummary, continueCreatingHref } from '@/lib/content-continue';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 import { readableMarkdown } from '@/lib/plain-markdown';
@@ -805,6 +806,7 @@ function ContentsContent() {
                     {PRE_PUBLISH_CHECKLIST.map((item) => <li key={item.id}>{item.label}：{item.detail}</li>)}
                 </ul>
                 {compliance && <ComplianceResultView view={compliance} />}
+                {manualFor ? <div className="mb-3"><PrePublishReportView text={String(manualFor.content || manualFor.body || manualFor.title || '')} title={manualFor.title} platform={manualPlatforms[0] || 'xhs'} /></div> : null}
                 {compliance?.level === 'risk' && (
                     <Checkbox className="mt-3" checked={riskAck} onChange={(e) => setRiskAck(e.target.checked)}>
                         我已自行核对以上风险。这不是法律意见。

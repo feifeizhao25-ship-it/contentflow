@@ -23,6 +23,8 @@ import { buildDocx } from './docx';
 import { buildXlsx } from './xlsx';
 import { engagementTakeaway, type EngagementSample } from './engagement-takeaways';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { wechatStatsConfigured } from '../publish/wechat-mp-stats';
+import { engagementCsvTemplateNotice } from './csv-template';
 
 @Injectable()
 export class AnalyticsService {
@@ -399,6 +401,39 @@ export class AnalyticsService {
       }
     }
     return { imported: imported.length, failed, notice: imported.length ? `已导入 ${imported.length} 条真实回填数据` : '没有导入任何数据' };
+  }
+
+  returnGuide() {
+    const wechatReady = wechatStatsConfigured();
+    return {
+      title: '数据回流向导',
+      emptyNotice: '还没有回填的平台数据。下面三条路径都只导入真实指标，不会编造看板数字。',
+      paths: [
+        {
+          id: 'csv',
+          title: '下载标准表格并导入',
+          status: '可用',
+          detail: engagementCsvTemplateNotice(),
+          action: '下载表格模板后，按已发布任务编号填写真实阅读、点赞等数字，再导入。',
+        },
+        {
+          id: 'extension',
+          title: '浏览器助手采集指引',
+          status: '需自行安装',
+          detail: '浏览器助手只在你已登录的发布页填入素材，不会代点发布，也不会读取密码。平台后台的阅读和互动请你导出或抄录后，再用表格导入。',
+          action: '打开扩展安装说明，安装后在已登录页面使用。最终发布仍由你亲自点击。',
+        },
+        {
+          id: 'wechat',
+          title: '公众号应用编号与密钥配置',
+          status: wechatReady ? '已配置' : '待配置',
+          detail: wechatReady
+            ? '已检测到公众号应用编号和密钥。拉取失败时仍改为人工回填，不会编造阅读数。'
+            : '尚未配置公众号应用编号和密钥。配置前请用表格或手工回填真实数据。',
+          action: wechatReady ? '可在发布中心尝试拉取公众号阅读与分享。' : '请在公众号开发者设置中配置应用编号和密钥，或继续人工回填。',
+        },
+      ],
+    };
   }
 
   async roiBoard(tenantId: string) {

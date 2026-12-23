@@ -7,6 +7,7 @@ import { safeErrorText } from '@/lib/api-error';
 import { message } from '@/lib/antd-app';
 import { platformNameZh } from '@/lib/platform-variants';
 import { rankingPlatformNames } from '@/lib/platform-ranking';
+import { DataReturnWizard } from '@/components/analytics/DataReturnWizard';
 
 function BarChart({ rows }: { rows: Array<{ name: string; views: number; likes: number; comments: number; shares: number; saves: number; engagementRate: number }> }) {
   const max = Math.max(1, ...rows.map((row) => row.views));
@@ -59,6 +60,7 @@ export function RoiBoard() {
       <h2 className="font-black">跨平台回流与复盘</h2>
       {error ? <p className="text-sm text-amber-800">{error}</p> : null}
       {board && !board.available ? <p className="text-sm text-zinc-600">{board.notice}</p> : null}
+      <DataReturnWizard onImported={load} />
       {board?.available ? (
         <>
           <p className="text-sm text-zinc-600">{board.notice}</p>

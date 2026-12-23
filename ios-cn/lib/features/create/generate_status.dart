@@ -135,7 +135,6 @@ class GenerateStatusCard extends StatelessWidget {
                     ),
                     TextSpan(text: hit.reason),
                     if (hit.matchedTerms.isNotEmpty) TextSpan(text: '（涉及：${hit.matchedTerms.map((t) => '「$t」').join('、')}）'),
-                    if (hit.ruleId.isNotEmpty) TextSpan(text: '  规则编号 ${hit.ruleId}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                   ])),
                 ),
               const SizedBox(height: 4),

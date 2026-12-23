@@ -331,6 +331,33 @@ class ApiClient {
     return _handle(() => _dio.post('/analytics/engagement/import-csv', data: {'csv': csv}), (payload) => _extractMap(payload));
   }
 
+  Future<Map<String, dynamic>> getReturnGuide() {
+    return _handle(() => _dio.get('/analytics/return-guide'), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> rewriteNativeTone({required String text, List<String>? platforms, String? topic, String? title}) {
+    return _handle(
+      () => _dio.post('/ai/native-tone/rewrite', data: {
+        'text': text,
+        if (platforms != null) 'platforms': platforms,
+        if (topic != null) 'topic': topic,
+        if (title != null) 'title': title,
+      }),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> scoreNativeTone({required String text, String platform = 'xhs'}) {
+    return _handle(() => _dio.post('/ai/native-tone/score', data: {'text': text, 'platform': platform}), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> prePublishReport({required String text, String? title, String platform = 'xhs'}) {
+    return _handle(
+      () => _dio.post('/publish/pre-publish-report', data: {'text': text, 'title': title, 'platform': platform}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
   Future<Map<String, dynamic>> recordEngagement(Map<String, dynamic> body) {
     return _handle(() => _dio.post('/analytics/engagement', data: body), (payload) => _extractMap(payload));
   }

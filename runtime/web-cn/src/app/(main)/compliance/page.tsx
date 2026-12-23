@@ -7,6 +7,7 @@ import { safeErrorText } from '@/lib/api-error';
 import { message } from '@/lib/antd-app';
 import { platformNameZh } from '@/lib/platform-variants';
 import { contentStatusText } from '@/lib/status-labels';
+import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 
 function DiffView({ preview }: { preview: any }) {
   const [mode, setMode] = useState<'inline' | 'side'>('inline');
@@ -114,6 +115,7 @@ export default function ComplianceCenterPage() {
         <h2 className="font-bold">一键合规改写</h2>
         <textarea aria-label="待改写正文" className="w-full rounded border p-2 text-sm" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
         <Button onClick={() => void apiClient.post('/compliance-center/rewrite-preview', { text }).then((res) => { setPreview(res); }).catch((error) => message.error(safeErrorText(error, '改写失败')))}>生成改写对比</Button>
+        <PrePublishReportView text={text} platform="xhs" onRewrite={setText} />
         {preview ? <DiffView preview={{ ...preview, original: preview.original ?? text }} /> : null}
         {preview ? <Button type="primary" onClick={() => { setText(preview.rewritten); message.success('已采纳改写稿，请再核对一遍'); }}>采纳改写</Button> : null}
       </section>

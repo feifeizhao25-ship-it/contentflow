@@ -215,10 +215,11 @@ function bareLeadInWithoutBody(sentence: string, sentences: string[], index: num
  */
 export function adaptBodyForPlatform(rawBody: string, platform: string, topic = '', adLabel = '', options: AdaptOptions = {}): PlatformVariant {
   const rule = platformRule(platform);
-  const lines = String(rawBody ?? '').split('\n');
+  const sourceBody = global() ? String(rawBody ?? '') : stripDomesticAiCliches(String(rawBody ?? ''));
+  const lines = sourceBody.split('\n');
   const labelIdx = lines.findIndex((l) => AI_LABEL_RE.test(l));
   const label = labelIdx >= 0 ? lines[labelIdx].trim() : '';
-  const sentences = audienceSentences(rawBody).filter((sentence) => !isInternalChecklistLine(sentence));
+  const sentences = audienceSentences(sourceBody).filter((sentence) => !isInternalChecklistLine(sentence));
   const notes: string[] = [
     rule.style,
     global()
@@ -571,6 +572,17 @@ function clipToSentence(text: string, limit: number): string {
   if (last < 0) return '';
   const clipped = window.slice(0, last + 1).trim();
   return cleanAudienceLines(clipped.split('\n'), false, true).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** 国内平台适配前去掉常见套话。不删 AI 标识，也不改事实句。 */
+function stripDomesticAiCliches(text: string): string {
+  return String(text ?? '')
+    .replace(/在当今社会[，,]?/g, '')
+    .replace(/众所周知[，,]?/g, '')
+    .replace(/综上所述[，,]?/g, '')
+    .replace(/总而言之[，,]?/g, '')
+    .replace(/值得注意的是[，,]?/g, '')
+    .replace(/本文将从[一二三四五六七八九十\d]+个方面/g, '下面直接说重点');
 }
 
 export function adaptForPlatforms(body: string, platforms: string[] = [], topic = '', adLabel = '', options: AdaptOptions = {}): PlatformVariant[] {

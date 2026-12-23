@@ -16,6 +16,7 @@ import '../../data/api_exception.dart';
 import '../../core/markdown_text.dart';
 import '../video/ai_short_video.dart';
 import 'image_recognize_screen.dart';
+import 'native_tone_panel.dart';
 
 /// 服务端返回了空内容包时给用户看的说明。
 const kEmptyPackMessage = '这次没有生成出内容（服务端返回为空），未保存，也不算一次成功生成。请重新生成。';
@@ -454,6 +455,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
             speak: plainFromMarkdown(pack.script),
           ),
 
+          const SizedBox(height: 16),
+          NativeTonePanel(
+            text: pack.script,
+            topic: pack.topic.isNotEmpty ? pack.topic : _topicController.text,
+            title: pack.titles.isNotEmpty ? pack.titles.first : '',
+            platforms: _platforms.toList(),
+          ),
           const SizedBox(height: 16),
 
           // Hashtags

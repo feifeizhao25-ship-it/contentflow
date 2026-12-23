@@ -8,6 +8,8 @@ import { CreatePublishTaskDto } from './dto/create-publish-task.dto';
 import { ConfirmManualPublishDto, CreateManualPublishDto } from './dto/create-manual-publish.dto';
 import { RetryPublishTasksDto } from './dto/retry-publish-tasks.dto';
 import { parsePublishTaskFilter, publishLogFileName } from './publish-log';
+import { buildPrePublishReport } from './pre-publish-report';
+import { prePublishChecklist } from './pre-publish-checklist';
 
 @ApiTags('publish')
 @Controller('publish')
@@ -15,6 +17,18 @@ import { parsePublishTaskFilter, publishLogFileName } from './publish-log';
 @ApiBearerAuth()
 export class PublishController {
   constructor(private readonly publishService: PublishService) {}
+
+  @Get('pre-publish-checklist')
+  @ApiOperation({ summary: '发布前人工核对清单，不自动放行' })
+  checklist() {
+    return { items: prePublishChecklist(), manualConfirmRequired: true };
+  }
+
+  @Post('pre-publish-report')
+  @ApiOperation({ summary: '发布前体检报告：合规、人工智能标识与平台基础规则' })
+  prePublishReport(@Body() body: { text?: string; title?: string; platform?: string }) {
+    return buildPrePublishReport(body ?? {});
+  }
 
   @Post('tasks')
   @ApiOperation({ summary: '创建发布任务' })
