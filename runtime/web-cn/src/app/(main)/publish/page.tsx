@@ -10,6 +10,21 @@ import { PUBLISH_CHANNEL_NOTICE, WECHAT_MP_AUTH_HINT } from '@/lib/manual-publis
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { EMPTY_PUBLISH_FILTER, downloadPublishLog, summarizeRetry, type PublishFilter } from '@/lib/publish-filter';
+import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
+
+function PublishHealthCheck() {
+    const [text, setText] = React.useState('');
+    const [title, setTitle] = React.useState('');
+    return (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm space-y-2">
+            <h2 className="font-bold">发布前体检</h2>
+            <p className="text-zinc-600">粘贴即将发布的标题和正文，生成体检报告。高危违法内容仍会拦截，发布仍需人工确认。</p>
+            <input aria-label="待体检标题" className="w-full rounded border px-2 py-1" placeholder="标题" value={title} onChange={(event) => setTitle(event.target.value)} />
+            <textarea aria-label="待体检正文" className="w-full rounded border p-2" rows={4} placeholder="正文" value={text} onChange={(event) => setText(event.target.value)} />
+            <PrePublishReportView text={text} title={title} platform="xhs" onRewrite={setText} />
+        </section>
+    );
+}
 
 function WechatTools() {
     const [notice, setNotice] = React.useState('待配置');
@@ -104,6 +119,7 @@ export default function PublishPage() {
             <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
             <ComplianceReviewNotice />
             <WechatTools />
+            <PublishHealthCheck />
             <p className="text-sm"><a className="underline" href="/extension">下载并安装分发侠一键填单浏览器助手</a>，在已登录的发布页填入素材后由你亲自点击发布。</p>
             <p className="text-sm"><a className="underline" href="/compliance">打开合规中心</a>，切换行业规则包、维护敏感词并导出合规档案。</p>
 

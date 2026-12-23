@@ -37,6 +37,8 @@ import { readableMarkdown } from '@/lib/plain-markdown';
 import { clearStudioDraft, readStudioDraft, writeStudioDraft } from '@/lib/studio-draft';
 import { fetchCurrentUser } from '@/lib/session';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
+import { NativeTonePanel } from '@/components/ai-create/NativeTonePanel';
+import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 
 const { TextArea } = Input;
 
@@ -740,6 +742,21 @@ function StudioContent() {
               }}
             />
           )}
+          {script ? (
+            <>
+              <NativeTonePanel
+                text={script}
+                title={selectedTitle}
+                topic={topic}
+                platforms={selectedPlatforms}
+                disabled={allowance.exhausted || dailyLimit}
+                onApply={(body) => setScript(stripMarkdownStars(body))}
+              />
+              <div className="mt-4">
+                <PrePublishReportView text={script} title={selectedTitle} platform={selectedPlatforms[0] || 'xhs'} onRewrite={(next) => setScript(stripMarkdownStars(next))} />
+              </div>
+            </>
+          ) : null}
           {coverError && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{coverError}</div>}
           {isGenerating ? (
             <Skeleton active paragraph={{ rows: 6 }} />

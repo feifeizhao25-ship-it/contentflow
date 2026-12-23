@@ -1,4 +1,5 @@
 import { sanitizeTitles, scoreContent, sourcesForPlatform } from './ai.service';
+import { scoreNativeTone } from './native-tone';
 
 describe('AI content contract', () => {
   it('removes numbering and explanatory lines from titles', () => {
@@ -51,5 +52,16 @@ describe('AI content contract', () => {
     expect(scoreContent('A claim without a reference.', source).citation).toBeLessThan(
       scoreContent('A claim supported by Official publisher [1].', source).citation,
     );
+  });
+
+  it('国内平台原生语感评分返回中文分项和改进建议', () => {
+    const weak = scoreNativeTone('在当今社会，众所周知，首先要做好内容。综上所述，坚持就会成功。', 'xhs');
+    const strong = scoreNativeTone('【本内容由 AI 生成】\n先说结论：手冲咖啡先把水烧到刚好。\n你平时用多少克粉？评论区聊聊。', 'douyin');
+    expect(weak.platformName).toBe('小红书');
+    expect(weak.dimensions).toHaveLength(6);
+    expect(weak.suggestions.length).toBeGreaterThan(0);
+    expect(weak.suggestions.every((line) => /[\u3400-\u9fff]/.test(line))).toBe(true);
+    expect(strong.total).toBeGreaterThan(weak.total);
+    expect(strong.aiLabelPresent).toBe(true);
   });
 });

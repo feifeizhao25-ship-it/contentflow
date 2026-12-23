@@ -26,7 +26,7 @@ export function describeBlockingHits(hits: readonly NamedHit[], english: boolean
   return blocking
     .map((hit) => english
       ? `${hit.ruleId} (${hit.reason.replace(/\.$/, '')}; matched ${quote(hit.matchedTerms)})`
-      : `${hit.ruleId}（${hit.reason}；命中：${quote(hit.matchedTerms)}）`)
+      : `${hit.reason}${hit.matchedTerms.length ? `；命中：${quote(hit.matchedTerms)}` : ''}`)
     .join(english ? '; ' : '；');
 }
 

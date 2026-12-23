@@ -86,5 +86,8 @@ void main() {
     expect(find.textContaining('「最好」、「第一」'), findsOneWidget);
     expect(find.textContaining('必须修改'), findsOneWidget);
     expect(find.textContaining('建议核对'), findsOneWidget);
+    expect(find.textContaining('规则编号'), findsNothing);
+    expect(find.textContaining('CN-AD-ART9-3'), findsNothing);
+    expect(find.textContaining('CN-PLATFORM-OFFSITE'), findsNothing);
   });
 }

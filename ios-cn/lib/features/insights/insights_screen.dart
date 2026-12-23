@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../core/cn_format.dart';
 import '../../data/models.dart';
 import 'overview_section.dart';
+import 'data_return_wizard.dart';
 import '../../core/error_text.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
 
@@ -30,6 +31,7 @@ class InsightsScreen extends ConsumerWidget {
 
               // Own-data overview (GET /analytics/overview)
               const SliverToBoxAdapter(child: OverviewSection()),
+              const SliverToBoxAdapter(child: DataReturnWizard()),
 
               // Winner Alert
               contentAsync.when(

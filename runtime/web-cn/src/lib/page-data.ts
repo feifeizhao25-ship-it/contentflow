@@ -124,8 +124,8 @@ export function describeViralCompliance(compliance: unknown): string[] {
   for (const hit of hits.slice(0, 20)) {
     if (!hit || typeof hit !== 'object' || typeof hit.ruleId !== 'string') continue;
     const terms = Array.isArray(hit.matchedTerms) ? hit.matchedTerms.filter((t: unknown) => typeof t === 'string').slice(0, 5) : [];
-    const reason = typeof hit.reason === 'string' && /[一-鿿]/.test(hit.reason) ? `，${hit.reason}` : '';
-    lines.push(`· 规则 ${hit.ruleId}（${SEVERITY_ZH[hit.severity] ?? '复核'}${reason}）${terms.length ? `，命中：${terms.join('、')}` : ''}`);
+    const reason = typeof hit.reason === 'string' && /[一-鿿]/.test(hit.reason) ? hit.reason : '需要人工核对的表达';
+    lines.push(`· ${SEVERITY_ZH[hit.severity] ?? '复核'}：${reason}${terms.length ? `，命中：${terms.join('、')}` : ''}`);
   }
   if (c.needsHumanReview === true) lines.push('人工复核：需要');
   if (c.scorePolicy === 'capped') {
@@ -138,7 +138,9 @@ export function describeViralCompliance(compliance: unknown): string[] {
     lines.push('评分：未调整');
   }
   if (c.templateWithheld === true) lines.push('可复制模板：不提供');
-  if (typeof c.notice === 'string' && c.notice.trim() && /[一-鿿]/.test(c.notice)) lines.push(`说明：${c.notice.trim()}`);
+  if (typeof c.notice === 'string' && c.notice.trim() && /[一-鿿]/.test(c.notice)) {
+    lines.push(`说明：${c.notice.trim().replace(/\bCN-[A-Z0-9-]+\b/g, '').replace(/\s{2,}/g, ' ').trim()}`);
+  }
   return lines;
 }
 

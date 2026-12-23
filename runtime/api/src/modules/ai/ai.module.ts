@@ -13,12 +13,13 @@ import { RagPolicyService } from './rag-policy.service';
 import { AiAllowanceService } from './ai-allowance.service';
 import { ComplianceSourcesController } from './compliance-sources.controller';
 import { ComplianceCheckController } from './compliance-check.controller';
+import { NativeToneController } from './native-tone.controller';
 import { PersonaModule } from '../persona/persona.module';
 
 @Module({
   imports: [QueueModule, SystemModule, ProvenanceModule, PersonaModule],
   providers: [AIService, AiAllowanceService, ContentPackService, ComplianceService, RagPolicyService, KnowledgeRefreshService],
-  controllers: [AIController, ContentPackController, ComplianceSourcesController, ComplianceCheckController, KnowledgeRefreshController],
+  controllers: [AIController, ContentPackController, ComplianceSourcesController, ComplianceCheckController, KnowledgeRefreshController, NativeToneController],
   exports: [AIService, AiAllowanceService, ContentPackService, RagPolicyService, ComplianceService],
 })
 export class AIModule {}

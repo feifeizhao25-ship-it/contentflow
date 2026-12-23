@@ -195,7 +195,7 @@ export class ComplianceCenterService {
         标题: content.title,
         原文: content.body,
         合规状态: content.status,
-        命中规则: check.hits.map((hit) => `${hit.ruleId}：${hit.reason}`),
+        命中规则: check.hits.map((hit) => hit.reason),
         改写对比: preview.diff,
         审核确认人: content.reviewed_by || '未记录',
         审核确认时间: content.reviewed_at,

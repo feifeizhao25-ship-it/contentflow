@@ -5,6 +5,7 @@ import { AnalyticsService } from './analytics.service';
 import { normalizeLang } from './own-data-overview';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { suggestPublishHour } from './publish-time';
+import { engagementCsvTemplate } from './csv-template';
 
 @ApiTags('analytics')
 @Controller('analytics')
@@ -78,6 +79,21 @@ export class AnalyticsController {
   @ApiOperation({ summary: '批量导入已发布任务的真实互动指标' })
   importCsv(@Request() req: any, @Body() body: { csv?: string }) {
     return this.analyticsService.importEngagementCsv(req.user.tenantId, body?.csv, req.user.sub);
+  }
+
+  @Get('engagement/csv-template')
+  @ApiOperation({ summary: '下载数据回流标准表格模板，不含任何示例数字' })
+  csvTemplate(@Res() res: Response) {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="数据回流模板.csv"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(`\uFEFF${engagementCsvTemplate()}`);
+  }
+
+  @Get('return-guide')
+  @ApiOperation({ summary: '数据回流向导：表格导入、浏览器助手与公众号配置状态' })
+  returnGuide() {
+    return this.analyticsService.returnGuide();
   }
 
   @Get('roi')

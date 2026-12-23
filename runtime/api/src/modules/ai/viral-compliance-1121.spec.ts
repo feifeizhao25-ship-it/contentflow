@@ -135,7 +135,8 @@ describe('applyViralCompliance', () => {
     expect(out.nested).toBeUndefined();
     expect(out.compliance).toMatchObject({ level: 'violation', templateWithheld: true, scorePolicy: 'withheld' });
     expect(out.compliance.hits.map((h: any) => h.ruleId)).toContain('CN-AD-ART17-18');
-    expect(out.compliance.notice).toContain('CN-AD-ART17-18');
+    expect(out.compliance.notice).toMatch(/[\u3400-\u9fff]/);
+    expect(out.compliance.notice).not.toContain('CN-AD-ART17-18');
   });
 
   it('review-only hits keep the analysis, cap every score at 6/10 and flag 需人工复核', () => {
@@ -150,7 +151,8 @@ describe('applyViralCompliance', () => {
     });
     expect(out.compliance.reviewRuleIds).toContain('CN-COSMETIC-ART16');
     expect(out.compliance.notice).toContain('需人工复核');
-    expect(out.compliance.notice).toContain('CN-COSMETIC-ART16');
+    expect(out.compliance.notice).toMatch(/[\u3400-\u9fff]/);
+    expect(out.compliance.notice).not.toContain('CN-COSMETIC-ART16');
   });
 
   it('review-only: scores under any key, in strings, in prose and on a 100-point scale are capped', () => {
@@ -188,7 +190,8 @@ describe('applyViralCompliance', () => {
   it('viralReviewHint names review rules and the cap, and is empty for clean copy', () => {
     expect(viralReviewHint(evaluateDomesticContent('周末低糖全麦面包出炉啦'), false)).toBe('');
     const hint = viralReviewHint(evaluateDomesticContent('双十一全网第一'), false);
-    expect(hint).toContain('CN-AD-SUPERLATIVE');
+    expect(hint).toMatch(/[\u3400-\u9fff]/);
+    expect(hint).not.toContain('CN-AD-SUPERLATIVE');
     expect(hint).toContain('6/10');
     expect(viralReviewHint(evaluateInternationalContent('Lowest price ever'), true)).not.toMatch(/[\u3400-\u9fff]/);
   });
@@ -279,16 +282,17 @@ describe('a blocked content pack names the rule that matched', () => {
   const previous = process.env.MARKET_REGION;
   afterEach(() => { process.env.MARKET_REGION = previous; });
 
-  it('domestic: message lists rule id, reason and the matched word', async () => {
+  it('domestic: message lists Chinese reason and the matched word, without English rule codes', async () => {
     process.env.MARKET_REGION = 'cn';
     const err = await new ComplianceService().scrubOutput('坚持三个月可以根治失眠').catch((e) => e);
     expect(err).toBeInstanceOf(BadRequestException);
     const body = err.getResponse() as any;
     expect(body.code).toBe('CONTENT_COMPLIANCE_BLOCKED');
-    expect(body.message).toContain('CN-INDUSTRY-001');
     expect(body.message).toContain('“根治”');
     expect(body.message).toContain('这不是法律意见');
+    expect(body.message).not.toMatch(/CN-INDUSTRY-001|CN-AD-|CN-HR-/);
     expect(body.hits.length).toBeGreaterThan(0);
+    expect(body.hits[0].ruleId).toBeTruthy();
   });
 
   it('global: English message lists the rule, no Chinese', async () => {

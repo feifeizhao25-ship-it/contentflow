@@ -181,7 +181,9 @@ function capScores(value: any, underScoreKey: boolean, seen: { max: number | nul
 }
 
 function describeRules(hits: ReadonlyArray<ViralComplianceHit>, english: boolean): string {
-  return hits.map((hit) => `${hit.ruleId}${english ? ` (${hit.matchedTerms.slice(0, 3).join(', ')})` : `（${hit.matchedTerms.slice(0, 3).join('、')}）`}`).join(english ? '; ' : '；');
+  return hits.map((hit) => english
+    ? `${hit.ruleId} (${hit.matchedTerms.slice(0, 3).join(', ')})`
+    : `${hit.reason || '需要人工复核的表达'}${hit.matchedTerms.length ? `（${hit.matchedTerms.slice(0, 3).join('、')}）` : ''}`).join(english ? '; ' : '；');
 }
 
 /** 只命中复核级规则时，加到提示词末尾：评分不超过上限，模板不要照搬命中的表达。 */

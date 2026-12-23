@@ -1,4 +1,5 @@
 import { AnalyticsService } from './analytics.service';
+import { engagementCsvTemplate, ENGAGEMENT_CSV_HEADER } from './csv-template';
 
 describe('回流数据空态', () => {
   it('没有回填记录时不编造看板数字', async () => {
@@ -12,5 +13,29 @@ describe('回流数据空态', () => {
     const topics = await service.nextTopics('t1');
     expect(topics.available).toBe(false);
     expect(topics.topics).toEqual([]);
+  });
+
+  it('标准表格模板只有中文表头，不预填数字', () => {
+    const csv = engagementCsvTemplate();
+    expect(csv.startsWith(ENGAGEMENT_CSV_HEADER)).toBe(true);
+    expect(csv.trim().split('\n')).toHaveLength(1);
+    expect(csv).not.toMatch(/\d{2,}/);
+  });
+
+  it('数据回流向导给出三条中文路径，公众号未配置时标明待配置', () => {
+    const previousId = process.env.WECHAT_MP_APP_ID;
+    const previousSecret = process.env.WECHAT_MP_APP_SECRET;
+    delete process.env.WECHAT_MP_APP_ID;
+    delete process.env.WECHAT_MP_APP_SECRET;
+    const service = new AnalyticsService({} as never);
+    const guide = service.returnGuide();
+    expect(guide.paths.map((item) => item.id)).toEqual(['csv', 'extension', 'wechat']);
+    expect(guide.paths.every((item) => /[\u3400-\u9fff]/.test(item.title + item.detail + item.action + item.status))).toBe(true);
+    expect(guide.paths.find((item) => item.id === 'wechat')?.status).toBe('待配置');
+    expect(guide.emptyNotice).toMatch(/不会编造/);
+    if (previousId === undefined) delete process.env.WECHAT_MP_APP_ID;
+    else process.env.WECHAT_MP_APP_ID = previousId;
+    if (previousSecret === undefined) delete process.env.WECHAT_MP_APP_SECRET;
+    else process.env.WECHAT_MP_APP_SECRET = previousSecret;
   });
 });
