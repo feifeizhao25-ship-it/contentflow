@@ -37,7 +37,9 @@ import {
   moderateRecognizeHint,
   moderateRecognizeRemote,
   QWEN_VL_DEFAULT_MODEL,
+  recognizeImageWithMinimax,
   recognizeImageWithQwen,
+  resolveMinimaxVisionConfig,
   type RecognizeImageInput,
   type RecognizeImageResult,
 } from './image-recognize';
@@ -1395,12 +1397,28 @@ ${content}
     return { title: String(parsed?.title || input.topic), scenes, ...meta };
   }
 
+  private minimaxVisionConfig() {
+    const read = (name: string) => String(this.configService.get(name, '') ?? '');
+    return resolveMinimaxVisionConfig({
+      MARKET_REGION: this.marketRegion || 'cn',
+      MINIMAX_CN_API_KEY: read('MINIMAX_CN_API_KEY'),
+      MINIMAX_API_KEY: read('MINIMAX_API_KEY'),
+      MINIMAX_API_BASE: read('MINIMAX_API_BASE'),
+      MINIMAX_VISION_API_BASE: read('MINIMAX_VISION_API_BASE'),
+      MINIMAX_VISION_MODEL: read('MINIMAX_VISION_MODEL'),
+    });
+  }
+
+  private imageRecognizeConfigured(): boolean {
+    return this.minimaxVisionConfig().enabled || Boolean(this.qwenApiKey);
+  }
+
   imageRecognizeStatus() {
     if (!isDomesticMarket(this.marketRegion) && this.marketRegion) {
       return { available: false, notice: IMAGE_RECOGNIZE_GLOBAL_ONLY };
     }
     if (this.localStub) return { available: true, notice: '当前为本地联调，识别结果不会调用外部模型。' };
-    if (!this.qwenApiKey) return { available: false, notice: IMAGE_RECOGNIZE_UNAVAILABLE };
+    if (!this.imageRecognizeConfigured()) return { available: false, notice: IMAGE_RECOGNIZE_UNAVAILABLE };
     return { available: true, notice: '可拍摄或从相册选择图片，识别画面内容并给出可写主题。' };
   }
 
@@ -1436,15 +1454,30 @@ ${content}
   }
 
   /**
-   * 国内版拍照/图片识别。先过每日费用上限与内容审核；审核失败或不可达时不调用模型。
+   * 国内版拍照/图片识别。先过内容审核；审核失败或不可达时不调用模型。
+   * 每日费用上限由接口层 withReservation / assertTenantDailyBudget 在调用本方法前拦住。
+   * 视觉模型优先 MiniMax（MINIMAX_CN_API_KEY，其次 MINIMAX_API_KEY）；没有 MiniMax 密钥时才回退通义千问。
    */
-  async recognizeImage(input: RecognizeImageInput): Promise<RecognizeImageResult> {
+  async recognizeImage(input: RecognizeImageInput, tenantId?: string): Promise<RecognizeImageResult> {
     await this.assertRecognizeImageAllowed(input);
+    if (tenantId) await this.assertTenantDailyBudget(tenantId);
     const image = decodeRecognizeImage(input);
     const hint = String(input.hint ?? '').slice(0, 200);
     if (this.localStub) return localStubRecognizeResult();
-    if (!this.qwenApiKey) throw new ServiceUnavailableException({ message: IMAGE_RECOGNIZE_UNAVAILABLE, error: 'AI_NOT_CONFIGURED' });
+    const vision = this.minimaxVisionConfig();
+    if (!vision.enabled && !this.qwenApiKey) {
+      throw new ServiceUnavailableException({ message: IMAGE_RECOGNIZE_UNAVAILABLE, error: 'AI_NOT_CONFIGURED' });
+    }
     try {
+      if (vision.enabled) {
+        return await recognizeImageWithMinimax({
+          image,
+          hint,
+          apiKey: vision.apiKey,
+          model: vision.model,
+          endpoint: vision.endpoint,
+        });
+      }
       return await recognizeImageWithQwen({
         image,
         hint,
@@ -1454,8 +1487,11 @@ ${content}
       });
     } catch (error) {
       if (error instanceof HttpException) throw error;
+      const status = typeof error === 'object' && error && 'status' in error ? Number((error as { status?: unknown }).status) : 0;
+      const message = error instanceof Error ? error.message : '图片识别服务暂不可用，请稍后再试';
+      if (status === 400) throw new BadRequestException({ message, error: 'IMAGE_MODERATION_BLOCKED' });
       this.logger.error(`图片识别失败：${error instanceof Error ? error.message : 'unknown'}`);
-      throw new ServiceUnavailableException({ message: '图片识别服务暂不可用，请稍后再试', error: 'AI_UNAVAILABLE' });
+      throw new ServiceUnavailableException({ message, error: status === 502 ? 'AI_BAD_OUTPUT' : 'AI_UNAVAILABLE' });
     }
   }
 }

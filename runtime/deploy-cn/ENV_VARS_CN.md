@@ -66,7 +66,7 @@
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | MINIMAX_API_KEY | 空 | 国内版 AI 封面（image-01）与朗读（speech-2.8）的共用密钥。空且未配 MINIMAX_CN_API_KEY = 未开通。只放服务器环境变量，不进仓库 |
-| MINIMAX_CN_API_KEY | 空 | 国内 MiniMax 密钥，优先于 MINIMAX_API_KEY。配了它即使没有 DASHSCOPE_API_KEY，封面和朗读也可开通 |
+| MINIMAX_CN_API_KEY | 空 | 国内 MiniMax 密钥，优先于 MINIMAX_API_KEY。配了它即使没有 DASHSCOPE_API_KEY，封面、朗读和拍照识别也可开通 |
 | MATERIAL_STORE_DIR | /app/data/materials | 未配置阿里云 OSS 时，素材库文件落在这个目录 |
 | ALIYUN_OSS_ACCESS_KEY_ID 等 | 空 | 与短视频持久化共用。配齐 OSS 后素材优先上传对象存储；未配置则走本地落盘 |
 | CN_IMAGE_PROVIDER / CN_TTS_PROVIDER | minimax | 设为 off 关闭 |
@@ -134,6 +134,7 @@
 | `WECHAT_OPEN_COMPONENT_APPID` / `WECHAT_OPEN_COMPONENT_SECRET` / `WECHAT_OPEN_VERIFY_TOKEN` / `WECHAT_OPEN_ENCODING_AES_KEY` / `WECHAT_OPEN_REDIRECT_URI` | `wechat-open.config.ts` | api-cn | 第三方平台多公众号授权。授权事件地址为 `/api/v1/wechat-open/component/event`。五把都空则不能扫码绑定，不报 500 |
 | `CN_ALIYUN_SMS_ENDPOINT` | 容器名 `ALIYUN_SMS_ENDPOINT` | api-cn | 留空用代码默认。非 https 或非 `*.aliyuncs.com` 视为未配置 |
 | `MINIMAX_API_BASE` / `MINIMAX_IMAGE_MODEL` / `MINIMAX_TTS_MODEL` | `minimax-provider.ts` | api-cn | 留空用代码默认，不在这里写模型名 |
+| `MINIMAX_VISION_API_BASE` / `MINIMAX_VISION_MODEL` | `image-recognize.ts` | api-cn | 国内拍照识别。地址留空则先用 `MINIMAX_API_BASE`，再用 `https://api.minimax.cn`。模型留空则用 `MiniMax-M3.1-Flash`。空字符串视为未设置 |
 | `KNOWLEDGE_REFRESH_CRON` / `KNOWLEDGE_REFRESH_DIR` / `KNOWLEDGE_REFRESH_WATCHLIST` / `RAG_POLICY_DIR` | 知识更新 | api-cn | 留空用代码默认路径和每周一 04:00 |
 | `DEVELOPER_SURFACE_ENABLED` | api 与 web-cn | api-cn、web-cn | 只有字面值 `true` 才打开开发者页 |
 | `DEVELOPER_API_KEYS_ENABLED` | `api-key.service.ts` | api-cn | 只有字面值 `true` 才允许创建密钥 |
