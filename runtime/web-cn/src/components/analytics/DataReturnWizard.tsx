@@ -46,7 +46,7 @@ export function DataReturnWizard({ onImported }: { onImported?: () => void }) {
                 <Button onClick={() => void apiClient.download('/analytics/engagement/csv-template', '数据回流模板.csv').catch((err) => setError(safeErrorText(err, '模板下载失败')))}>下载标准表格模板</Button>
                 <label className="block">
                   粘贴已填写的真实指标
-                  <textarea className="mt-1 w-full rounded border p-2" rows={4} value={csv} onChange={(event) => setCsv(event.target.value)} />
+                  <textarea className="w-full mt-1 rounded border p-2" rows={4} value={csv} onChange={(event) => setCsv(event.target.value)} />
                 </label>
                 <Button type="primary" onClick={() => void apiClient.post<{ notice?: string }>('/analytics/engagement/import-csv', { csv }).then((res) => {
                   setNotice(res.notice || '导入完成');
