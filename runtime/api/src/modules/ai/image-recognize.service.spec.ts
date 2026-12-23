@@ -182,6 +182,8 @@ describe('图片识别接口闸门', () => {
       summary: '桌上台灯',
       topics: ['台灯'],
       notice: '识别结果只根据这张图片整理，发布前请人工核对。',
+      aiGenerated: true,
+      aiLabel: '【本内容由 AI 生成】',
     });
     expect(ai.recognizeImage).toHaveBeenCalled();
   });

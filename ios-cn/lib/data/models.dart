@@ -924,3 +924,42 @@ class VideoJob {
     }
   }
 }
+
+/// 国内文本显式标识。拍照识别接口未带回文案、但标明由 AI 生成时，用这一句兜底。
+const String kDomesticAiTextLabel = '【本内容由 AI 生成】';
+
+class ImageRecognizeResult {
+  final String summary;
+  final String visibleText;
+  final List<String> topics;
+  final String notice;
+  final bool aiGenerated;
+  final String aiLabel;
+
+  const ImageRecognizeResult({
+    required this.summary,
+    required this.visibleText,
+    required this.topics,
+    required this.notice,
+    required this.aiGenerated,
+    required this.aiLabel,
+  });
+
+  factory ImageRecognizeResult.fromJson(Map<String, dynamic> json) {
+    final generated = json['aiGenerated'] == true || json['ai_generated'] == true;
+    final rawLabel = '${json['aiLabel'] ?? json['ai_label'] ?? ''}'.trim();
+    final topics = ((json['topics'] as List?) ?? const [])
+        .map((item) => '$item'.trim())
+        .where((item) => item.isNotEmpty)
+        .toList();
+    final notice = '${json['notice'] ?? ''}'.trim();
+    return ImageRecognizeResult(
+      summary: '${json['summary'] ?? ''}'.trim(),
+      visibleText: '${json['visibleText'] ?? json['visible_text'] ?? ''}'.trim(),
+      topics: topics,
+      notice: notice.isEmpty ? '识别完成，发布前请人工核对。' : notice,
+      aiGenerated: generated,
+      aiLabel: rawLabel.isNotEmpty ? rawLabel : (generated ? kDomesticAiTextLabel : ''),
+    );
+  }
+}

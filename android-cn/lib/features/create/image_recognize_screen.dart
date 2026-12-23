@@ -6,7 +6,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/error_text.dart';
 import '../../core/providers.dart';
+import '../../data/models.dart';
 import '../assets/local_image.dart';
+import 'image_recognize_result_card.dart';
 
 class ImageRecognizeScreen extends ConsumerStatefulWidget {
   const ImageRecognizeScreen({super.key});
@@ -18,9 +20,7 @@ class ImageRecognizeScreen extends ConsumerStatefulWidget {
 class _ImageRecognizeScreenState extends ConsumerState<ImageRecognizeScreen> {
   final _hint = TextEditingController();
   String _status = '可拍摄或从相册选择图片，识别画面并给出可写主题。';
-  String _summary = '';
-  String _visibleText = '';
-  List<String> _topics = const [];
+  ImageRecognizeResult? _result;
   bool _busy = false;
 
   @override
@@ -60,23 +60,20 @@ class _ImageRecognizeScreenState extends ConsumerState<ImageRecognizeScreen> {
       setState(() {
         _busy = true;
         _status = '正在识别图片';
-        _summary = '';
-        _topics = const [];
-        _visibleText = '';
+        _result = null;
       });
       final mime = image.mimeType ?? _mimeFromName(image.name);
-      final result = await ref.read(apiClientProvider).recognizeImage(
+      final payload = await ref.read(apiClientProvider).recognizeImage(
             imageBase64: base64Encode(bytes),
             mimeType: mime,
             hint: _hint.text.trim(),
           );
       if (!mounted) return;
+      final result = ImageRecognizeResult.fromJson(payload);
       setState(() {
         _busy = false;
-        _summary = '${result['summary'] ?? ''}';
-        _visibleText = '${result['visibleText'] ?? ''}';
-        _topics = ((result['topics'] as List?) ?? const []).map((item) => '$item').where((item) => item.trim().isNotEmpty).toList();
-        _status = '${result['notice'] ?? '识别完成，发布前请人工核对。'}';
+        _result = result;
+        _status = result.notice;
       });
       _show(_status);
     } catch (error) {
@@ -132,20 +129,9 @@ class _ImageRecognizeScreenState extends ConsumerState<ImageRecognizeScreen> {
             ],
           ),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
-          if (_summary.isNotEmpty) ...[
+          if (_result != null && _result!.summary.isNotEmpty) ...[
             const SizedBox(height: 16),
-            const Text('识别结果', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text(_summary),
-            if (_visibleText.trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text('图中文字：$_visibleText'),
-            ],
-            if (_topics.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              const Text('可写主题'),
-              for (final topic in _topics) Text('· $topic'),
-            ],
+            ImageRecognizeResultCard(result: _result!),
           ],
         ],
       ),
