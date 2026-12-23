@@ -17,6 +17,7 @@ import { isDailyLimitError, safeErrorText } from '@/lib/api-error';
 import { isAiGeneratedText } from '@/lib/ai-content-label';
 import { LibraryHomeCard } from '@/components/library/LibraryHomeCard';
 import { PlatformVariantsCard } from '@/components/ai-create/PlatformVariantsCard';
+import { ImageRecognizePanel } from '@/components/ai-create/ImageRecognizePanel';
 import { TodayCard } from '@/components/home/TodayCard';
 import { ComplianceReviewNotice } from '@/components/compliance/ComplianceReviewNotice';
 import { ComplianceResultView } from '@/components/compliance/ComplianceResultView';
@@ -690,6 +691,7 @@ function StudioContent() {
               <p className="mt-1 text-xs text-zinc-500">选中后会把该技能的方法写进本次生成。技能里的平台限额仍是待审核。</p>
             </div>
           </div>
+          <ImageRecognizePanel onUseTopic={setTopic} />
           <CoverTemplate />
           <Button
             type="primary"
