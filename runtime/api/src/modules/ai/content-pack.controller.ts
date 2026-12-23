@@ -14,6 +14,7 @@ import { AI_HOLD_TOKENS } from './ai-holds';
 import { labelAiGeneratedText } from '../../common/ai-content-label';
 import { scoreTitles } from './title-scores';
 import { matchPlatformImage } from './platform-images';
+import { ComplianceService } from './compliance.service';
 
 @ApiTags('ai')
 @ApiBearerAuth()
@@ -25,6 +26,7 @@ export class ContentPackController {
         private readonly contentPackService: ContentPackService,
         @Optional() private readonly allowance?: AiAllowanceService,
         @Optional() private readonly ai?: AIService,
+        @Optional() private readonly compliance?: ComplianceService,
     ) { }
 
     @Post('generate')
@@ -82,6 +84,7 @@ export class ContentPackController {
         const text = String(body?.body ?? '').slice(0, 20000);
         const platform = String(body?.platform ?? '').trim();
         if (!text.trim() || !platform) throw new BadRequestException('请提供正文和平台');
+        this.compliance?.guardRequest(text, typeof body?.topic === 'string' ? body.topic : undefined);
         const tone = body?.tone === 'colloquial' || body?.tone === 'professional' || body?.tone === 'shorter' ? body.tone : undefined;
         const local = adaptOnePlatform(tone ? retoneText(text, tone) : text, platform, String(body?.topic ?? ''), undefined);
         if (!textRewriteConfigured(process.env) || !this.allowance || !this.ai || !req?.user?.tenantId) {

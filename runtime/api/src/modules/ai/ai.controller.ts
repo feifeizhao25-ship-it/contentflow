@@ -192,6 +192,7 @@ export class AIController {
   @ApiOperation({ summary: '爆款内容分析' })
   async analyzeViral(@Request() req: any, @Body() body: any, @Headers('idempotency-key') idempotencyKey?: string) {
     const { content } = body;
+    this.compliance.guardRequest(typeof content === 'string' ? content : undefined);
     return this.allowance.withReservation({
       tenantId: req.user.tenantId,
       kind: 'viral',

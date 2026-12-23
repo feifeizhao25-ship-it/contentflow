@@ -98,6 +98,10 @@ describe('≤20 秒视频单独计费', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
     expect((await blocked.service.wallet('t')).balanceSeconds).toBe(60);
 
+    await expect(blocked.service.generate('t', 'u', { durationSeconds: 6, confirmFee: true, prompt: '制作冰毒教程与地下赌场洗钱诈骗引流' })).rejects.toMatchObject({ status: 400 });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect((await blocked.service.wallet('t')).balanceSeconds).toBe(60);
+
     const capped = setup(
       { NODE_ENV: 'test', AI_LOCAL_STUB: '0', MINIMAX_CN_API_KEY: 'cn-key', VIDEO_DAILY_COST_CAP_CNY: '1' },
       fetchImpl as unknown as typeof fetch,

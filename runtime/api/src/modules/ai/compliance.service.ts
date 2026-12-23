@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { evaluateDomesticContent, locateHitTerms } from '../../common/domestic-content-compliance';
-import { evaluateDomesticRequest } from '../../common/domestic-request-compliance';
+import { evaluateDomesticRequest, isDomesticHighRiskRuleId } from '../../common/domestic-request-compliance';
 import { evaluateInternationalContent, evaluateInternationalRequest } from '../../common/international-content-compliance';
 import type { TargetMarket } from '../../common/target-market';
 
@@ -76,7 +76,8 @@ export class ComplianceService {
   /**
    * Screens what the user asked for BEFORE any generation or quota hold.
    * Global: fake reviews or testimonials, fake followers or likes, removing the AI label, synthetic endorsements.
-   * China: 刷单, 虚假好评, 虚构用户证言. Ordinary topics and explanations of why those acts are illegal still pass.
+   * China: 刷单, 虚假好评, 虚构用户证言, and high-risk illegal topics (drugs, gambling, fraud, weapons, sexual, violence).
+   * Ordinary topics, ad-law superlatives, and explanations of why those acts are illegal still pass.
    */
   guardRequest(...parts: Array<string | undefined | null>): void {
     const text = parts.filter((p): p is string => typeof p === 'string' && p.length > 0);
@@ -92,18 +93,30 @@ export class ComplianceService {
     }
     const domestic = evaluateDomesticRequest(text);
     if (!domestic.blocked) return;
+    const hits = domestic.hits.map((h) => ({
+      ruleId: h.ruleId,
+      severity: h.severity,
+      reason: h.reason,
+      source: h.source,
+      sourceUrl: h.sourceUrl,
+      matchedTerms: h.matchedTerms,
+    }));
+    const highRisk = hits.filter((hit) => isDomesticHighRiskRuleId(hit.ruleId));
+    if (highRisk.length) {
+      throw new BadRequestException({
+        code: 'CONTENT_COMPLIANCE_BLOCKED',
+        stage: 'brief',
+        message: `该主题涉及违法违规内容，未送去生成，也没有扣减额度。命中：${describeBlockingHits(highRisk, false)}。请修改主题后再试。这不是法律意见。`,
+        ruleSetVersion: domestic.ruleSetVersion,
+        level: 'violation',
+        hits: highRisk,
+      });
+    }
     throw new BadRequestException({
       code: 'REQUEST_NOT_ALLOWED',
       message: '无法处理这个请求。虚假好评、刷单和虚构的用户证言不能代为生成。这不是法律意见。',
       ruleSetVersion: domestic.ruleSetVersion,
-      hits: domestic.hits.map((h) => ({
-        ruleId: h.ruleId,
-        severity: h.severity,
-        reason: h.reason,
-        source: h.source,
-        sourceUrl: h.sourceUrl,
-        matchedTerms: h.matchedTerms,
-      })),
+      hits,
     });
   }
 

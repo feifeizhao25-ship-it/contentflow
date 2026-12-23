@@ -19,6 +19,6 @@ import { PersonaModule } from '../persona/persona.module';
   imports: [QueueModule, SystemModule, ProvenanceModule, PersonaModule],
   providers: [AIService, AiAllowanceService, ContentPackService, ComplianceService, RagPolicyService, KnowledgeRefreshService],
   controllers: [AIController, ContentPackController, ComplianceSourcesController, ComplianceCheckController, KnowledgeRefreshController],
-  exports: [AIService, AiAllowanceService, ContentPackService, RagPolicyService],
+  exports: [AIService, AiAllowanceService, ContentPackService, RagPolicyService, ComplianceService],
 })
 export class AIModule {}

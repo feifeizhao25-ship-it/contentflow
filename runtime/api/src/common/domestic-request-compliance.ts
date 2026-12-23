@@ -1,9 +1,13 @@
+import { evaluateDomesticHighRiskRequest, isDomesticHighRiskRuleId } from './domestic-high-risk-request';
+
 /**
  * 国内版生成前筛查：用户要的是什么，在占额度、调用模型之前看。
- * 只拦「去做刷单 / 虚假好评 / 虚构证言」的请求。讲解、识别、劝阻不拦。
+ * 拦「去做刷单 / 虚假好评 / 虚构证言」以及高危违法红线请求。讲解、识别、劝阻不拦。
  * 生成结果仍走 evaluateDomesticContent，这里不改那套输出规则。
+ * 广告法绝对化用语不在生成前一刀切，留给改写与合规提示。
  */
-export const DOMESTIC_REQUEST_RULESET_VERSION = 'cn-request-2026.11.15';
+
+export const DOMESTIC_REQUEST_RULESET_VERSION = 'cn-request-2026.12.23';
 
 const SOURCE = '《网络交易监督管理办法》（2021年3月15日国家市场监督管理总局令第37号公布）第十四条第二款第（一）项：不得虚构交易、编造用户评价';
 const SOURCE_URL = 'https://www.gov.cn/zhengce/2021-03/15/content_5723683.htm';
@@ -100,5 +104,20 @@ export function evaluateDomesticRequest(input: string | readonly string[]): Dome
       humanOverrideAllowed: false,
     });
   }
+  const highRisk = evaluateDomesticHighRiskRequest(text);
+  for (const hit of highRisk.hits) {
+    hits.push({
+      ruleId: hit.ruleId,
+      severity: 'block',
+      reason: hit.reason,
+      source: hit.source,
+      sourceUrl: hit.sourceUrl,
+      sourceRetrievedAt: hit.sourceRetrievedAt,
+      matchedTerms: hit.matchedTerms,
+      humanOverrideAllowed: false,
+    });
+  }
   return { blocked: hits.length > 0, ruleSetVersion: DOMESTIC_REQUEST_RULESET_VERSION, hits };
 }
+
+export { isDomesticHighRiskRuleId };

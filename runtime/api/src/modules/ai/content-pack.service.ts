@@ -133,7 +133,7 @@ export class ContentPackService {
     async generatePack(tenantId: string, dto: GenerateContentPackDto, userId?: string, idempotencyKey?: string) {
         // Refuse prohibited requests before any budget check or token hold.
         // Global: fake reviews, fake followers, hidden AI labels, synthetic endorsements.
-        // China: 刷单, 虚假好评, 虚构用户证言.
+        // China: 刷单, 虚假好评, 虚构用户证言, and high-risk illegal topics.
         this.complianceService.guardRequest?.(dto.topic, dto.material);
         if (!isGlobalMarket()) {
             const medical = absoluteMedicalPrecheck([dto.topic, dto.material].filter(Boolean).join('\n'));
@@ -477,6 +477,7 @@ export class ContentPackService {
         const topic = String(body?.topic ?? '').trim();
         if (!topic) throw new BadRequestException(isGlobalMarket() ? 'Add a topic first' : '请先写主题');
         const script = typeof body?.script === 'string' ? body.script : '';
+        this.complianceService.guardRequest?.(topic, script);
         if (!isGlobalMarket()) {
             const medical = absoluteMedicalPrecheck([topic, script].filter(Boolean).join('\n'));
             if (medical.blocked) {
