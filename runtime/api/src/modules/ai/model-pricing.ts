@@ -30,8 +30,10 @@ const DEEPSEEK_UPDATES_ZH = 'https://api-docs.deepseek.com/zh-cn/updates/';
 const DEEPSEEK_CHECKED_AT = '2026-12-12';
 const QWEN_PRICING_ZH = 'https://help.aliyun.com/zh/model-studio/model-pricing';
 const QWEN_CHECKED_AT = '2026-10-13';
+const MINIMAX_PRICING_ZH = 'https://platform.minimax.cn/docs/pricing/overview';
+const MINIMAX_CHECKED_AT = '2026-12-23';
 
-export const MODEL_PRICE_TABLE_VERSION = 'DeepSeek 2026-12-12、通义千问 2026-10-13 已核对；通义万相 待核实';
+export const MODEL_PRICE_TABLE_VERSION = 'DeepSeek 2026-12-12、通义千问 2026-10-13、MiniMax 2026-12-23 已核对；通义万相 待核实';
 
 export const DOMESTIC_TEXT_MODEL_PRICES: Record<string, TextModelPrice> = {
   // ── DeepSeek：官方中文定价页（元 / 百万 tokens）。
@@ -78,6 +80,11 @@ export const DOMESTIC_TEXT_MODEL_PRICES: Record<string, TextModelPrice> = {
   'qwen3.5-plus': { inputCnyPerMillion: 0.8, outputCnyPerMillion: 4.8, verified: true, source: QWEN_PRICING_ZH, checkedAt: '2026-10-26', note: '官方非思考模式：输入 0.8 元、输出 4.8 元（≤128K）。文档 12 评审模型' },
   'text-embedding-v4': { inputCnyPerMillion: 0.5, outputCnyPerMillion: 0, verified: true, source: QWEN_PRICING_ZH, checkedAt: '2026-12-13', note: '官方 model-studio 价目：text-embedding-v4 每百万 token 0.5 元' },
   'qwen3-rerank': { inputCnyPerMillion: 0.5, outputCnyPerMillion: 0, verified: true, source: QWEN_PRICING_ZH, checkedAt: '2026-12-13', note: '官方 model-studio 价目：qwen3-rerank 每百万 token 0.5 元' },
+  // MiniMax 国内开放平台定价概览，2026-12-23 打开核对。图片识别按 token 计。
+  'minimax-m3.1-flash': { inputCnyPerMillion: 1, outputCnyPerMillion: 4, verified: true, source: MINIMAX_PRICING_ZH, checkedAt: MINIMAX_CHECKED_AT, note: '官方：输入 1 元、输出 4 元 / 百万 tokens' },
+  'minimax-m4': { inputCnyPerMillion: 5, outputCnyPerMillion: 20, verified: true, source: MINIMAX_PRICING_ZH, checkedAt: MINIMAX_CHECKED_AT, note: '官方：输入 5 元、输出 20 元 / 百万 tokens' },
+  'minimax-m4-highspeed': { inputCnyPerMillion: 10, outputCnyPerMillion: 40, verified: true, source: MINIMAX_PRICING_ZH, checkedAt: MINIMAX_CHECKED_AT, note: '官方：输入 10 元、输出 40 元 / 百万 tokens' },
+  'minimax-m3': { inputCnyPerMillion: 4.2, outputCnyPerMillion: 16.8, verified: true, source: MINIMAX_PRICING_ZH, checkedAt: MINIMAX_CHECKED_AT, note: '官方历史模型标准价：输入 4.20 元、输出 16.80 元 / 百万 tokens（≤512k）' },
   'doubao-seed-2-0-mini-260428': { inputCnyPerMillion: 0.2, outputCnyPerMillion: 2, verified: false, note: '待核实：火山方舟价目不在已核对来源规则内，按文档 12 基准价暂计' },
   'doubao-seed-2-0-lite-260428': { inputCnyPerMillion: 0.6, outputCnyPerMillion: 3.6, verified: false, note: '待核实：火山方舟价目不在已核对来源规则内，按文档 12 基准价暂计' },
 };

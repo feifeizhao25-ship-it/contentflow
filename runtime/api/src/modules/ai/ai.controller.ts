@@ -272,7 +272,7 @@ export class AIController {
       holdTokens: AI_HOLD_TOKENS.image_recognize,
       idempotencyKey: normalizeIdempotencyKey(idempotencyKey),
       run: async () => {
-        const result = await this.aiService.recognizeImage(body ?? {});
+        const result = await this.aiService.recognizeImage(body ?? {}, req.user.tenantId);
         return {
           tokens: result.usage.total_tokens || AI_HOLD_TOKENS.image_recognize,
           attachContentId: 'text' as const,
