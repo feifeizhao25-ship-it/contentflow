@@ -32,4 +32,15 @@ describe('发布前体检报告', () => {
     expect(report.items[0].reason).toMatch(/不能代为生成|违法/);
     expect(report.items[0].reason).not.toMatch(/CN-HR-/);
   });
+
+  it('xiaohongshu 与 wechat 别名落到中文平台规则，标题和原因不出现英文平台名', () => {
+    const xhs = buildPrePublishReport({ text: '【本内容由 AI 生成】今天把室温调舒服。', title: '室温怎么调', platform: 'xiaohongshu' });
+    const wechat = buildPrePublishReport({ text: '【本内容由 AI 生成】今天把室温调舒服。', title: '室温怎么调', platform: 'wechat' });
+    expect(xhs.items.some((item) => item.title === '小红书标题长度')).toBe(true);
+    expect(xhs.items.some((item) => item.title === '小红书正文长度')).toBe(true);
+    expect(wechat.items.some((item) => item.title === '公众号标题长度')).toBe(true);
+    const visible = JSON.stringify([xhs, wechat]);
+    expect(visible).not.toMatch(/xiaohongshu|wechat_mp|"wechat"/);
+    expect(xhs.items.every((item) => /[\u3400-\u9fff]/.test(item.title + item.reason + item.suggestion))).toBe(true);
+  });
 });

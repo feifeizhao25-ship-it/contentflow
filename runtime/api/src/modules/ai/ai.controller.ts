@@ -327,13 +327,28 @@ export class AIController {
   @Post('generate/carousel')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: '封面轮播 3 到 9 张。未配置出图时不占额度' })
-  async generateCarousel(@Request() req: any, @Body() body: { count?: number }) {
+  @ApiOperation({ summary: '按平台尺寸生成金句轮播 3 到 9 张。未配置出图时走本地排版，不占额度' })
+  async generateCarousel(@Request() req: any, @Body() body: { count?: number; topic?: string; script?: string; platform?: string; quotes?: string[]; title?: string }) {
     const count = Number(body?.count);
     if (!Number.isInteger(count) || count < 3 || count > 9) throw new BadRequestException('轮播需要 3 到 9 张');
+    const topic = typeof body?.topic === 'string' ? body.topic : (typeof body?.title === 'string' ? body.title : '');
+    const script = typeof body?.script === 'string' ? body.script : '';
+    this.compliance.guardRequest(topic, script);
     const configured = this.aiService.imageGenerationConfigured();
     const quotaOk = configured ? await this.allowance.imageQuotaCovers(req.user.tenantId, count) : false;
-    return planCoverCarousel(count, configured, quotaOk);
+    if (!topic.trim() && !(Array.isArray(body?.quotes) && body.quotes.length)) {
+      return planCoverCarousel(count, configured, quotaOk);
+    }
+    if (!this.contentPack) throw new BadRequestException('配图服务不可用');
+    return this.contentPack.generateCarousel(req.user.tenantId, {
+      count,
+      topic,
+      script,
+      platform: typeof body?.platform === 'string' ? body.platform : 'xhs',
+      quotes: Array.isArray(body?.quotes) ? body.quotes.map(String) : undefined,
+      configured,
+      quotaOk,
+    });
   }
 
   @Post('generate-images')

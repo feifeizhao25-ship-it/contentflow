@@ -39,4 +39,21 @@ describe('去 AI 味重写与平台原生语感评分', () => {
     expect(scored.dimensions.find((item) => item.id === 'label')?.suggestion).toMatch(/必须补上/);
     expect(scored.total).toBeLessThan(100);
   });
+
+  it('客户端传入 xiaohongshu 时按小红书规则评分和重写，不泄露英文平台名', () => {
+    const scored = scoreNativeTone('今天把室温调低一点。先开窗通风。', 'xiaohongshu');
+    expect(scored.platform).toBe('xhs');
+    expect(scored.platformName).toBe('小红书');
+    expect(scored.suggestions.join('\n')).toMatch(/小红书/);
+    expect(scored.suggestions.join('\n')).not.toMatch(/xiaohongshu|B站/);
+    expect(JSON.stringify(scored)).not.toMatch(/xiaohongshu/);
+
+    const rewritten = rewriteNativeTone({ text: SAMPLE, platforms: ['xiaohongshu', 'wechat', 'douyin', 'bilibili'], topic: '室温' });
+    expect(rewritten.originalScore.platformName).toBe('小红书');
+    expect(rewritten.variants.map((item) => item.platform)).toEqual(['xhs', 'wechat_mp', 'douyin', 'bilibili']);
+    expect(rewritten.variants.map((item) => item.platformName)).toEqual(['小红书', '公众号', '抖音', 'B站']);
+    expect(rewritten.variants[0].body).toMatch(/。\n/);
+    expect(JSON.stringify(rewritten)).not.toMatch(/xiaohongshu|"wechat"/);
+    expect(rewritten.variants.every((item) => /[\u3400-\u9fff]/.test(item.platformName + item.title + item.notes.join('')))).toBe(true);
+  });
 });

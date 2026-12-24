@@ -1,4 +1,4 @@
-import { PLATFORM_ADAPT_RULE_VERSION, adaptBodyForPlatform, adaptForPlatforms, adaptTitleForPlatform, sanitizePublishableBody, shortTopicTags, shortenToLimit } from './platform-adaptation';
+import { PLATFORM_ADAPT_RULE_VERSION, adaptBodyForPlatform, adaptForPlatforms, adaptTitleForPlatform, platformRule, platformTitleLimit, sanitizePublishableBody, shortTopicTags, shortenToLimit } from './platform-adaptation';
 import { adaptOnePlatform } from './variant-edit';
 describe('platform-adaptation（批2 正文逐平台改写）', () => {
   const body = 'AI 生成：本文由人工智能生成\n第一段讲结论。\n第二段讲细节，内容比较长需要展开说明。';
@@ -525,5 +525,23 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
       if (previous === undefined) delete process.env.MARKET_REGION;
       else process.env.MARKET_REGION = previous;
     }
+  });
+
+  it('xiaohongshu、wechat 等别名归一成中文平台规则，不回传英文平台名', () => {
+    delete process.env.MARKET_REGION;
+    expect(platformRule('xiaohongshu').name).toBe('小红书');
+    expect(platformTitleLimit('xiaohongshu')).toBe(20);
+    expect(platformRule('wechat').name).toBe('公众号');
+    expect(platformRule('wechat_mp').name).toBe('公众号');
+    expect(platformRule('douyin').name).toBe('抖音');
+    expect(platformRule('bilibili').name).toBe('B站');
+    expect(platformRule('weibo').name).toBe('微博');
+    expect(platformRule('zhihu').name).toBe('知乎');
+    expect(platformRule('kuaishou').name).toBe('快手');
+    expect(platformRule('toutiao').name).toBe('头条号');
+    expect(platformRule('jinritoutiao').name).toBe('头条号');
+    const variant = adaptBodyForPlatform('【本内容由 AI 生成】\n今天把室温调低一点。先开窗通风。', 'xiaohongshu', '室温');
+    expect(variant.platform).toBe('xhs');
+    expect(JSON.stringify(variant)).not.toMatch(/xiaohongshu/);
   });
 });

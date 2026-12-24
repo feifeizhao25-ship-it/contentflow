@@ -1139,7 +1139,7 @@ ${content}
     return { url: `${cfg.mediaPublicBase}/api/v1/ai/media/${stored.file}`, revisedPrompt: params.prompt, provider: 'minimax', model: this.minimax.imageModel, cost_amount: estimateImageCost(this.minimax.imageModel, 1).cny };
   }
 
-  /** 封面出图是否已配置。未配置时轮播接口直接返回待配置，不占额度。 */
+  /** 封面出图是否已配置。未配置时轮播走本地排版回退，不占额度。 */
   imageGenerationConfigured(): boolean {
     if (isDomesticMarket(this.marketRegion)) {
       return this.minimax.imageEnabled || Boolean(this.arkApiKey || this.qwenApiKey);

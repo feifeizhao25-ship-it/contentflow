@@ -17,6 +17,12 @@ export class HotController {
     return this.hotService.getHotList(platform || 'xhs', category);
   }
 
+  @Get('source')
+  @ApiOperation({ summary: '授权热点源接入状态。未签约时返回待签约，不编造榜单' })
+  sourceStatus() {
+    return this.hotService.adapterStatus();
+  }
+
   @Get('ideas')
   @ApiOperation({ summary: '选题收集箱。只返回本租户保存的文字、链接和摘要，不抓取页面' })
   ideas(@Request() req: any) {

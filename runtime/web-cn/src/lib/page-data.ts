@@ -99,7 +99,7 @@ export function parseHotTopics(result: unknown): { topics: HotTopicRow[]; notice
   })).filter((t) => t.title);
   if (topics.length) return { topics, notice: '' };
   const message = payload?.message;
-  return { topics: [], notice: typeof message === 'string' && /[一-鿿]/.test(message) ? message : '暂时没有可用的热点数据' };
+  return { topics: [], notice: typeof message === 'string' && /[一-鿿]/.test(message) ? message : '待签约接入授权热点源' };
 }
 
 /**

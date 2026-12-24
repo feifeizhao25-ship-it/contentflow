@@ -17,12 +17,15 @@ import '../../core/markdown_text.dart';
 import '../video/ai_short_video.dart';
 import 'image_recognize_screen.dart';
 import 'native_tone_panel.dart';
+import 'cover_quote_panel.dart';
+import '../hot/hot_topics_screen.dart';
 
 /// 服务端返回了空内容包时给用户看的说明。
 const kEmptyPackMessage = '这次没有生成出内容（服务端返回为空），未保存，也不算一次成功生成。请重新生成。';
 
 class CreateScreen extends ConsumerStatefulWidget {
-  const CreateScreen({super.key});
+  final String? presetTopic;
+  const CreateScreen({super.key, this.presetTopic});
 
   @override
   ConsumerState<CreateScreen> createState() => _CreateScreenState();
@@ -42,6 +45,13 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   List<ComplianceHit> _generateHits = const [];
   int _elapsedSeconds = 0;
   Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    final preset = widget.presetTopic?.trim() ?? '';
+    if (preset.isNotEmpty) _topicController.text = preset;
+  }
 
   @override
   void dispose() {
@@ -244,6 +254,18 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               label: const Text('拍照识别 / 图片识别'),
             ),
           ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('open-hot-topics'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HotTopicsScreen())),
+              icon: const Icon(Icons.local_fire_department_outlined),
+              label: const Text('热点选题'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          CoverQuotePanel(topic: _topicController.text, script: _generatedPack?.script ?? ''),
           const SizedBox(height: 16),
           PlatformPicker(
             selected: _platforms,

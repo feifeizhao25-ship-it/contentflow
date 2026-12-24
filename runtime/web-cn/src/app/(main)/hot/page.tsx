@@ -89,7 +89,7 @@ export default function HotPage() {
                 <div className="max-w-2xl relative z-10">
                     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
                         <h1 className="text-3xl md:text-5xl font-black mb-4">热点与爆款拆解</h1>
-                        <p className="text-zinc-300 text-base sm:text-lg mb-8">没有签约的热点数据源时，本页不展示榜单，也不会编造热度。你仍可以把自己的文案贴进来做拆解。</p>
+                        <p className="text-zinc-300 text-base sm:text-lg mb-8">没有签约的授权热点源时，本页展示「待签约接入授权热点源」，不会编造热度。你可以手动录入热点或行业选题，再一键进入去 AI 味创作。</p>
                         <div className="flex gap-4">
                             <Button size="large" icon={<ThunderboltOutlined aria-hidden />} onClick={() => setShowAnalyzer(true)} className="h-14 px-8 rounded-2xl bg-white text-zinc-900 border-none font-bold hover:scale-105 transition-all">AI 爆款拆解</Button>
                         </div>
@@ -99,12 +99,14 @@ export default function HotPage() {
 
             {!isLoading && hotTopics.length === 0 && (
                 <div className="space-y-4">
-                    <div className="rounded-3xl border border-dashed border-zinc-300 p-6 text-center text-zinc-500">
-                        {notice || '暂时没有可用的热点数据'}
+                    <div className="rounded-3xl border border-dashed border-zinc-300 p-6 text-center text-zinc-700" data-testid="hot-unsigned-empty">
+                        <p className="text-lg font-bold">{notice || '待签约接入授权热点源'}</p>
+                        <p className="mt-2 text-sm text-zinc-500">尚未配置已签约的授权外部数据源。这里不展示模拟热榜，也不使用假抓取数据。</p>
                     </div>
-                    <TopicInbox />
+                    <TopicInbox nativeTone />
                 </div>
             )}
+            {!isLoading && hotTopics.length > 0 && <TopicInbox nativeTone />}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {isLoading ? [1, 2, 3, 4].map(i => <div key={i} className="h-64 bg-zinc-100 animate-pulse rounded-3xl" />) :
@@ -118,10 +120,10 @@ export default function HotPage() {
                                     {topic.prediction === 'rising' && <Tag color="red" className="m-0 border-none font-bold px-2 rounded-lg">热度上升</Tag>}
                                 </div>
                                 <h3 className="text-lg font-black text-zinc-900 dark:text-zinc-50 mb-2 line-clamp-2 min-h-14">{topic.title}</h3>
-                                <p className="mb-4 text-xs leading-5 text-zinc-600 dark:text-zinc-300">截至 {formatCnDate(topic.fetchedAt, true) || '时间未提供'} · 来源 {topic.source || '未标明'}</p>
+                                <p className="mb-4 text-xs leading-5 text-zinc-600 dark:text-zinc-300">来源平台/机构：{topic.source || '未标明'} · 抓取时间：{formatCnDate(topic.fetchedAt, true) || '时间未提供'}</p>
                                 <div className="flex items-center justify-between mt-auto">
                                     <div data-testid="hot-heat" className="text-zinc-700 dark:text-zinc-200 text-xs font-bold"><AreaChartOutlined aria-hidden /> {formatHeat(topic.heat)} 热度</div>
-                                    <Button shape="circle" aria-label="用这个选题去创作" icon={<ArrowRightOutlined aria-hidden />} onClick={() => router.push(`/studio?topic=${encodeURIComponent(topic.title)}`)} className="bg-zinc-900 border-none text-white transition-transform" />
+                                    <Button shape="circle" aria-label="用这个选题去创作" icon={<ArrowRightOutlined aria-hidden />} onClick={() => router.push(`/studio?topic=${encodeURIComponent(topic.title)}&native=1`)} className="bg-zinc-900 border-none text-white transition-transform" />
                                 </div>
                             </Card>
                         </motion.div>

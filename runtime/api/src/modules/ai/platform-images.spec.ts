@@ -28,8 +28,8 @@ describe('各平台配图', () => {
     expect(specForPlatform('shipinhao')?.aspectRatio).toBe('9:16');
     expect(specForPlatform('weixin')?.aspectRatio).toBe('9:16');
     expect(specForPlatform('wechat_channels')?.aspectRatio).toBe('9:16');
-    expect(specForPlatform('wechat_mp')?.aspectRatio).toBe('16:9');
-    expect(specForPlatform('gongzhonghao')?.aspectRatio).toBe('16:9');
+    expect(specForPlatform('wechat_mp')?.aspectRatio).toBe('2.35:1');
+    expect(specForPlatform('gongzhonghao')?.aspectRatio).toBe('2.35:1');
     expect(specForPlatform('bilibili')?.aspectRatio).toBe('16:9');
     expect(specForPlatform('weibo')?.aspectRatio).toBe('1:1');
     expect(specForPlatform('zhihu')?.aspectRatio).toBe('16:9');
@@ -46,18 +46,19 @@ describe('各平台配图', () => {
     });
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(stub.images).toHaveLength(7);
-    expect(stub.images.map((image) => image.aspectRatio)).toEqual(['3:4', '9:16', '9:16', '16:9', '16:9', '1:1', '16:9']);
+    expect(stub.images.map((image) => image.aspectRatio)).toEqual(['3:4', '9:16', '9:16', '2.35:1', '16:9', '1:1', '16:9']);
     for (const image of stub.images) {
       expect(image.url.startsWith('data:image/svg+xml')).toBe(true);
-      expect(image.aiGeneratedLabel).toBe(TEMPLATE_COVER_LABEL);
-      expect(image.aiGeneratedLabel).not.toBe(AI_IMAGE_LABEL);
+      expect(image.aiGeneratedLabel).toBe(AI_IMAGE_LABEL);
+      expect(image.source).toBe('local');
       const svg = decodeURIComponent(image.url);
       const visible = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]).join('');
       expect(visible).toContain(image.platformName);
       expect(visible).toContain(TEMPLATE_COVER_LABEL);
-      expect(visible).not.toContain(AI_IMAGE_LABEL);
+      expect(visible).toContain('AI 生成');
       expect(visible.replaceAll(TEMPLATE_COVER_LABEL, '').replaceAll(image.platformName, '')).not.toMatch(/[A-Za-z]{2,}/);
     }
+    expect(stub.fallbackNotice).toContain('本地');
     expect(stub.coverImageUrl).toBe(stub.images[0].url);
     const missing = resolveImageProvider({ MARKET_REGION: 'cn' });
     expect(missing.mode).toBe('stub');
@@ -119,7 +120,9 @@ describe('各平台配图', () => {
     expect(JSON.parse(init.body).aspect_ratio).toBe('1:1');
     expect(init.headers.Authorization).toBe('Bearer intl');
     expect(result.images[0].source).toBe('minimax');
-    expect(result.images[0].url.startsWith('data:image/png;base64,')).toBe(true);
+    expect(result.images[0].url.startsWith('data:image/svg+xml')).toBe(true);
+    expect(decodeURIComponent(result.images[0].url)).toContain('AI 生成');
+    expect(decodeURIComponent(result.images[0].url)).toContain('data:image/png;base64,');
     expect(ledger.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ tenant_id: 't1', source: 'image', model_name: 'image-01', cost_est_cny: 0.025 }),
     });
@@ -183,25 +186,26 @@ describe('本地兜底封面排版', () => {
         const svg = decodeURIComponent(card);
         expect(svg).toContain(spec.name);
         expect(svg).toContain(TEMPLATE_COVER_LABEL);
-        expect(svg).not.toContain(AI_IMAGE_LABEL);
+        expect(svg).toContain('AI 生成');
       }
     }
   });
 
-  it('公众号 16:9 长标题换行后仍在「16:9 封面」下方', () => {
+  it('公众号 2.35:1 长标题换行后仍在「2.35:1 封面」下方', () => {
     const spec = specForPlatform('gongzhonghao');
-    expect(spec?.aspectRatio).toBe('16:9');
+    expect(spec?.aspectRatio).toBe('2.35:1');
     const topic = '你有没有被那种每天都在变的表格折磨过昨天刚填完今天又发来一版';
     const layout = layoutPlatformCover(spec!, topic);
-    const subtitle = layout.runs.find((run) => run.text === '16:9 封面');
+    const subtitle = layout.runs.find((run) => run.text === '2.35:1 封面');
     const body = layout.runs.filter((run) => run.fill === '#243028');
     expect(subtitle).toBeDefined();
-    expect(body.length).toBeGreaterThanOrEqual(2);
+    expect(body.length).toBeGreaterThanOrEqual(1);
     expect(coverGlyphBox(body[0]).top).toBeGreaterThan(coverGlyphBox(subtitle!).bottom);
     expect(body.map((run) => run.text).join('')).toBe(coverCaption(topic));
     const joined = decodeURIComponent(localPlatformCard(spec!, '早餐'));
     expect(joined).toContain('早餐');
-    expect(joined).toContain('16:9 封面');
+    expect(joined).toContain('2.35:1 封面');
+    expect(joined).toContain('AI 生成');
   });
 });
 

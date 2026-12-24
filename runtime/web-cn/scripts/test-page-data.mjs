@@ -347,7 +347,7 @@ await check('内容库：版本历史和回滚接到后端；不再有点了必�
 });
 
 await check('侧栏套餐卡读真实套餐（原来写死「免费版」）；顶栏不再显示积分', () => {
-  assert.deepEqual(planBadge({ plan: 'pro', renewalDate: '2026-12-31T00:00:00.000Z' }), { name: '专业版', detail: '有效期至 2026年12月31日' });
+  assert.deepEqual(planBadge({ plan: 'pro', renewalDate: '2027-06-30T00:00:00.000Z' }), { name: '专业版', detail: '有效期至 2027年6月30日' });
   assert.equal(planBadge({ plan: 'free' }).name, '免费版');
   assert.equal(planBadge({ plan: 'free', trial: true, trialExpiresAt: '2026-12-27T00:00:00.000Z' }).name, '专业版（体验中）');
   assert.match(planBadge({ plan: 'free', trial: true, trialExpiresAt: '2026-12-27T00:00:00.000Z' }).detail, /体验至/);
