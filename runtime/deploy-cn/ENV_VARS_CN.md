@@ -143,7 +143,7 @@
 | `NEXT_PUBLIC_SHOW_PENDING_LIBRARY` | `rule-library.ts`（构建时写入） | web-cn 的 build args 与 environment | 只有 `true` 才显示待审核规则。留空 = 关闭 |
 | `CN_ICP_FILING` | 容器名 `NEXT_PUBLIC_ICP_FILING` | web-cn 的 build args 与 environment | ICP 备案号。留空则页脚显示「待填入」。`NEXT_PUBLIC_ICP_FILING` 是别名 |
 | `NEXT_PUBLIC_ALGORITHM_FILING` / `NEXT_PUBLIC_GENERATIVE_AI_FILING` / `NEXT_PUBLIC_PSB_FILING` / `NEXT_PUBLIC_ICP_LICENSE` / `NEXT_PUBLIC_MODEL_FILING_LIST` | `FilingFooter.tsx`（构建时写入） | web-cn 的 build args 与 environment | 其余五个备案位。留空显示「待填入」 |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` / `NEXT_PUBLIC_SUPPORT_WECOM_URL` / `NEXT_PUBLIC_SUPPORT_HOTLINE` | `help/page.tsx`（构建时写入） | web-cn 的 build args 与 environment | 三个客服渠道。留空显示「待填入」 |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` / `NEXT_PUBLIC_SUPPORT_WECOM_URL` / `NEXT_PUBLIC_SUPPORT_HOTLINE` | `help/page.tsx`（构建时写入） | web-cn 的 build args 与 environment | 三个客服渠道。留空则帮助页引导使用站内工单 |
 | `DATABASE_URL` | `prisma.service.ts` | api-cn | 留空则连容器内 `postgres-cn`。设置后覆盖为外部 PostgreSQL，例如阿里云 RDS |
 | `CN_TTS_VOICE_FEMALE` / `CN_TTS_VOICE_MALE` | `media-plan.ts` | api-cn | 留空则用代码预设音色，不在 compose 里写音色编号 |
 | `ALIYUN_COSYVOICE_API_KEY` / `ALIYUN_BAILIAN_API_KEY` | `media-plan.ts` | api-cn | 留空则不调用 CosyVoice，语音识别退回浏览器 |

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/cn_config.dart';
+import '../../core/billing_order_fields.dart';
 import '../../core/plan_names.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
@@ -170,8 +171,8 @@ class _Body extends ConsumerWidget {
 
   Future<void> _pay(BuildContext context, WidgetRef ref, Map<String, dynamic> plan) async {
     final id = '${plan['id'] ?? ''}';
-    if (id.isEmpty || id == 'free' || id == 'enterprise') {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('该档位不能在应用内直接开通')));
+    if (id.isEmpty || id == 'free' || isCustomOrEnterprisePlan(plan)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('企业定制版请联系顾问咨询，暂不支持应用内开通')));
       return;
     }
     try {
@@ -186,12 +187,12 @@ class _Body extends ConsumerWidget {
             paymentMethod: 'wechat',
             idempotencyKey: 'and-${DateTime.now().millisecondsSinceEpoch}',
           );
-      final orderNo = '${order['orderNo'] ?? ''}';
+      final orderNo = billingOrderNo(order);
       if (orderNo.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有返回订单号，未发起扣款。请稍后重试。')));
         return;
       }
-      final payUrl = '${order['paymentUrl'] ?? ''}';
+      final payUrl = billingPaymentUrl(order);
       if (payUrl.isNotEmpty && context.mounted) {
         await showDialog<void>(
           context: context,
@@ -357,6 +358,7 @@ class _PlanTile extends StatelessWidget {
     final monthly = plan['priceMonthlyCny'];
     final features = (plan['features'] as List? ?? const []).map((item) => '$item').where((item) => item.trim().isNotEmpty).toList();
     final current = id == currentPlan;
+    final custom = isCustomOrEnterprisePlan(plan);
     final upgrade = quote != null && quote!['isUpgrade'] == true;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -366,9 +368,12 @@ class _PlanTile extends StatelessWidget {
         if (upgrade)
           Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
         for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        if (!current && onPay != null)
+        if (!current && custom)
+          const Text('企业定制版请联系顾问咨询，暂不支持应用内开通', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        if (!current && !custom && onPay != null)
           TextButton(onPressed: onPay, child: const Text('微信支付开通')),
-        const Text('可在本页发起支付，结果以服务端订单状态为准', style: TextStyle(fontSize: 12)),
+        if (!custom)
+          const Text('可在本页发起支付，结果以服务端订单状态为准', style: TextStyle(fontSize: 12)),
       ]),
     );
   }

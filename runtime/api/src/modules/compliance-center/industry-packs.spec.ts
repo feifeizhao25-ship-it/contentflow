@@ -31,9 +31,23 @@ describe('行业合规规则包', () => {
   });
 
   it('通用包覆盖广告法绝对化用语', () => {
-    for (const word of ['最好', '第一', '无任何副作用', '根治', '稳赚不赔', '100%有效']) {
+    for (const word of ['最好', '第一', '无任何副作用', '根治', '稳赚不赔', '100%有效', '绝对']) {
       expect(matchLexicon(`文案里出现${word}`, 'general', []).some((hit) => hit.word === word)).toBe(true);
     }
+    expect(matchLexicon('请计算绝对值', 'general', []).some((hit) => hit.word === '绝对')).toBe(false);
+  });
+
+  it('教育规则包替换绝对及同类绝对化用语', () => {
+    const text = '这是最好的课程，保证提分，效果绝对有效，宣称可以根治拖延，通过率号称100%有效，排名第一。';
+    const hits = matchLexicon(text, 'education', []);
+    for (const word of ['最好', '第一', '100%有效', '根治', '绝对']) {
+      expect(hits.some((hit) => hit.word === word)).toBe(true);
+    }
+    const rewritten = rewriteWithLexicon(text, hits);
+    expect(rewritten).not.toContain('绝对');
+    expect(rewritten).not.toContain('最好');
+    expect(rewritten).not.toContain('100%有效');
+    expect(rewritten).not.toContain('根治');
   });
 
   it('差异按句子分开删除和新增，不把字交错在一起', () => {

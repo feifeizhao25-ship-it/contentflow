@@ -119,9 +119,39 @@ export default function AnalyticsPage() {
             {state === 'ready' && overview && period && (
                 <>
                     {empty && (
-                        <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5 text-sm text-indigo-800">
-                            {range === 'week' ? '本周' : '本月'}还没有发布任务或 AI 生成记录。
-                            <Link href="/studio" className="ml-1 font-bold underline">去创作第一篇</Link>
+                        <div className="space-y-4">
+                            <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5 text-sm text-indigo-800">
+                                {range === 'week' ? '本周' : '本月'}还没有发布任务或 AI 生成记录。
+                                <Link href="/studio" className="ml-1 font-bold underline">去创作第一篇</Link>
+                            </div>
+                            <section className="rounded-2xl border border-dashed border-zinc-300 bg-white p-5" data-testid="analytics-empty-charts">
+                                <h2 className="font-black">图表预览</h2>
+                                <p className="mt-1 text-sm text-zinc-600">有发布或生成记录后，这里会换成真实趋势图。当前没有可统计的数据，下面只展示图表骨架，不填写模拟数字。</p>
+                                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                                    <div>
+                                        <p className="text-xs font-bold text-zinc-500">发布趋势骨架</p>
+                                        <div className="mt-3 flex h-36 items-end gap-3" role="img" aria-label="发布趋势图骨架，暂无数据">
+                                            {['任务', '已发布', '待发布', '失败'].map((label) => (
+                                                <div key={label} className="flex flex-1 flex-col items-center gap-2">
+                                                    <div className="flex h-[7rem] w-full items-end rounded-lg bg-zinc-50">
+                                                        <div className="h-[2rem] w-full animate-pulse rounded-lg bg-zinc-200" />
+                                                    </div>
+                                                    <span className="text-xs text-zinc-500">{label}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-bold text-zinc-500">生成记录骨架</p>
+                                        <div className="mt-3 space-y-3" role="img" aria-label="生成记录图骨架，暂无数据">
+                                            <div className="h-[1rem] w-2/3 animate-pulse rounded bg-zinc-200" />
+                                            <div className="h-[1rem] w-1/2 animate-pulse rounded bg-zinc-100" />
+                                            <div className="h-[6rem] animate-pulse rounded-xl bg-zinc-100" />
+                                            <p className="text-xs text-zinc-500">完成第一篇创作并产生记录后，即可在此复盘。</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
                     )}
                     <PublishStats period={period} />

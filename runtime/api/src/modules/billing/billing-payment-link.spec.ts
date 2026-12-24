@@ -27,10 +27,14 @@ describe('retrying a checkout', () => {
     const { db, service } = fixture();
     const first = await service.createOrder('tenant', request, 'checkout-123');
     expect(first.payment_url).toBe(first.paymentUrl);
+    expect(first.orderNo).toBe(first.order_no);
+    expect(first.orderNo).toBeTruthy();
     db.paymentOrder.findFirst.mockResolvedValue(first);
     const retry = await service.createOrder('tenant', request, 'checkout-123');
     expect(retry.order_no).toBe(first.order_no);
+    expect(retry.orderNo).toBe(first.orderNo);
     expect(retry.paymentUrl).toBe(first.paymentUrl);
+    expect(retry.payment_url).toBe(retry.paymentUrl);
     expect(createAlipayPagePay).toHaveBeenCalledTimes(1);
     expect(db.paymentOrder.create).toHaveBeenCalledTimes(1);
   });
@@ -38,6 +42,29 @@ describe('retrying a checkout', () => {
     const { service } = fixture({ plan_id: 'pro', billing_cycle: 'monthly', payment_method: 'wechat', status: 'pending', payment_url: 'weixin://wxpay/test' });
     expect((await service.createOrder('tenant', { ...request, paymentMethod: 'wechat' }, 'checkout-123')).paymentUrl).toBe('weixin://wxpay/test');
     expect(createWeChatNativePay).not.toHaveBeenCalled();
+  });
+  it('returns both camelCase and snake_case aliases for a stored snake_case order', async () => {
+    const stored = {
+      plan_id: 'pro', billing_cycle: 'monthly', payment_method: 'wechat', status: 'pending',
+      order_no: 'CF1735000000abcdef', payment_url: 'weixin://wxpay/bizpayurl?pr=sample',
+    };
+    const { service } = fixture(stored);
+    const presented = await service.createOrder('tenant', { ...request, paymentMethod: 'wechat' }, 'checkout-123');
+    expect(presented.order_no).toBe('CF1735000000abcdef');
+    expect(presented.orderNo).toBe('CF1735000000abcdef');
+    expect(presented.payment_url).toBe('weixin://wxpay/bizpayurl?pr=sample');
+    expect(presented.paymentUrl).toBe('weixin://wxpay/bizpayurl?pr=sample');
+  });
+  it('keeps aliases when the stored order already has camelCase fields', async () => {
+    const stored = {
+      plan_id: 'pro', billing_cycle: 'monthly', payment_method: 'wechat', status: 'pending',
+      orderNo: 'CF1735000000camel', order_no: 'CF1735000000camel',
+      paymentUrl: 'weixin://wxpay/bizpayurl?pr=alias', payment_url: 'weixin://wxpay/bizpayurl?pr=alias',
+    };
+    const { service } = fixture(stored);
+    const presented = await service.createOrder('tenant', { ...request, paymentMethod: 'wechat' }, 'checkout-123');
+    expect(presented.orderNo).toBe(presented.order_no);
+    expect(presented.paymentUrl).toBe(presented.payment_url);
   });
   it.each(['paid', 'closed', 'refund_pending', 'refunded'])('does not offer a payment link for %s orders', async status => {
     const { service } = fixture({ plan_id: 'pro', billing_cycle: 'monthly', payment_method: 'alipay', status, payment_url: 'https://openapi.alipay.com/gateway.do?test=1' });

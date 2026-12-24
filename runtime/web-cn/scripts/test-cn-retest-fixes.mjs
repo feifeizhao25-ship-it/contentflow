@@ -71,6 +71,35 @@ const compliancePage = readFileSync(new URL('../src/app/(main)/compliance/page.t
 assert.match(compliancePage, /contentStatusText\(row\.status\)/);
 assert.match(compliancePage, /platformNameZh\(item\)/);
 assert.doesNotMatch(compliancePage, /\{row\.status\}/);
+assert.match(compliancePage, /from 'antd'/);
+assert.match(compliancePage, /\bInput\b/);
+assert.match(compliancePage, /\bSelect\b/);
+assert.doesNotMatch(compliancePage, /<input\b/);
+assert.doesNotMatch(compliancePage, /<select\b/);
+assert.doesNotMatch(compliancePage, /<textarea\b/);
+
+const helpPage = readFileSync(new URL('../src/app/help/page.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(helpPage, /待填入：/);
+assert.match(helpPage, /站内工单/);
+
+const contentsPage = readFileSync(new URL('../src/app/(main)/contents/page.tsx', import.meta.url), 'utf8');
+assert.match(contentsPage, /Collapse/);
+assert.match(contentsPage, /defaultActiveKey=\{\[\]\}/);
+assert.match(contentsPage, /未勾选检查清单/);
+assert.match(contentsPage, /风险依据与体检报告/);
+
+const analyticsPage = readFileSync(new URL('../src/app/(main)/analytics/page.tsx', import.meta.url), 'utf8');
+assert.match(analyticsPage, /analytics-empty-charts/);
+assert.match(analyticsPage, /图表预览/);
+assert.match(analyticsPage, /图表骨架/);
+
+const topicInbox = readFileSync(new URL('../src/components/hot/TopicInbox.tsx', import.meta.url), 'utf8');
+assert.match(topicInbox, /highlight/);
+assert.match(topicInbox, /\/schedule\?/);
+
+const schedulePage = readFileSync(new URL('../src/app/(main)/schedule/page.tsx', import.meta.url), 'utf8');
+assert.match(schedulePage, /highlightId/);
+assert.match(schedulePage, /刚排进日历/);
 
 const rankingUi = readFileSync(new URL('../src/components/analytics/RoiBoard.tsx', import.meta.url), 'utf8');
 assert.match(rankingUi, /rankingPlatformNames\(row\)/);

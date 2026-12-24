@@ -207,6 +207,8 @@ export class BillingService {
   private presentOrder(order: any) {
     const snapshot = snapshotQuote(order.plan_snapshot);
     const amount = moneyNumber(order.amount);
+    const orderNo = order.order_no ?? order.orderNo ?? null;
+    const paymentUrl = order.status === 'pending' ? order.payment_url ?? order.paymentUrl ?? null : null;
     return {
       ...order,
       amount,
@@ -215,7 +217,10 @@ export class BillingService {
       payableAmount: snapshot?.payableAmount ?? amount,
       isUpgrade: snapshot?.isUpgrade ?? false,
       remainingDays: snapshot?.remainingDays ?? 0,
-      paymentUrl: order.status === 'pending' ? order.payment_url ?? order.paymentUrl ?? null : null,
+      orderNo,
+      order_no: orderNo,
+      paymentUrl,
+      payment_url: paymentUrl,
     };
   }
 

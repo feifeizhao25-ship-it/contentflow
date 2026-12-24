@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button } from 'antd';
+import { Button, Input, Select } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { message } from '@/lib/antd-app';
@@ -10,7 +10,7 @@ import { contentStatusText } from '@/lib/status-labels';
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 import { ChineseDateField } from '@/components/form/ChineseDateField';
 
-const FIELD = 'mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500';
+const { TextArea } = Input;
 
 function DiffView({ preview }: { preview: any }) {
   const [mode, setMode] = useState<'inline' | 'side'>('inline');
@@ -106,8 +106,8 @@ export default function ComplianceCenterPage() {
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">自定义敏感词</h2>
         <div className="flex flex-wrap gap-2">
-          <input aria-label="敏感词" className={FIELD} value={word} onChange={(e) => setWord(e.target.value)} placeholder="敏感词，多个可用逗号或换行分隔" />
-          <input aria-label="建议替代词" className={FIELD} value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="建议替代词" />
+          <Input aria-label="敏感词" className="min-w-56 flex-1" value={word} onChange={(e) => setWord(e.target.value)} placeholder="敏感词，多个可用逗号或换行分隔" />
+          <Input aria-label="建议替代词" className="min-w-40 flex-1" value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="建议替代词" />
           <Button onClick={() => {
             void apiClient.post('/compliance-center/words', { word, replacement, category: '自定义' }).then(() => { setWord(''); setReplacement(''); message.success('已保存'); return load(); }).catch((error) => message.error(safeErrorText(error, '保存失败')));
           }}>保存</Button>
@@ -123,7 +123,7 @@ export default function ComplianceCenterPage() {
       </section>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">一键合规改写</h2>
-        <textarea aria-label="待改写正文" className={FIELD} rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+        <TextArea aria-label="待改写正文" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
         <Button onClick={() => void apiClient.post('/compliance-center/rewrite-preview', { text }).then((res) => { setPreview(res); }).catch((error) => message.error(safeErrorText(error, '改写失败')))}>生成改写对比</Button>
         <PrePublishReportView text={text} platform="xhs" onRewrite={setText} />
         {preview ? <DiffView preview={{ ...preview, original: preview.original ?? text }} /> : null}
@@ -135,27 +135,41 @@ export default function ComplianceCenterPage() {
           <label>开始日期<div className="mt-1"><ChineseDateField label="开始日期" value={from} onChange={setFrom} /></div></label>
           <label>结束日期<div className="mt-1"><ChineseDateField label="结束日期" value={to} onChange={setTo} /></div></label>
           <label>状态
-            <select aria-label="档案状态" className={FIELD} value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">全部状态</option>
-              <option value="draft">草稿</option>
-              <option value="approved">已通过</option>
-              <option value="published">已发布</option>
-            </select>
+            <Select
+              aria-label="档案状态"
+              className="mt-1 w-full"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: '', label: '全部状态' },
+                { value: 'draft', label: '草稿' },
+                { value: 'approved', label: '已通过' },
+                { value: 'published', label: '已发布' },
+              ]}
+            />
           </label>
           <label>平台
-            <select aria-label="档案平台" className={FIELD} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              <option value="">全部平台</option>
-              <option value="douyin">抖音</option>
-              <option value="xiaohongshu">小红书</option>
-              <option value="wechat_mp">微信公众号</option>
-              <option value="bilibili">B站</option>
-              <option value="weibo">微博</option>
-              <option value="zhihu">知乎</option>
-              <option value="toutiao">今日头条</option>
-              <option value="kuaishou">快手</option>
-            </select>
+            <Select
+              aria-label="档案平台"
+              className="mt-1 w-full"
+              value={platform}
+              onChange={setPlatform}
+              options={[
+                { value: '', label: '全部平台' },
+                { value: 'douyin', label: '抖音' },
+                { value: 'xiaohongshu', label: '小红书' },
+                { value: 'wechat_mp', label: '微信公众号' },
+                { value: 'bilibili', label: 'B站' },
+                { value: 'weibo', label: '微博' },
+                { value: 'zhihu', label: '知乎' },
+                { value: 'toutiao', label: '今日头条' },
+                { value: 'kuaishou', label: '快手' },
+              ]}
+            />
           </label>
-          <label className="md:col-span-2">关键词<input aria-label="档案关键词" className={FIELD} value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="标题或正文关键词" /></label>
+          <label className="md:col-span-2">关键词
+            <Input aria-label="档案关键词" className="mt-1" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="标题或正文关键词" />
+          </label>
         </div>
         <Button onClick={() => void loadArchives().catch((error) => setNotice(safeErrorText(error, '筛选失败')))}>按条件筛选档案</Button>
         {notice ? <p className="text-sm text-zinc-600">{notice}</p> : null}

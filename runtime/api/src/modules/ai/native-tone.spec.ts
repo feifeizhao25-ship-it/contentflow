@@ -74,4 +74,23 @@ describe('去 AI 味重写与平台原生语感评分', () => {
     expect(douyin.variants[0].body).not.toMatch(/先说结论：。/);
     expect(douyin.variants[0].body).toMatch(/先说结论：今天把咖啡磨细一点/);
   });
+
+  it('带 AI 标识和结构标记开头时，三平台改写都不出现空结论前缀', () => {
+    const text = [
+      '【本内容由 AI 生成】',
+      '【开场钩子】冬天露营先看保温杯能不能保温。',
+      '【话题标签】#冬季露营 #保温杯',
+      '选杯子先看容量和密封，再看出行天数。',
+    ].join('\n');
+    const result = rewriteNativeTone({ text, platforms: ['xhs', 'douyin', 'wechat_mp'], topic: '保温杯' });
+    expect(result.variants).toHaveLength(3);
+    for (const variant of result.variants) {
+      expect(variant.body).not.toMatch(/先说结论：。/);
+      expect(variant.body).not.toMatch(/先说结论：\s*$/m);
+      expect(variant.body).not.toMatch(/先说结论：\s*\n/);
+      expect(variant.body).toContain('【本内容由 AI 生成】');
+    }
+    const douyin = result.variants.find((item) => item.platform === 'douyin')?.body ?? '';
+    expect(douyin).toMatch(/先说结论：冬天露营先看保温杯能不能保温/);
+  });
 });

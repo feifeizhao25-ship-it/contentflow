@@ -518,6 +518,19 @@ const TITLE_BREAK = /[，。！？、；：,.!?…—–·]/;
  * 上限内若有靠近上限的句读（小红书 20 字时大约落在 14–20 字），就停在那里。
  * 只有很靠前的句读时，保留上限内的原文，不再退回到几个字。
  */
+const TRAILING_HANGING = /[与和及或的、]+$/;
+
+/** 截断后去掉尾部悬挂连词/虚词，避免标题停在「与」「的」上；不会把整段标题清空。 */
+export function stripTrailingHangingWords(text: string, minKeep = 1): string {
+  let next = String(text ?? '').trim();
+  while ([...next].length > minKeep) {
+    const stripped = next.replace(TRAILING_HANGING, '').trim();
+    if (!stripped || stripped === next || [...stripped].length < minKeep) break;
+    next = stripped;
+  }
+  return next;
+}
+
 export function shortenToLimit(text: string, limit: number): string {
   const chars = [...String(text ?? '').trim()];
   if (!limit || chars.length <= limit) return chars.join('');
@@ -529,19 +542,20 @@ export function shortenToLimit(text: string, limit: number): string {
     breakAt = i;
     break;
   }
+  const finish = (value: string) => stripTrailingHangingWords(value, Math.min(minKeep, Math.max(1, [...value].length - 1))) || value;
   if (breakAt >= minKeep) {
     const atBreak = window.slice(0, breakAt).join('').trim();
-    if (atBreak) return atBreak;
+    if (atBreak) return finish(atBreak);
   }
   let end = retreatToWordBoundary(chars, window.length, minKeep);
   while (end > minKeep && TITLE_BREAK.test(chars[end - 1])) end -= 1;
   const kept = chars.slice(0, end).join('').trim();
-  if ([...kept].length >= minKeep) return kept;
+  if ([...kept].length >= minKeep) return finish(kept);
   if (breakAt >= 4) {
     const early = window.slice(0, breakAt).join('').trim();
-    if (early) return early;
+    if (early) return finish(early);
   }
-  return kept || window.join('');
+  return finish(kept || window.join(''));
 }
 
 const WORD_CHAR = /[A-Za-z0-9]/;

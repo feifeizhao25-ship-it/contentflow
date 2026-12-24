@@ -18,6 +18,7 @@ const ABSOLUTE_TERMS: Array<{ word: string; replacement: string }> = [
   { word: '根治', replacement: '缓解相关不适' },
   { word: '稳赚不赔', replacement: '收益存在波动，过往表现不代表未来' },
   { word: '100%有效', replacement: '效果因人而异' },
+  { word: '绝对', replacement: '相对' },
 ];
 
 const PACK_TERMS: Record<IndustryPackId, Array<{ word: string; replacement: string }>> = {
@@ -50,6 +51,10 @@ const PACK_TERMS: Record<IndustryPackId, Array<{ word: string; replacement: stri
     { word: '保证提分', replacement: '帮助梳理知识点' },
     { word: '最好', replacement: '较为合适' },
     { word: '第一', replacement: '值得关注' },
+    { word: '100%有效', replacement: '效果因人而异' },
+    { word: '根治', replacement: '缓解相关不适' },
+    { word: '绝对', replacement: '相对' },
+    { word: '绝对有效', replacement: '效果因人而异' },
   ],
   ecommerce: [
     { word: '医用级', replacement: '具体资质以备案信息为准' },
@@ -102,7 +107,9 @@ export function matchLexicon(text: string, packId: string, custom: Array<{ word:
   for (const item of packTerms(packId)) {
     const matched = item.word === '第一'
       ? /第一(?!时间|次|步|章|节|条|天|周|月|年|段|篇|句|行|点|部分|阶段)/.test(text)
-      : text.includes(item.word);
+      : item.word === '绝对'
+        ? /绝对(?!值)/.test(text)
+        : text.includes(item.word);
     if (matched && !seen.has(item.word) && !allowed(item.word)) {
       hits.push({ ...item, source: 'pack' });
       seen.add(item.word);
@@ -132,6 +139,9 @@ function replaceHit(text: string, hit: LexiconHit): string {
   }
   if (hit.word === '最好') {
     return text.replace(/最好(?!是先|先)/g, replacement);
+  }
+  if (hit.word === '绝对') {
+    return text.replace(/绝对(?!值)/g, replacement);
   }
   return text.split(hit.word).join(replacement);
 }
