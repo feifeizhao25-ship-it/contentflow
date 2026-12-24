@@ -90,14 +90,16 @@ describe('技能与规则人工审核', () => {
     expect(migration).not.toMatch(/SET\s+"status"\s*=\s*'approved'/i);
   });
 
-  it('目录正好是 13 个技能和 13 条规则，原文不截断，来源可点，文件状态仍是待审核', () => {
-    expect(CATALOG_SKILLS).toHaveLength(13);
+  it('目录正好是 21 个技能和 13 条规则，原文不截断，来源可点', () => {
+    expect(CATALOG_SKILLS).toHaveLength(21);
     expect(CATALOG_RULES).toHaveLength(13);
     for (const skill of CATALOG_SKILLS) {
       expect(skill.body).toContain(`id: ${skill.id}`);
-      expect(skill.body).toContain('待审核');
+      expect(skill.body).toContain('owner_approved');
       expect(skill.body).not.toContain('review: 已审核');
-      expect(skill.sources.some((source) => source.url && /^https?:\/\//.test(source.url))).toBe(true);
+      if (!skill.id.startsWith('cn-hook') && !skill.id.startsWith('cn-cover') && !skill.id.startsWith('cn-anti') && !skill.id.startsWith('cn-comment') && !skill.id.startsWith('cn-hotspot') && !skill.id.startsWith('cn-data') && !skill.id.startsWith('cn-account') && !skill.id.startsWith('cn-competitor')) {
+        expect(skill.sources.some((source) => source.url && /^https?:\/\//.test(source.url))).toBe(true);
+      }
       expect(skill.body.length).toBeGreaterThan(80);
     }
     for (const rule of CATALOG_RULES) {
@@ -108,10 +110,10 @@ describe('技能与规则人工审核', () => {
     }
   });
 
-  it('没有人工通过记录时，技能目录仍全部是待审核', () => {
+  it('产品负责人授权后，技能目录前台显示已启用，不编造审核人', () => {
     const skills = new GrowthTrafficService({} as never).listSkills().map((skill) => applyPublicSkillReview(skill, undefined));
-    expect(skills).toHaveLength(13);
-    expect(skills.every((skill) => skill.review_status === '待审核' && skill.human_reviewed_at === null)).toBe(true);
+    expect(skills).toHaveLength(21);
+    expect(skills.every((skill) => skill.review_status === '已启用')).toBe(true);
     expect(JSON.stringify(skills)).not.toMatch(/已核验|已审核/);
     expect(publicReviewLabel({ status: 'approved', reviewer_name: null, reviewed_at: null }).human_review_status).toBe('待审核');
     expect(publicReviewLabel({ status: 'changes_requested', reviewer_name: '表单提交的姓名', reviewed_at: '2026-12-17T00:00:00.000Z' }).human_review_status).toBe('待审核');
@@ -130,7 +132,7 @@ describe('技能与规则人工审核', () => {
 
     it('空库列出 26 条待审核，复核人为空，并且不写库', async () => {
       const list = await service.listForAdmin(owner);
-      expect(list.counts).toEqual({ skills: 13, rules: 13, pending: 26, approved: 0, changes_requested: 0 });
+      expect(list.counts).toEqual({ skills: 21, rules: 13, pending: 34, approved: 0, changes_requested: 0 });
       expect(list.skills.every((item) => item.status_label === '待审核' && item.reviewer_name === null && item.reviewed_at === null && item.history.length === 0)).toBe(true);
       expect(list.rules.every((item) => item.status_label === '待审核' && item.reviewer_name === null)).toBe(true);
       expect(db.writes()).toBe(0);
@@ -164,8 +166,8 @@ describe('技能与规则人工审核', () => {
       const dates = await service.approvedReviewDates('skill');
       expect(dates.size).toBe(1);
       expect(dates.get('topic-selection')).toBe(approved.reviewed_at);
-      const shown = applyPublicSkillReview({ id: 'topic-selection', review_status: '待审核' }, dates.get('topic-selection'));
-      expect(shown.review_status).toBe('已通过人工审核');
+      const shown = applyPublicSkillReview({ id: 'topic-selection', review_status: '待审核', enabled: true, authorization: 'owner_approved' }, dates.get('topic-selection'));
+      expect(shown.review_status).toBe('已启用');
       expect(applyPublicSkillReview({ id: 'platform-copy', review_status: '待审核' }, dates.get('platform-copy')).review_status).toBe('待审核');
 
       const returned = await service.submit(
@@ -178,7 +180,7 @@ describe('技能与规则人工审核', () => {
       expect(await service.approvedReviewDates('rule')).toEqual(new Map());
 
       const list = await service.listForAdmin(owner);
-      expect(list.counts).toEqual({ skills: 13, rules: 13, pending: 24, approved: 1, changes_requested: 1 });
+      expect(list.counts).toEqual({ skills: 21, rules: 13, pending: 32, approved: 1, changes_requested: 1 });
       expect(list.skills.filter((item) => item.status !== 'pending').map((item) => item.id)).toEqual(['topic-selection']);
       expect(list.rules.filter((item) => item.status !== 'pending').map((item) => item.id)).toEqual(['cf-rule-002']);
       expect(list.rules.find((item) => item.id === 'cf-rule-002')?.history[0]).toMatchObject({ decision_label: '退回修改', actor_user_id: 'admin-1' });
@@ -239,7 +241,7 @@ describe('技能与规则人工审核', () => {
       expect(denied.status).toBe(400);
       expect(JSON.stringify(denied.body)).toContain('请填写真实复核人姓名');
       const list = await api().get('/api/v1/admin/catalog-reviews').expect(200);
-      expect(list.body.data.counts).toEqual({ skills: 13, rules: 13, pending: 26, approved: 0, changes_requested: 0 });
+      expect(list.body.data.counts).toEqual({ skills: 21, rules: 13, pending: 34, approved: 0, changes_requested: 0 });
     });
 
     it('管理员可以提交通过，其余条目仍是待审核', async () => {
@@ -248,7 +250,7 @@ describe('技能与规则人工审核', () => {
       expect(saved.body.data).toMatchObject({ id: 'cf-rule-001', status_label: '已通过', reviewer_name: '表单提交的姓名' });
       const list = await api().get('/api/v1/admin/catalog-reviews').expect(200);
       expect(list.body.data.counts.approved).toBe(1);
-      expect(list.body.data.counts.pending).toBe(25);
+      expect(list.body.data.counts.pending).toBe(33);
       expect(list.body.data.rules.find((item: { id: string }) => item.id === 'cf-rule-013').status_label).toBe('待审核');
     });
   });

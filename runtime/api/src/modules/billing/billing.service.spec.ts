@@ -361,4 +361,88 @@ describe('BillingService', () => {
     expect(upsert.update.current_period_end.toISOString()).toBe('2027-02-15T00:00:00.000Z');
     expect(upsert.update.amount).toBe(59);
   });
+
+  it('refuses Apple receipts when the shared secret is missing', async () => {
+    delete process.env.APPLE_IAP_SHARED_SECRET;
+    await expect(new BillingService(prisma()).verifyAppleReceipt('tenant-1', {
+      receipt: 'receipt', productId: 'cn.fenfaxia.creator.monthly', transactionId: '1001',
+    })).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('activates the mapped plan only after Apple confirms the product and transaction', async () => {
+    process.env.APPLE_IAP_SHARED_SECRET = 'shared-secret';
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 0,
+        latest_receipt_info: [{ product_id: 'cn.fenfaxia.creator.monthly', transaction_id: '1001' }],
+      }),
+    }) as any;
+    const created: any[] = [];
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      paymentWebhookEvent: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'event-apple' }),
+      },
+      paymentOrder: {
+        findUnique: jest.fn().mockImplementation(() => created[0] ?? null),
+        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      subscription: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn().mockResolvedValue({ id: 'sub-apple' }),
+      },
+      tenant: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const db = prisma({
+      paymentOrder: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockImplementation(({ data }) => {
+          created[0] = { ...data, amount: data.amount, currency: 'CNY', status: 'pending' };
+          return created[0];
+        }),
+      },
+      $transaction: jest.fn((callback) => callback(tx)),
+    });
+    db.paymentWebhookEvent = { findUnique: jest.fn().mockResolvedValue(null) };
+    try {
+      const result = await new BillingService(db).verifyAppleReceipt('tenant-1', {
+        receipt: 'receipt-data', productId: 'cn.fenfaxia.creator.monthly', transactionId: '1001',
+      });
+      expect(result.verified).toBe(true);
+      expect(result.planId).toBe('creator');
+      expect(result.duplicate).toBe(false);
+      expect(tx.subscription.upsert).toHaveBeenCalled();
+      expect(tx.tenant.update).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ plan: 'creator' }),
+      }));
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('does not activate a plan when the Apple receipt names a different transaction', async () => {
+    process.env.APPLE_IAP_SHARED_SECRET = 'shared-secret';
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 0,
+        latest_receipt_info: [{ product_id: 'cn.fenfaxia.creator.monthly', transaction_id: '9999' }],
+      }),
+    }) as any;
+    const db = prisma();
+    db.paymentWebhookEvent = { findUnique: jest.fn() };
+    try {
+      await expect(new BillingService(db).verifyAppleReceipt('tenant-1', {
+        receipt: 'receipt-data', productId: 'cn.fenfaxia.creator.monthly', transactionId: '1001',
+      })).rejects.toBeInstanceOf(BadRequestException);
+      expect(db.paymentOrder.create).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });

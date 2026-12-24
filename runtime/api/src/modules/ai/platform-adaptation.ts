@@ -34,7 +34,7 @@ const RULES: Record<string, { name: string; maxChars: number; maxTitle: number; 
   xhs: { name: '小红书', maxChars: 1000, maxTitle: 20, tags: 5, style: '分段短句、先说体验与结论，结尾给出可保存的要点' },
   douyin: { name: '抖音', maxChars: 300, maxTitle: 50, tags: 3, style: '口播脚本：前三秒给结论，句子短，结尾留一个互动问题' },
   bilibili: { name: 'B站', maxChars: 2000, maxTitle: 50, tags: 5, style: '图文/动态：分小节，信息密度高，可保留细节' },
-  wechat_mp: { name: '公众号', maxChars: 5000, maxTitle: 50, tags: 3, style: '长文：小标题分节，开头摘要、结尾小结' },
+  wechat_mp: { name: '公众号', maxChars: 5000, maxTitle: 50, tags: 3, style: '长文：先用一两句说清要点，中间分段展开，结尾收束' },
   weixin: { name: '视频号', maxChars: 300, maxTitle: 50, tags: 3, style: '短文案配视频：先结论，口语化' },
   weibo: { name: '微博', maxChars: 2000, maxTitle: 50, tags: 3, style: '一段说清，话题标签放结尾' },
   zhihu: { name: '知乎', maxChars: 5000, maxTitle: 50, tags: 3, style: '先给结论再展开论证，段落完整' },
@@ -263,9 +263,11 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   const confirmLine = global()
     ? `Rewritten for ${rule.name}. Confirm this version yourself before publishing.`
     : `按${rule.name}改写。请人工确认这一版后再发布。`;
-  const tagLine = tags.length ? tags.join(' ') : '';
+  notes.push(confirmLine);
+  const platformTag = global() ? '' : `#${rule.name}`;
+  const tagLine = [...tags, platformTag].map((part) => part.trim()).filter(Boolean).join(' ');
   const head = [adLabel, label].map((part) => part.trim()).filter(Boolean);
-  const tail = [confirmLine, tagLine].map((part) => part.trim()).filter(Boolean);
+  const tail = [tagLine].map((part) => part.trim()).filter(Boolean);
   const fixed = [...head, ...tail].join('\n').length + (head.length && tail.length ? 1 : 0) + ((head.length || tail.length) ? 1 : 0);
   const budget = Math.max(0, rule.maxChars - fixed);
   const middle = assembleComplete(sentences, joiner, budget);
@@ -531,15 +533,35 @@ export function shortenToLimit(text: string, limit: number): string {
     const atBreak = window.slice(0, breakAt).join('').trim();
     if (atBreak) return atBreak;
   }
-  let end = window.length;
-  while (end > minKeep && TITLE_BREAK.test(window[end - 1])) end -= 1;
-  const kept = window.slice(0, end).join('').trim();
+  let end = retreatToWordBoundary(chars, window.length, minKeep);
+  while (end > minKeep && TITLE_BREAK.test(chars[end - 1])) end -= 1;
+  const kept = chars.slice(0, end).join('').trim();
   if ([...kept].length >= minKeep) return kept;
   if (breakAt >= 4) {
     const early = window.slice(0, breakAt).join('').trim();
     if (early) return early;
   }
   return kept || window.join('');
+}
+
+const WORD_CHAR = /[A-Za-z0-9]/;
+const CJK_CHAR = /[\u3400-\u9fff]/;
+const CN_BOUNDARY = /[的了着过和与及或在把被对就也都还，。！？、；：]/;
+
+/** 截到上限时退到词边界：不切开英文单词，也不停在半个中文词中间。 */
+function retreatToWordBoundary(chars: string[], end: number, minKeep: number): number {
+  let next = end;
+  while (next > minKeep && next < chars.length && WORD_CHAR.test(chars[next - 1] || '') && WORD_CHAR.test(chars[next] || '')) {
+    next -= 1;
+  }
+  if (next < chars.length && CJK_CHAR.test(chars[next - 1] || '') && CJK_CHAR.test(chars[next] || '')) {
+    const floor = Math.max(minKeep, next - 6);
+    let retreat = next;
+    while (retreat > floor && !CN_BOUNDARY.test(chars[retreat - 1] || '')) retreat -= 1;
+    if (retreat > floor || CN_BOUNDARY.test(chars[retreat - 1] || '')) next = retreat;
+    else if (next - 2 >= minKeep) next -= 2;
+  }
+  return next;
 }
 
 /** 标识、正文、确认句和话题拼在一起后不超过上限。先缩短正文，仍放不下时再丢掉话题。 */

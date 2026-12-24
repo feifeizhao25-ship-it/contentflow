@@ -5,9 +5,11 @@ import { policyRecordExpired } from './rag-policy.service';
 describe('清朗虚假人设专项', () => {
   const record = JSON.parse(readFileSync(join(__dirname, '../../../data/rag_cache/cac-qinglang-false-persona-2026.json'), 'utf8'));
 
-  it('标成已过期·待复核人决定，不删除，不自动延期，也不发布', () => {
-    expect(record.review_status).toBe('已过期·待复核人决定');
-    expect(record.published).toBe(false);
+  it('专项过期后仍保留正文，授权启用并附加时效角标，不自动延期', () => {
+    expect(record.review_status).toBe('已启用');
+    expect(record.published).toBe(true);
+    expect(record.authorization_source).toBe('owner_approved');
+    expect(record.freshness_badge).toBe('已过专项期');
     expect(record.auto_extend).toBe(false);
     expect(record.expires_at.startsWith('2026-12-01')).toBe(true);
     expect(String(record.content).length).toBeGreaterThan(20);

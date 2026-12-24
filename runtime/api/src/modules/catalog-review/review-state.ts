@@ -76,6 +76,9 @@ export function adminReviewView(record: StoredReview | null | undefined): AdminR
   return EMPTY_ADMIN;
 }
 
+/** 产品负责人授权启用的技能，前台显示已启用，不编造审核人姓名。 */
+export const OWNER_APPROVED_SKILL_STATUS = '已启用' as const;
+
 /** 前台只认人工通过。退回修改和缺姓名的记录仍是待审核。 */
 export function publicReviewLabel(record: StoredReview | null | undefined): {
   human_review_status: '待审核' | '已通过人工审核';
@@ -88,10 +91,13 @@ export function publicReviewLabel(record: StoredReview | null | undefined): {
   return { human_review_status: '已通过人工审核', human_reviewed_at: view.reviewed_at };
 }
 
-export function applyPublicSkillReview<T extends { review_status?: string }>(
+export function applyPublicSkillReview<T extends { review_status?: string; enabled?: boolean; authorization?: string }>(
   skill: T,
   reviewedAt: string | undefined,
-): T & { review_status: '待审核' | '已通过人工审核'; human_reviewed_at: string | null } {
+): T & { review_status: '待审核' | '已通过人工审核' | '已启用'; human_reviewed_at: string | null } {
+  if (skill.enabled && skill.authorization === 'owner_approved') {
+    return { ...skill, review_status: OWNER_APPROVED_SKILL_STATUS, human_reviewed_at: reviewedAt ?? null };
+  }
   if (!reviewedAt) return { ...skill, review_status: '待审核', human_reviewed_at: null };
   return { ...skill, review_status: '已通过人工审核', human_reviewed_at: reviewedAt };
 }

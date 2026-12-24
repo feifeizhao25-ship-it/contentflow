@@ -42,12 +42,12 @@ export const LEGACY_CN_PLANS: ChinaPlanDefinition[] = [
   {
     id: 'free', name: '免费版', priceMonthlyCny: 0, priceYearlyCny: 0,
     platformLimit: 3, monthlyPostQuota: 30, aiTokenQuota: 50000, custom: false,
-    features: ['3个平台账号', '每月30条发布', '每月5万AI令牌'],
+    features: ['3个平台账号', '每月30篇发布', '每月5万AI令牌'],
   },
   {
     id: 'pro', name: '专业版', priceMonthlyCny: 128, priceYearlyCny: 1280,
     platformLimit: 10, monthlyPostQuota: 500, aiTokenQuota: 2500000, custom: false,
-    features: ['10个平台账号', '每月500条发布', '每月250万AI令牌'],
+    features: ['10个平台账号', '每月500篇发布', '每月250万AI令牌'],
   },
   {
     id: 'team', name: '团队版', priceMonthlyCny: 699, priceYearlyCny: 6990,
@@ -86,7 +86,7 @@ export const CN_PLANS: ChinaPlanDefinition[] = [
     monthlyImageQuota: 0, monthlyTtsChars: 0, monthlyVideoQuota: 0, monthlyCreationPoints: 0, videoLaunch: 'none',
     approvalWorkflow: false,
     custom: false,
-    features: ['最多1个平台账号', '每月5条发布', '每月5万AI令牌', '不含 AI 图片与朗读', '成员1人'],
+    features: ['最多1个平台账号', '每月5篇发布', '每月5万AI令牌', '不含 AI 图片与朗读', '成员1人'],
   },
   {
     id: 'creator', name: '创作者', priceMonthlyCny: 59, priceYearlyCny: 590,
@@ -95,7 +95,7 @@ export const CN_PLANS: ChinaPlanDefinition[] = [
     monthlyImageQuota: 60, monthlyTtsChars: 30000, monthlyVideoQuota: 0, monthlyCreationPoints: 0, videoLaunch: 'none',
     approvalWorkflow: false,
     custom: false,
-    features: ['最多10个平台账号', '每月200条发布', '每月250万AI令牌', 'AI 图片 60 张/月', '朗读 3 万汉字/月', '没有 AI 视频', '成员1人'],
+    features: ['最多10个平台账号', '每月200篇发布', '每月250万AI令牌', 'AI 图片 60 张/月', '朗读 3 万汉字/月', '没有 AI 视频', '成员1人'],
   },
   {
     id: 'pro', name: '专业版', priceMonthlyCny: 99, priceYearlyCny: 990,
@@ -104,7 +104,7 @@ export const CN_PLANS: ChinaPlanDefinition[] = [
     monthlyImageQuota: 120, monthlyTtsChars: 60000, monthlyVideoQuota: 0, monthlyCreationPoints: 30, videoLaunch: 'coming_soon',
     approvalWorkflow: false,
     custom: false,
-    features: ['最多20个平台账号', '每月500篇发布', '每月400万AI令牌', 'AI 图片 120 张/月', '朗读 6 万汉字/月', '30 创作点/月', 'MiniMax 短视频按创作点计费，最长 20 秒', '成员1人'],
+    features: ['最多20个平台账号', '每月500篇发布', '每月400万AI令牌', 'AI 图片 120 张/月', '朗读 6 万汉字/月', '30 创作点/月', 'AI 短视频按创作点计费，最长 20 秒', '成员1人'],
   },
   {
     id: 'team', name: '团队版', priceMonthlyCny: 299, priceYearlyCny: 2990,
@@ -113,7 +113,7 @@ export const CN_PLANS: ChinaPlanDefinition[] = [
     monthlyImageQuota: 500, monthlyTtsChars: 200000, monthlyVideoQuota: 0, monthlyCreationPoints: 100, videoLaunch: 'coming_soon',
     approvalWorkflow: true,
     custom: false,
-    features: ['最多30个平台账号', '每月1000条发布', '每月1000万AI令牌', 'AI 图片 500 张/月', '朗读 20 万汉字/月', '100 创作点/月', '成员5人', '增购席位 ¥49/人/月', '团队协作与审批'],
+    features: ['最多30个平台账号', '每月1000篇发布', '每月1000万AI令牌', 'AI 图片 500 张/月', '朗读 20 万汉字/月', '100 创作点/月', '成员5人', '增购席位 ¥49/人/月', '团队协作与审批'],
   },
   {
     id: 'enterprise', name: '企业定制版', priceMonthlyCny: null, priceYearlyCny: CN_ENTERPRISE_YEARLY_CNY,

@@ -4,7 +4,7 @@
  * 以及中间件把未登录用户送去登录时带的原页面，都回不去。
  * 拒绝 `//evil.com`、`/\evil.com`、`https://…`、`javascript:` 等，避免开放重定向。
  */
-export function safeRedirectTarget(raw: string | null | undefined, fallback = '/overview'): string {
+export function safeRedirectTarget(raw: string | null | undefined, fallback = '/studio'): string {
     if (!raw || typeof raw !== 'string') return fallback;
     if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return fallback;
     if (/[\u0000-\u001f]/.test(raw)) return fallback;

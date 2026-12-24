@@ -205,7 +205,7 @@ await check('注册页必须勾选「我已满 18 周岁」：两种注册都提
   assert.match(page, /请确认您已年满 18 周岁/);
 });
 
-await check('六个备案位没配置时都显示待填入，自动续费只说明当前不会扣款', () => {
+await check('六个备案位没配置时隐藏，不展示待填入占位，自动续费只说明当前不会扣款', () => {
   assert.equal(filingNumber(''), null);
   assert.equal(filingNumber('京ICP备00000000号'), '京ICP备00000000号');
   assert.match(NO_AUTO_RENEW_NOTE, /不会按周期扣款/);
@@ -218,7 +218,8 @@ await check('六个备案位没配置时都显示待填入，自动续费只说�
   for (const label of ['ICP 备案号', '算法备案', '生成式人工智能备案', '公安联网备案', 'ICP 经营许可证', '已备案大模型清单']) {
     assert.match(footer, new RegExp(label));
   }
-  assert.match(footer, /filingSlot/);
+  assert.match(footer, /configuredFilingNumber/);
+  assert.doesNotMatch(footer, /待填入：/);
   assert.doesNotMatch(footer, /ICP备\d/);
   assert.match(home, /FilingFooter/);
   assert.doesNotMatch(home, /ICP备\d/);

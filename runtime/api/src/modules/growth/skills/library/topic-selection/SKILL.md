@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: user
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 从一个主题列出少数可核对的选题，不预测热度。
 
@@ -20,4 +21,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

@@ -19,9 +19,11 @@ export class AIQueueService {
     @InjectQueue('ai-generate-queue') private readonly aiQueue: Queue<AIJobData>,
   ) {}
 
-  async addAITask(data: AIJobData) {
+  async addAITask(data: AIJobData & { plan?: string }) {
+    const paid = ['creator', 'pro', 'team', 'enterprise', 'business'].includes(String(data.plan ?? ''));
     const job = await this.aiQueue.add(data, {
       jobId: `ai-${data.jobId}`,
+      priority: paid ? 1 : 10,
     });
     return job;
   }

@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../../config/cn_config.dart';
+import '../../core/error_text.dart';
+import '../../core/friendly_error.dart';
 import '../../core/plan_names.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
-import 'package:contentflow_cn/core/friendly_error.dart';
 
 /// 套餐与用量：全部来自服务端 GET /billing/subscription，没有本地推算或占位数字。
 final subscriptionStatusProvider = FutureProvider.autoDispose<SubscriptionStatus>((ref) {
@@ -161,11 +165,86 @@ class PlanUsageScreen extends ConsumerWidget {
   }
 }
 
-class _Body extends StatelessWidget {
+class _Body extends ConsumerWidget {
   final SubscriptionStatus status;
   final AsyncValue<List<Map<String, dynamic>>> plans;
   final AsyncValue<List<Map<String, dynamic>>> quotes;
   const _Body({required this.status, required this.plans, required this.quotes});
+
+  Future<void> _buy(BuildContext context, WidgetRef ref, Map<String, dynamic> plan) async {
+    final id = '${plan['id'] ?? ''}';
+    if (id.isEmpty || id == 'free' || id == 'enterprise') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('该档位不能在应用内直接开通')));
+      return;
+    }
+    try {
+      final statusMap = await ref.read(apiClientProvider).getPaymentStatus();
+      if (statusMap['apple'] != true) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${statusMap['appleNotice'] ?? '苹果内购共享密钥尚未配置，未开通套餐'}')));
+        return;
+      }
+      final store = InAppPurchase.instance;
+      if (!await store.isAvailable()) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('当前设备无法连接 App Store，套餐未变更')));
+        return;
+      }
+      final productId = 'cn.fenfaxia.$id.monthly';
+      final response = await store.queryProductDetails({productId});
+      if (response.productDetails.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('App Store 还没有这个套餐商品，未发起购买')));
+        return;
+      }
+      final product = response.productDetails.first;
+      final completer = Completer<PurchaseDetails>();
+      late final StreamSubscription<List<PurchaseDetails>> sub;
+      sub = store.purchaseStream.listen((purchases) {
+        for (final purchase in purchases) {
+          if (purchase.productID != productId) continue;
+          if (purchase.status == PurchaseStatus.pending) continue;
+          if (!completer.isCompleted) completer.complete(purchase);
+        }
+      });
+      final started = await store.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product));
+      if (!started) {
+        await sub.cancel();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('未能打开 App Store 购买页，套餐未变更')));
+        return;
+      }
+      final purchase = await completer.future.timeout(const Duration(minutes: 3));
+      await sub.cancel();
+      if (purchase.pendingCompletePurchase) {
+        await store.completePurchase(purchase);
+      }
+      if (purchase.status != PurchaseStatus.purchased && purchase.status != PurchaseStatus.restored) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('购买未完成，套餐未变更。可以稍后重试。')));
+        return;
+      }
+      final receipt = purchase.verificationData.serverVerificationData;
+      final transactionId = purchase.purchaseID ?? '';
+      if (receipt.isEmpty || transactionId.isEmpty) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有拿到可核验的票据，套餐未变更')));
+        return;
+      }
+      final verified = await ref.read(apiClientProvider).verifyIapReceipt(
+            receipt: receipt,
+            productId: productId,
+            transactionId: transactionId,
+          );
+      if (!context.mounted) return;
+      ref.invalidate(subscriptionStatusProvider);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${verified['notice'] ?? '服务端已核验票据'}')));
+    } catch (error) {
+      if (!context.mounted) return;
+      final hint = friendlyError(error, fallback: '购买未完成。请稍后重试，不会重复开通。');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hint)));
+    }
+  }
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -176,7 +255,7 @@ class _Body extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = status.limits;
     final pending = status.quotaUnconfirmed;
     String lim(String key) => pending ? '待确认' : (l.containsKey(key) ? _limit(l[key]!) : '—');
@@ -251,7 +330,7 @@ class _Body extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('可购套餐与升级补差价', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text('价格和补差价以后端实时报价为准。手机端暂不拉起支付，请前往网页端完成支付。'),
+              const Text('价格和补差价以后端实时报价为准。iOS 通过 App Store 购买，支付完成后由服务端核验票据。未配置共享密钥时不会假装开通。'),
               const SizedBox(height: 8),
               plans.when(
                 loading: () => const LinearProgressIndicator(),
@@ -269,6 +348,7 @@ class _Body extends StatelessWidget {
                                 (item) => item?['planId'] == plan['id'],
                                 orElse: () => null,
                               ),
+                          onPay: () => _buy(context, ref, plan),
                         ),
                     ],
                   );
@@ -289,7 +369,8 @@ class _PlanTile extends StatelessWidget {
   final Map<String, dynamic> plan;
   final String currentPlan;
   final Map<String, dynamic>? quote;
-  const _PlanTile({required this.plan, required this.currentPlan, required this.quote});
+  final VoidCallback? onPay;
+  const _PlanTile({required this.plan, required this.currentPlan, required this.quote, this.onPay});
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +388,9 @@ class _PlanTile extends StatelessWidget {
         if (upgrade)
           Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
         for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        const Text('前往网页端完成支付', style: TextStyle(fontSize: 12)),
+        if (!current && onPay != null)
+          TextButton(onPressed: onPay, child: const Text('App Store 购买')),
+        const Text('购买后请等待服务端核验，失败时可重试，不会重复开通。', style: TextStyle(fontSize: 12)),
       ]),
     );
   }

@@ -246,7 +246,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         href="/rules"
                         onClick={() => setMobileMenuOpen(false)}
                         className={clsx(
-                            "mx-3 mb-3 rounded-lg px-3 py-2 text-sm font-medium",
+                            "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
                             sidebarCollapsed && "px-1 text-center",
                             isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
                         )}
@@ -258,7 +258,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                             href="/admin/review"
                             onClick={() => setMobileMenuOpen(false)}
                             className={clsx(
-                                "mx-3 mb-3 rounded-lg px-3 py-2 text-sm font-medium",
+                                "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
                                 sidebarCollapsed && "px-1 text-center",
                                 isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
                             )}

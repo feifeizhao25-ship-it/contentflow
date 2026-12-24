@@ -79,7 +79,7 @@ describe('研究雷达', () => {
 
   it('SIL 默认关闭时什么都不做', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'radar-'));
-    const off = configFromEnv('contentflow', {}, { dataDir: dir });
+    const off = configFromEnv('contentflow', { SIL_ENABLED: '0' }, { dataDir: dir });
     expect(off.enabled).toBe(false);
     expect(await runRadarIfEnabled(off, { http: fake([]), now: NOW })).toBeNull();
     expect(readdirSync(dir)).toEqual([]);

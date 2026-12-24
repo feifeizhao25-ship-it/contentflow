@@ -29,8 +29,11 @@ function HitDetails({ hit, suggestions, busy, onApply }: {
       <p className="m-0 font-medium">风险等级：{riskLabel(hit.severity)}</p>
       {hit.matchedTerms?.length ? <p className="m-0 mt-1">命中原文：{hit.matchedTerms.join('、')}</p> : null}
       <p className="m-0 mt-1">{hit.reason}</p>
-      {hit.source ? <p className="m-0 mt-1">依据：{hit.source}</p> : null}
-      {href ? <p className="m-0 mt-1"><a href={href} target="_blank" rel="noreferrer">出处</a></p> : null}
+      <details className="mt-1">
+        <summary className="cursor-pointer text-indigo-700">查看依据</summary>
+        {hit.source ? <p className="m-0 mt-1">依据：{hit.source}</p> : null}
+        {href ? <p className="m-0 mt-1"><a href={href} target="_blank" rel="noreferrer">出处</a></p> : null}
+      </details>
       <p className="m-0 mt-1">{hit.sourceRetrievedAt ? `核对日期：${hit.sourceRetrievedAt.slice(0, 10)}` : '还没有核对日期'}</p>
       <p className="m-0 mt-1">依据状态：待审核</p>
       {hit.label ? <p className="m-0 mt-1">{hit.label}</p> : null}

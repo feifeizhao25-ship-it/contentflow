@@ -39,8 +39,9 @@ const _platforms = <({String name, String? ratio})>[
 class AiShortVideoSection extends ConsumerStatefulWidget {
   final String? contentId;
   final String? promptHint;
+  final bool compact;
 
-  const AiShortVideoSection({super.key, this.contentId, this.promptHint});
+  const AiShortVideoSection({super.key, this.contentId, this.promptHint, this.compact = false});
 
   @override
   ConsumerState<AiShortVideoSection> createState() => _AiShortVideoSectionState();
@@ -52,6 +53,7 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
   String _platform = '抖音';
   String _aspect = '9:16';
   bool _busy = false;
+  late bool _expanded = !widget.compact;
 
   @override
   void dispose() {
@@ -70,7 +72,14 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
     ref.invalidate(videoWalletProvider);
     ref.invalidate(videoJobsProvider);
     ref.invalidate(assetsProvider);
-    await ref.read(videoWalletProvider.future);
+    try {
+      await Future.wait([
+        ref.read(videoWalletProvider.future),
+        ref.read(videoJobsProvider.future),
+      ]);
+    } catch (_) {
+      // 失败态由界面上的重试按钮继续展示，不把异常抛到页面外。
+    }
   }
 
   Future<void> _purchase(String sku) async {
@@ -171,6 +180,18 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
     final wallet = ref.watch(videoWalletProvider);
     final jobs = ref.watch(videoJobsProvider);
     final locked = _platforms.firstWhere((item) => item.name == _platform).ratio;
+    if (widget.compact && !_expanded) {
+      return Card(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: ListTile(
+          key: const ValueKey('ai-short-video-banner'),
+          title: const Text('AI 短视频', style: TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: const Text('单独计费，点开后再购买或生成'),
+          trailing: const Icon(Icons.expand_more),
+          onTap: () => setState(() => _expanded = true),
+        ),
+      );
+    }
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Padding(
@@ -178,7 +199,17 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('AI 短视频（≤20 秒·单独计费）', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Row(
+              children: [
+                const Expanded(child: Text('AI 短视频（≤20 秒·单独计费）', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                if (widget.compact)
+                  IconButton(
+                    tooltip: '收起',
+                    onPressed: () => setState(() => _expanded = false),
+                    icon: const Icon(Icons.expand_less),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -194,7 +225,17 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
             wallet.when(
               data: (value) => Text('视频秒数余额 ${value.balanceSeconds} 秒'),
               loading: () => const Text('正在读取视频余额'),
-              error: (error, _) => Text(friendlyError(error)),
+              error: (error, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('服务暂不可用，点击重试'),
+                  TextButton(
+                    key: const ValueKey('ai-short-video-retry'),
+                    onPressed: _reload,
+                    child: const Text('重试'),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             TextField(

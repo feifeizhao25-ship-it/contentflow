@@ -129,6 +129,46 @@ function bodyFor(skillId: string, input: Record<string, unknown>): { status: Ski
         status: 'draft',
         body: `${lead}合规闸：通过。文案未命中禁止话术。对外仍须人工确认后发布。`,
       };
+    case 'cn-hook-diagnosis':
+      return {
+        status: 'manual_pending',
+        body: `${lead}选题：${topic}\n钩子诊断：开头先给可核对结论，再补一句读者能对照的细节。\n可替换钩子：先写结果，再写你实际做过的一步。\n请人工确认后再使用。`,
+      };
+    case 'cn-cover-art-director':
+      return {
+        status: 'manual_pending',
+        body: `${lead}选题：${topic}\n封面构图：主体居中，大字不超过八字，预留「AI 生成」标识位。\n比例：小红书 3:4，抖音 9:16，B站 16:9，公众号 2.35:1。\n请人工确认后再生成或替换封面。`,
+      };
+    case 'cn-anti-dup-rewrite':
+      return {
+        status: 'manual_pending',
+        body: `${lead}选题：${topic}\n去重改写：按平台改句式、段落顺序和标签，不复用同一稿。\n字面相似度：目标低于 35%，发布前请再核对。\n请人工确认后发布。`,
+      };
+    case 'cn-comment-conversion':
+      return {
+        status: 'manual_pending',
+        body: `${lead}选题：${topic}\n置顶评论：欢迎补充你实际用过的做法，我按评论继续整理。\n合规闸：不写加微信、不承诺效果、不诱导私下交易。\n请人工确认后发布。`,
+      };
+    case 'cn-hotspot-fast-react':
+      return {
+        status: 'manual_pending',
+        body: `${lead}热点：${topic}\n切入角度：只写你能核对的事实和亲历，不蹭未经证实的传闻。\n风险边界：不编造数据，不冒充当事人。\n建议时间窗：由你按平台规则自行决定。请人工确认。`,
+      };
+    case 'cn-data-retro-optimizer':
+      return {
+        status: 'draft',
+        body: `${lead}选题：${topic}\n复盘：先看你录入的曝光、点击、完播和互动，缺数据就写样本不足。\n改造清单：下一篇只改一个瓶颈，例如封面或开头。\n请人工确认。`,
+      };
+    case 'cn-account-persona-memory':
+      return {
+        status: 'manual_pending',
+        body: `${lead}选题：${topic}\n口吻校准：按账号常用称呼和禁用词改写，去掉套话和空洞形容。\n请人工确认后发布。`,
+      };
+    case 'cn-competitor-teardown':
+      return {
+        status: 'draft',
+        body: `${lead}结构拆解：只提炼开头、转折、收尾和标签骨架，不抄原文句子。\n可迁移点：换成你自己的事实和经历。\n请人工确认。`,
+      };
     default:
       return {
         status: 'manual_pending',

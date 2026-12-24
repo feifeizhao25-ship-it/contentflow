@@ -108,10 +108,13 @@ function reshapeForPlatform(text: string, platform: string): string {
   if (!sentences.length) return text;
   if (platform === 'douyin' || platform === 'weixin') {
     const spoken = sentences.map((sentence) => sentence.replace(/[；;]/g, '。')).join('');
-    const first = sentences[0].replace(/[。！？!?]+$/, '');
-    const rest = sentences.slice(1).join('');
+    const conclusion = conclusionSentence(sentences);
+    const rest = sentences
+      .filter((sentence) => sentence.replace(/[。！？!?]+$/g, '').replace(/^先说结论[:：]\s*/, '').trim() !== conclusion)
+      .join('');
     const closing = /[？?]/.test(spoken) ? '' : '你平时会怎么做？评论区说说。';
-    return [`先说结论：${first}。`, rest, closing].filter(Boolean).join('\n');
+    const lead = conclusion ? `先说结论：${conclusion.replace(/[。！？!?]+$/, '')}。` : '';
+    return [lead, rest, closing].filter(Boolean).join('\n');
   }
   if (platform === 'xhs') {
     return sentences.map((sentence) => sentence.replace(/。/g, '。\n').trim()).filter(Boolean).join('\n');
@@ -125,11 +128,23 @@ function reshapeForPlatform(text: string, platform: string): string {
     return chunks.join('\n\n');
   }
   if (platform === 'wechat_mp') {
-    const summary = sentences[0];
-    const body = sentences.slice(1).join('\n\n') || sentences[0];
-    return `开头摘要\n${summary}\n\n正文\n${body}\n\n小结\n把上面能马上用的一点先做起来。`;
+    const usable = sentences
+      .map((sentence) => sentence.replace(/^(?:开头摘要|正文|小结)[:：\s]*/g, '').trim())
+      .filter((sentence) => sentence && !/^(?:开头摘要|正文|小结)$/.test(sentence));
+    const summary = usable[0] || '';
+    const body = usable.slice(1).join('\n\n');
+    const close = usable.length ? '把上面能马上用的一点先做起来。' : '';
+    return [summary, body, close].filter(Boolean).join('\n\n');
   }
   return sentences.join('\n');
+}
+
+function conclusionSentence(sentences: string[]): string {
+  for (const sentence of sentences) {
+    const core = sentence.replace(/[。！？!?]+$/g, '').replace(/^先说结论[:：]\s*/, '').trim();
+    if ([...core].length >= 4) return core;
+  }
+  return '';
 }
 
 function clampScore(value: number, max: number): number {
@@ -154,7 +169,7 @@ export function scoreNativeTone(text: string, platform = 'xhs'): NativeToneScore
   if (platform === 'xhs') platformScore = avgLen > 0 && avgLen <= 42 && paragraphs.length >= 2 ? 20 : 12;
   else if (platform === 'douyin' || platform === 'weixin') platformScore = spoken && [...body].length <= 360 ? 20 : 11;
   else if (platform === 'bilibili') platformScore = paragraphs.length >= 3 ? 20 : 12;
-  else if (platform === 'wechat_mp') platformScore = /摘要|小结|正文/.test(body) || paragraphs.length >= 3 ? 20 : 12;
+  else if (platform === 'wechat_mp') platformScore = paragraphs.length >= 3 ? 20 : 12;
   const voiceScore = platform === 'douyin' || platform === 'weixin' || platform === 'xhs' ? (spoken ? 20 : 10) : (/你|我们/.test(body) ? 16 : 12);
   const closeScore = hasQuestion || /评论区|收藏|转发/.test(body) ? 10 : 5;
   const labelScore = aiLabelPresent ? 10 : 0;

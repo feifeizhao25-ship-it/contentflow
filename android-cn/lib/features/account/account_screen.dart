@@ -7,9 +7,9 @@ import 'plan_usage_screen.dart';
 import '../video/ai_short_video.dart';
 import '../phase1/phase1_hub.dart';
 import '../../core/error_text.dart';
-import 'package:flutter/services.dart';
 import '../../config/cn_config.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
+import '../auth/legal_links.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -33,11 +33,17 @@ class AccountScreen extends ConsumerWidget {
 
   /// 失败后再拉一次用户信息。下拉和「重试」都走这里。
   Future<void> _reloadUser(WidgetRef ref) async {
+    ref.invalidate(videoWalletProvider);
+    ref.invalidate(videoJobsProvider);
     final pending = ref.refresh(userProvider.future);
     try {
-      await pending;
+      await Future.wait([
+        pending,
+        ref.read(videoWalletProvider.future),
+        ref.read(videoJobsProvider.future),
+      ]);
     } catch (_) {
-      // 错误交给 error 分支显示，这里结束刷新指示器。
+      // 错误交给对应模块显示，这里结束刷新指示器。
     }
   }
 
@@ -327,7 +333,7 @@ class AccountScreen extends ConsumerWidget {
     );
   }
 
-  /// 隐私政策 / 用户协议：显示网页地址并可复制（App 暂未引入浏览器跳转依赖）。
+  /// 隐私政策 / 用户协议：直接打开完整页面，复制链接留作辅助。
   Widget _buildLinkItem(BuildContext context, IconData icon, String title, String url) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
@@ -340,26 +346,8 @@ class AccountScreen extends ConsumerWidget {
         title: Text(title),
         subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-        onTap: () => showDialog(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(title),
-            content: SelectableText('请在浏览器中打开：\n$url'),
-            actions: [
-              TextButton(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: url));
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('链接已复制')));
-                  }
-                },
-                child: const Text('复制链接'),
-              ),
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('关闭')),
-            ],
-          ),
-        ),
+        onTap: () => openLegalPage(context, title, url),
+        onLongPress: () => showLegalSheet(context, title, url),
       ),
       ),
     );
@@ -387,8 +375,11 @@ class AccountScreen extends ConsumerWidget {
   Future<void> _confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
     final passwordController = TextEditingController();
     var acknowledged = false;
-    final confirmed = await showDialog<bool>(
+    var submitting = false;
+    String? errorText;
+    final deleted = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setState) => AlertDialog(
           title: const Text('注销账号'),
@@ -407,9 +398,13 @@ class AccountScreen extends ConsumerWidget {
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: acknowledged,
-                  onChanged: (v) => setState(() => acknowledged = v ?? false),
+                  onChanged: submitting ? null : (v) => setState(() => acknowledged = v ?? false),
                   title: const Text('我已了解注销后果'),
                 ),
+                if (errorText != null) ...[
+                  const SizedBox(height: 8),
+                  Text(errorText!, key: const ValueKey('delete-account-error'), style: const TextStyle(color: Colors.red)),
+                ],
                 const SizedBox(height: 4),
                 SelectableText('也可以在网页端「设置 → 账号与数据」中注销：${AppConfig.accountSettingsUrl}',
                     style: const TextStyle(fontSize: 12, color: Colors.grey)),
@@ -417,28 +412,36 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('取消')),
+            TextButton(onPressed: submitting ? null : () => Navigator.pop(dialogContext, false), child: const Text('取消')),
             TextButton(
-              onPressed: acknowledged ? () => Navigator.pop(dialogContext, true) : null,
-              child: const Text('确认注销', style: TextStyle(color: Colors.red)),
+              onPressed: acknowledged && !submitting
+                  ? () async {
+                      setState(() {
+                        submitting = true;
+                        errorText = null;
+                      });
+                      try {
+                        await ref.read(apiClientProvider).deleteAccount(password: passwordController.text);
+                        if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                      } catch (e) {
+                        setState(() {
+                          submitting = false;
+                          errorText = friendlyError(e, fallback: '注销失败，请稍后重试，或到网页端「设置 → 账号与数据」注销');
+                        });
+                      }
+                    }
+                  : null,
+              child: Text(submitting ? '正在注销' : '确认注销', style: const TextStyle(color: Colors.red)),
             ),
           ],
         ),
       ),
     );
-    if (confirmed != true) return;
-    try {
-      await ref.read(apiClientProvider).deleteAccount(password: passwordController.text);
-      ref.invalidate(authStateProvider);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('账号已注销')));
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyError(e, fallback: '注销失败，请稍后重试，或到网页端「设置 → 账号与数据」注销'))),
-        );
-      }
+    passwordController.dispose();
+    if (deleted != true) return;
+    ref.invalidate(authStateProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('账号已注销')));
     }
   }
 

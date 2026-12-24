@@ -21,6 +21,7 @@ import { buildCopyText, downloadLabelledCover, isManualPlatform, manualPlatformN
 import { displayFailureReason, isFilterActive, publishFilterQuery, type PublishFilter } from '@/lib/publish-filter';
 import { formatCnDate, platformDisplay } from '@/lib/cn-display';
 import { titleLimitNote } from '@/lib/title-limit';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 type PublishTask = {
     id: string;
@@ -146,7 +147,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     };
 
     const copyPiece = async (text: string) => {
-        await navigator.clipboard.writeText(text);
+        await copyTextOrThrow(text);
         message.success('已复制');
     };
 
@@ -160,7 +161,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     const copyText = async (task: PublishTask) => {
         try {
             const kit = await loadKit(task);
-            await navigator.clipboard.writeText(buildCopyText(kit));
+            await copyTextOrThrow(buildCopyText(kit));
             message.success(kit.aiGenerated ? '文案已复制（含「AI 生成」标识，请勿删除）' : '文案已复制');
         } catch (error) {
             message.error(safeErrorText(error, '复制失败，请稍后重试'));
@@ -170,7 +171,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     const downloadCover = async (task: PublishTask) => {
         try {
             const kit = await loadKit(task);
-            if (!kit.coverUrl) { message.info('当前内容还没有封面图'); return; }
+            if (!kit.coverUrl) { message.warning('当前内容还没有封面图，请先到封面工坊生成'); return; }
             await downloadLabelledCover(kit.coverUrl, `${kit.title || '封面'}-${kit.platformName}`, { contentId: kit.contentId, providerCode: kit.providerCode });
         } catch (error) {
             message.error(safeErrorText(error, '封面下载失败，请稍后重试'));
@@ -187,7 +188,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
         try {
             const kit = await loadKit(task);
             setConfirmKit(kit);
-            const report = await apiClient.post<any>('/publish/pre-publish-report', { text: kit.body, title: kit.title, platform: kit.platform || task.platform });
+            const report = await apiClient.post<any>('/publish/pre-publish-report', { text: kit.body, title: kit.title, platform: kit.platform || task.platform, aiGenerated: kit.aiGenerated, source: kit.aiGenerated ? 'ai' : 'manual' });
             setConfirmReport(report);
         } catch (error) {
             message.error(safeErrorText(error, '体检结论暂时无法读取，请稍后重试'));
@@ -196,8 +197,12 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
 
     const submitManualDone = async () => {
         if (!confirmTask) return;
-        if (!aiChecked || !publishedChecked) {
-            message.info('请先确认人工智能生成标识，并勾选「已确认发布」');
+        if ((confirmKit?.aiGenerated && !aiChecked) || !publishedChecked) {
+            message.info(confirmKit?.aiGenerated ? '请先确认人工智能生成标识，并勾选「已确认发布」' : '请勾选「已确认发布」');
+            return;
+        }
+        if (postUrl.trim() && !/^https:\/\//i.test(postUrl.trim())) {
+            message.info('作品链接需要以 https:// 开头');
             return;
         }
         setConfirming(true);
@@ -268,7 +273,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                 cancelText="取消"
                 cancelButtonProps={{ className: 'cn-cjk-pair' }}
                 confirmLoading={confirming}
-                okButtonProps={{ disabled: !aiChecked || !publishedChecked }}
+                okButtonProps={{ disabled: (!confirmKit?.aiGenerated ? false : !aiChecked) || !publishedChecked }}
                 onOk={() => void submitManualDone()}
                 onCancel={() => setConfirmTask(null)}
             >
@@ -291,10 +296,12 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                             <Button size="small" onClick={() => void downloadCover(confirmTask!)}>复制或下载封面</Button>
                         </div>
                     ) : null}
+                    {confirmKit?.aiGenerated ? (
                     <label className="flex items-start gap-2">
                         <input type="checkbox" checked={aiChecked} onChange={(event) => setAiChecked(event.target.checked)} />
                         <span>我已确认正文和封面保留「AI 生成」标识，发布时不会删除或隐藏。</span>
                     </label>
+                    ) : <p className="text-zinc-600">这条内容是手动创建，无需人工智能生成标识。</p>}
                     <label className="flex items-start gap-2">
                         <input type="checkbox" checked={publishedChecked} onChange={(event) => setPublishedChecked(event.target.checked)} />
                         <span>已确认发布：我已在{confirmTask ? manualPlatformName(confirmTask.platform) : '平台'}亲自发出这条内容。</span>

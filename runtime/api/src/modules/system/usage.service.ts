@@ -3,7 +3,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { effectiveEntitlements } from '../billing/effective-limits';
-import { TTS_QUOTA_MESSAGE } from '../billing/cn-media-quota';
+import { TTS_NOT_INCLUDED_MESSAGE, TTS_QUOTA_MESSAGE } from '../billing/cn-media-quota';
 import { buildAiMediaMetadata } from '../../common/ai-content-label';
 import { PrismaService } from '../../database/prisma.service';
 import { chinaMonthPeriod } from '../../common/china-period';
@@ -261,6 +261,12 @@ export class UsageService {
     return limit === -1 || adjustedCurrent < limit;
   }
 
+  async imageMonthlyLimit(tenantId: string): Promise<number> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) return 0;
+    return effectiveEntitlements(tenant).limits.max_images_monthly ?? 0;
+  }
+
   /** 朗读汉字按月计入 tenant.usage_stats，不改表结构。 */
   async consumeTtsChars(tenantId: string, chars: number, write = true): Promise<void> {
     if (!Number.isSafeInteger(chars) || chars <= 0) throw new BadRequestException('没有可朗读的文字');
@@ -272,7 +278,8 @@ export class UsageService {
       ? { ...(tenant.usage_stats as Record<string, unknown>) }
       : {};
     const used = stats.tts_period === period ? Number(stats.tts_chars) || 0 : 0;
-    if (cap <= 0 || used + chars > cap) throw new BadRequestException(TTS_QUOTA_MESSAGE);
+    if (cap <= 0) throw new BadRequestException(TTS_NOT_INCLUDED_MESSAGE);
+    if (used + chars > cap) throw new BadRequestException(TTS_QUOTA_MESSAGE);
     if (!write) return;
     await this.prisma.tenant.update({
       where: { id: tenantId },

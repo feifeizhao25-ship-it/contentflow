@@ -151,6 +151,40 @@ export class BillingController {
     });
   }
 
+  @Get('payment-status')
+  @ApiOperation({ summary: '当前支付通道是否已配置。未配置时如实返回，不假装可扣款' })
+  paymentStatus() {
+    const wechat = Boolean(process.env.WECHAT_PAY_MCH_ID && process.env.WECHAT_PAY_APP_ID && process.env.WECHAT_PAY_PRIVATE_KEY);
+    const alipay = Boolean(process.env.ALIPAY_APP_ID && process.env.ALIPAY_PRIVATE_KEY && process.env.ALIPAY_PUBLIC_KEY);
+    const apple = Boolean(process.env.APPLE_IAP_SHARED_SECRET);
+    return {
+      wechat,
+      alipay,
+      apple,
+      mode: wechat || alipay || apple ? 'live' : 'unconfigured',
+      notice: wechat || alipay || apple
+        ? '已接通的通道会走真实支付下单。'
+        : '支付商户资料尚未配置，当前不能真实扣款。',
+      alipayNotice: alipay ? '支付宝已配置。' : '支付宝待 ICP 与商户资料放行后开通。',
+      appleNotice: apple ? '苹果内购共享密钥已配置。' : '苹果内购共享密钥尚未配置，未核验票据，也未开通套餐。',
+    };
+  }
+
+  @Post('iap/verify')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: '核验 iOS 应用内购买票据。未配置共享密钥时拒绝，不假装开通' })
+  async verifyIap(@Request() req: any, @Body() body: { receipt?: string; productId?: string; transactionId?: string }) {
+    await this.requireBillingManager(req);
+    if (!process.env.APPLE_IAP_SHARED_SECRET) {
+      throw new ServiceUnavailableException('苹果内购共享密钥尚未配置，未核验票据，也未开通套餐');
+    }
+    if (!body?.receipt || !body?.productId || !body?.transactionId) {
+      throw new BadRequestException('请提供票据、商品编号和交易编号');
+    }
+    return this.billingService.verifyAppleReceipt(req.user.tenantId, body as { receipt: string; productId: string; transactionId: string });
+  }
+
   // 公开端点:定价页与落地页直接消费,不要求登录
   getPlans(market: 'global'): { market: 'global'; plans: typeof PLANS };
   getPlans(market: 'cn'): { market: 'cn'; plans: ReturnType<typeof presentChinaPlan>[] };

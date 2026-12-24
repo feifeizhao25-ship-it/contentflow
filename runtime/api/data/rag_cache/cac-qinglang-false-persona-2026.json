@@ -21,14 +21,17 @@
   "reviewed_by": null,
   "reviewed_at": null,
   "reviewer": "",
-  "review_status": "已过期·待复核人决定",
+  "review_status": "已启用",
   "expires_at": "2026-12-01T00:00:00+08:00",
   "auto_extend": false,
   "jurisdiction": "CN",
   "region": "CN",
   "doi": null,
-  "published": false,
-  "note": "已过期·待复核人决定。专项于 2026-12-01 到期，不自动延期，也不给用户展示。复核人留空。",
+  "published": true,
+  "note": "产品负责人授权启用。专项已过期，保留可引用并附加时效提示。不填写第三方审核人姓名。",
   "excerpt": "中央网信办部署为期2个月的“清朗·整治短视频虚假人设乱象”专项行动，重点整治5方面问题，包括假扮弱势群体、利用AI等仿冒人物（通过AI合成虚假音视频假冒公众人物实施虚假代言、营销）等。专项为阶段性行动，到期后是否转为常态化规则须人工复核。本条是待审核摘录，不是法律意见。",
-  "content_hash": "0865cfc56212e0ae99592397364b9fb191a167e65311b2e9b6c3fe67edd97172"
+  "content_hash": "0865cfc56212e0ae99592397364b9fb191a167e65311b2e9b6c3fe67edd97172",
+  "authorization_source": "owner_approved",
+  "expiry_notice": "时效提示：该专项行动已过标注截止期(2026-12-01)，作历史执法口径参考，检索时降权但不屏蔽。",
+  "freshness_badge": "已过专项期"
 }

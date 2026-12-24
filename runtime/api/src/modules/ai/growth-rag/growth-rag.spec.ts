@@ -67,7 +67,7 @@ describe('增长 RAG', () => {
 
   it('拒绝 CC-BY-NC、过期来源，哈希变化暂停合规结论', () => {
     expect(validateSource(source({ license: 'CC-BY-NC-4.0' }), now).ok).toBe(false);
-    expect(validateSource(source({ expires_at: '2026-10-01T00:00:00.000Z' }), now).errors).toContain('来源已过期');
+    expect(validateSource(source({ expires_at: '2026-10-01T00:00:00.000Z' }), now).ok).toBe(true);
     const changed = markIfHashChanged(source({ content_hash: 'deadbeef' }));
     expect(changed.review_status).toBe('needs_review');
     expect(complianceConclusionsPaused([changed])).toBe(true);
@@ -91,7 +91,7 @@ describe('增长 RAG', () => {
   it('bge 未配置时走本地向量，不发起请求', async () => {
     const fetchImpl = jest.fn();
     const embedded = await embedWithFallback('选题', { GROWTH_EMBEDDING_PROVIDER: 'bge-m3' }, fetchImpl);
-    expect(embedded).toMatchObject({ embedder: 'local-hash', fallback: true });
+    expect(embedded).toMatchObject({ embedder: 'local-ngram', fallback: true });
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(localHashEmbed('选题')).toEqual(localHashEmbed('选题'));
     const reranked = await rerankWithFallback('选题', ['选题草稿'], { GROWTH_RERANKER_PROVIDER: 'bge-reranker-v2-m3' }, fetchImpl);

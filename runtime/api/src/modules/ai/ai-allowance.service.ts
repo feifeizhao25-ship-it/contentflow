@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AIService } from './ai.service';
 import { IMAGE_TOKEN_EQUIVALENT } from './model-pricing';
-import { IMAGE_QUOTA_MESSAGE, VIDEO_NOT_LAUNCHED_MESSAGE } from '../billing/cn-media-quota';
+import { VIDEO_NOT_LAUNCHED_MESSAGE, imageQuotaNotice } from '../billing/cn-media-quota';
 import { quotaExceededException } from '../../common/quota-error';
 import {
   AI_MONTHLY_QUOTA_MESSAGE,
@@ -82,9 +82,16 @@ export class AiAllowanceService {
   }
 
   /** 国内档每月图片张数。额度写在套餐里，这里在生成前拦住。 */
+  async imageMonthlyLimit(tenantId: string): Promise<number> {
+    return this.usageService.imageMonthlyLimit(tenantId);
+  }
+
   async assertImageSlot(tenantId: string): Promise<void> {
     const ok = await this.usageService.checkQuota(tenantId, ResourceType.IMAGES, 1);
-    if (!ok) throw new HttpException({ message: IMAGE_QUOTA_MESSAGE, error: 'AI_IMAGE_MONTHLY_QUOTA' }, HttpStatus.FORBIDDEN);
+    if (!ok) {
+      const limit = await this.usageService.imageMonthlyLimit(tenantId);
+      throw new HttpException({ message: imageQuotaNotice(limit), error: 'AI_IMAGE_MONTHLY_QUOTA' }, HttpStatus.FORBIDDEN);
+    }
   }
 
   async assertTtsChars(tenantId: string, chars: number): Promise<void> {

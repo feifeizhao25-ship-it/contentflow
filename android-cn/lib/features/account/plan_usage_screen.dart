@@ -5,7 +5,8 @@ import '../../config/cn_config.dart';
 import '../../core/plan_names.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
-import 'package:contentflow_cn/core/friendly_error.dart';
+import '../../core/error_text.dart';
+import '../../core/friendly_error.dart';
 
 /// 套餐与用量：全部来自服务端 GET /billing/subscription，没有本地推算或占位数字。
 final subscriptionStatusProvider = FutureProvider.autoDispose<SubscriptionStatus>((ref) {
@@ -161,11 +162,67 @@ class PlanUsageScreen extends ConsumerWidget {
   }
 }
 
-class _Body extends StatelessWidget {
+class _Body extends ConsumerWidget {
   final SubscriptionStatus status;
   final AsyncValue<List<Map<String, dynamic>>> plans;
   final AsyncValue<List<Map<String, dynamic>>> quotes;
   const _Body({required this.status, required this.plans, required this.quotes});
+
+  Future<void> _pay(BuildContext context, WidgetRef ref, Map<String, dynamic> plan) async {
+    final id = '${plan['id'] ?? ''}';
+    if (id.isEmpty || id == 'free' || id == 'enterprise') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('该档位不能在应用内直接开通')));
+      return;
+    }
+    try {
+      final statusMap = await ref.read(apiClientProvider).getPaymentStatus();
+      if (statusMap['wechat'] != true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${statusMap['notice'] ?? '微信支付尚未配置，未创建订单'}')));
+        return;
+      }
+      final order = await ref.read(apiClientProvider).createBillingOrder(
+            planId: id,
+            billingCycle: 'monthly',
+            paymentMethod: 'wechat',
+            idempotencyKey: 'and-${DateTime.now().millisecondsSinceEpoch}',
+          );
+      final orderNo = '${order['orderNo'] ?? ''}';
+      if (orderNo.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有返回订单号，未发起扣款。请稍后重试。')));
+        return;
+      }
+      final payUrl = '${order['paymentUrl'] ?? ''}';
+      if (payUrl.isNotEmpty && context.mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('请完成微信支付'),
+            content: SelectableText('订单 $orderNo\n支付链接：$payUrl\n\n用微信打开该链接完成付款。付完后回到本页，系统会核对订单。'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('我已付款，开始核对')),
+            ],
+          ),
+        );
+      }
+      for (var i = 0; i < 8; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        final snap = await ref.read(apiClientProvider).reconcileBillingOrder(orderNo);
+        if ('${snap['status']}' == 'paid' || '${snap['plan']}' == id) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('支付已确认，套餐状态已更新')));
+          }
+          return;
+        }
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('订单 $orderNo 仍待支付。请完成微信支付后回到本页刷新。失败时可重新下单。')));
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      final hint = friendlyError(error, fallback: '支付未完成。请检查网络后重试，不会重复扣款。');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hint)));
+    }
+  }
 
   Widget _row(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -176,7 +233,7 @@ class _Body extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = status.limits;
     final pending = status.quotaUnconfirmed;
     String lim(String key) => pending ? '待确认' : (l.containsKey(key) ? _limit(l[key]!) : '—');
@@ -251,7 +308,7 @@ class _Body extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('可购套餐与升级补差价', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text('价格和补差价以后端实时报价为准。手机端暂不拉起支付，请前往网页端完成支付。'),
+              const Text('价格和补差价以后端实时报价为准。安卓端可发起微信支付并轮询订单状态；支付宝待 ICP 与商户资料放行后开通。'),
               const SizedBox(height: 8),
               plans.when(
                 loading: () => const LinearProgressIndicator(),
@@ -269,6 +326,7 @@ class _Body extends StatelessWidget {
                                 (item) => item?['planId'] == plan['id'],
                                 orElse: () => null,
                               ),
+                          onPay: () => _pay(context, ref, plan),
                         ),
                     ],
                   );
@@ -289,7 +347,8 @@ class _PlanTile extends StatelessWidget {
   final Map<String, dynamic> plan;
   final String currentPlan;
   final Map<String, dynamic>? quote;
-  const _PlanTile({required this.plan, required this.currentPlan, required this.quote});
+  final VoidCallback? onPay;
+  const _PlanTile({required this.plan, required this.currentPlan, required this.quote, this.onPay});
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +366,9 @@ class _PlanTile extends StatelessWidget {
         if (upgrade)
           Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
         for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        const Text('前往网页端完成支付', style: TextStyle(fontSize: 12)),
+        if (!current && onPay != null)
+          TextButton(onPressed: onPay, child: const Text('微信支付开通')),
+        const Text('可在本页发起支付，结果以服务端订单状态为准', style: TextStyle(fontSize: 12)),
       ]),
     );
   }

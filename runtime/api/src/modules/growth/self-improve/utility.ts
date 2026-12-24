@@ -73,6 +73,17 @@ export class UtilityLedger {
   get(name: string): UtilityRecord {
     return this.load().records[normalizeName(name)] ?? { ema: DEFAULT_UTILITY, n: 0, last_seen: '' };
   }
+  recordForTenant(tenantId: string, name: string, outcome: number): UtilityRecord {
+    const global = this.record(name, outcome);
+    if (tenantId) this.record(`${tenantId}:${name}`, outcome);
+    return global;
+  }
+  utilityForTenant(tenantId: string, name: string, dflt = DEFAULT_UTILITY): number {
+    const local = tenantId ? this.load().records[normalizeName(`${tenantId}:${name}`)] : undefined;
+    const global = this.utility(name, dflt);
+    if (!local || local.n === 0) return global;
+    return 0.6 * local.ema + 0.4 * global;
+  }
   utility(name: string, dflt = DEFAULT_UTILITY): number {
     const r = this.load().records[normalizeName(name)];
     return !r || r.n === 0 ? dflt : r.ema;

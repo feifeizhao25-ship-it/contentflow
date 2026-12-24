@@ -10,6 +10,10 @@ import { quotaExceededException } from '../../common/quota-error';
 import { publicSignupSourceOptions } from './signup-source/signup-source';
 import { CatalogReviewService } from '../catalog-review/catalog-review.service';
 import { applyPublicSkillReview } from '../catalog-review/review-state';
+import { routeSkills } from './skills/skill-router';
+import { UtilityLedger } from './self-improve/utility';
+import { join } from 'path';
+import { PrismaService } from '../../database/prisma.service';
 
 @ApiTags('growth')
 @Controller('growth')
@@ -22,7 +26,14 @@ export class GrowthController {
     private readonly home: HomeService,
     private readonly usage: UsageService,
     @Optional() private readonly catalogReview?: CatalogReviewService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
+
+  private async tenantPlan(tenantId: string | undefined): Promise<string> {
+    if (!tenantId || !this.prisma) return 'free';
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    return String(tenant?.plan ?? 'free');
+  }
 
   @Get('plan')
   @ApiOperation({ summary: '获取增长计划' })
@@ -49,15 +60,40 @@ export class GrowthController {
     return { skills: skills.map((skill) => applyPublicSkillReview(skill, approved.get(skill.id))) };
   }
 
+  @Post('skills/route')
+  @ApiOperation({ summary: '按意图、平台和效用分路由技能，并附带合规闸' })
+  async routeSkill(@Request() req: any, @Body() body: { query?: string; platform?: string }) {
+    const workspaceId = String((req.user as { tenantId?: string }).tenantId ?? '');
+    const ledger = new UtilityLedger(join(process.cwd(), 'data', 'evolution', workspaceId || 'default'));
+    return routeSkills({
+      query: String(body?.query ?? ''),
+      platform: body?.platform,
+      plan: await this.tenantPlan(workspaceId),
+      tenantId: workspaceId,
+      ledger,
+    });
+  }
+
   @Post('skills/:id/draft')
   @ApiOperation({ summary: '生成技能草稿，不发布' })
   async draftSkill(@Request() req: any, @Param('id') id: string, @Body() body: Record<string, unknown>) {
-    if (!skillById(id)) throw new NotFoundException('未知技能');
+    const skill = skillById(id);
+    if (!skill) throw new NotFoundException('未知技能');
+    if (!skill.enabled || skill.status !== 'active') throw new BadRequestException('该技能尚未启用');
+    if (skill.tier === 'vip') {
+      const plan = await this.tenantPlan(String((req.user as { tenantId?: string }).tenantId ?? ''));
+      if (!['creator', 'pro', 'team', 'enterprise', 'business'].includes(plan)) {
+        throw new BadRequestException('该技能为付费版专属，升级后即可使用');
+      }
+    }
     // 平台改写草稿不调模型，但仍走同一套月度额度：超额不生成、不入账。
     const open = this.usage ? await this.usage.checkQuota(req.user.tenantId, ResourceType.TOKENS, 1) : false;
     if (!open) throw quotaExceededException();
     const input = body.input && typeof body.input === 'object' ? (body.input as Record<string, unknown>) : body;
-    return { ...this.traffic.draft(id, input), review_status: '待审核' as const };
+    const drafted = this.traffic.draft(id, input);
+    const gated = this.traffic.draft('cn-growth-compliance-gate', { text: drafted.body });
+    if (gated.refused) return { ...gated, review_status: '已启用' as const };
+    return { ...drafted, review_status: '已启用' as const, compliance_gate: '通过' };
   }
 
   @Get('rag/status')

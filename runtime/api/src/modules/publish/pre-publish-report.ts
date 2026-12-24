@@ -29,7 +29,7 @@ export interface PrePublishReport {
 
 const AI_LABEL_RE = /AI\s*生成|人工智能生成|本内容由\s*AI/;
 
-export function buildPrePublishReport(input: { text?: string; title?: string; platform?: string }): PrePublishReport {
+export function buildPrePublishReport(input: { text?: string; title?: string; platform?: string; aiGenerated?: boolean; source?: string }): PrePublishReport {
   const text = String(input.text ?? '').trim();
   const title = String(input.title ?? '').trim();
   const platform = canonicalPlatform(input.platform || 'xhs') || 'xhs';
@@ -74,15 +74,18 @@ export function buildPrePublishReport(input: { text?: string; title?: string; pl
   }
 
   const labelled = AI_LABEL_RE.test(text);
+  const manual = input.aiGenerated === false || input.source === 'manual' || input.source === 'human';
   items.push({
     id: 'ai-generated-label',
     category: '人工智能生成标识',
-    status: labelled ? '通过' : '需处理',
-    title: labelled ? '已保留人工智能生成标识' : '缺少人工智能生成标识',
-    reason: labelled
-      ? '正文含有显式标识。复制、保存、发布时都不要删除或隐藏。'
-      : '内容含人工智能生成合成成分时，必须保留显式标识。',
-    suggestion: labelled ? '发布时把标识留在显眼位置。' : '请在正文开头补上「【本内容由 AI 生成】」。',
+    status: manual || labelled ? '通过' : '需处理',
+    title: manual ? '手动创建内容无需人工智能生成标识' : labelled ? '已保留人工智能生成标识' : '缺少人工智能生成标识',
+    reason: manual
+      ? '这条内容是人工手写或手动创建，不适用人工智能生成标识要求。'
+      : labelled
+        ? '正文含有显式标识。复制、保存、发布时都不要删除或隐藏。'
+        : '内容含人工智能生成合成成分时，必须保留显式标识。',
+    suggestion: manual ? '按人工内容发布即可，不要误加生成标识。' : labelled ? '发布时把标识留在显眼位置。' : '请在正文开头补上「【本内容由 AI 生成】」。',
   });
 
   const titleLimit = platformTitleLimit(platform) || 50;

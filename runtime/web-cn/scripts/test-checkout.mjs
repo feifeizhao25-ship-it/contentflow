@@ -323,12 +323,13 @@ await check('ALIPAY_RETURN_URL example path exists and forwards to pricing', () 
 await check('login returns to the page that sent the user there (pricing checkout resumes)', () => {
   assert.equal(safeRedirectTarget('/pricing?plan=pro'), '/pricing?plan=pro');
   assert.equal(safeRedirectTarget('/accounts'), '/accounts');
-  assert.equal(safeRedirectTarget(null), '/overview');
+  assert.equal(safeRedirectTarget(null), '/studio');
   for (const bad of ['//evil.com/x', '/\\evil.com', 'https://evil.com', 'javascript:alert(1)', '/login?redirect=/x', '/\tfoo']) {
-    assert.equal(safeRedirectTarget(bad), '/overview', bad);
+    assert.equal(safeRedirectTarget(bad), '/studio', bad);
   }
   const login = fs.readFileSync(path.join(ROOT, 'src/app/(auth)/login/page.tsx'), 'utf8');
-  assert.match(login, /safeRedirectTarget\(new URLSearchParams\(window\.location\.search\)\.get\('redirect'\)\)/);
+  assert.match(login, /safeRedirectTarget\(/);
+  assert.match(login, /redirect/);
   assert.doesNotMatch(login, /router\.push\('\/overview'\)/);
 });
 

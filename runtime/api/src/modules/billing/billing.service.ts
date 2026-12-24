@@ -10,6 +10,7 @@ import {
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { CN_PLANS, LEGACY_CN_PLANS, CN_PLAN_VERSION, ChinaPlanDefinition } from './plans.constant';
+import { appleProductFor } from './apple-iap-products';
 import { createAlipayPagePay } from './alipay.adapter';
 import { createWeChatNativePay } from './wechat-pay.adapter';
 import {
@@ -245,6 +246,145 @@ export class BillingService {
     });
   }
 
+  async verifyAppleReceipt(tenantId: string, body: { receipt: string; productId: string; transactionId: string }) {
+    const secret = process.env.APPLE_IAP_SHARED_SECRET;
+    if (!secret) throw new ServiceUnavailableException('苹果内购共享密钥尚未配置，未核验票据，也未开通套餐');
+    const mapped = appleProductFor(body.productId);
+    if (!mapped) throw new BadRequestException('无法识别的苹果内购商品，套餐未变更');
+    const payload = await this.fetchAppleReceipt(body.receipt, secret);
+    if (payload.status !== 0) throw new BadRequestException('苹果票据未通过核验，套餐未变更');
+    const purchases = [
+      ...(payload.latest_receipt_info ?? []),
+      ...(payload.receipt?.in_app ?? []),
+    ];
+    const matched = purchases.find((item) =>
+      item.product_id === body.productId
+      && (item.transaction_id === body.transactionId || item.original_transaction_id === body.transactionId),
+    );
+    if (!matched) throw new BadRequestException('票据中没有对应的商品和交易编号，套餐未变更');
+
+    const existingEvent = await this.prisma.paymentWebhookEvent.findUnique({
+      where: { provider_provider_event_id: { provider: 'apple', provider_event_id: body.transactionId } },
+    });
+    if (existingEvent) {
+      return {
+        verified: true, duplicate: true, tenantId, productId: body.productId,
+        transactionId: body.transactionId, planId: mapped.planId,
+        notice: '该笔苹果交易已经入账，没有重复开通。',
+      };
+    }
+
+    const amount = mapped.billingCycle === 'yearly' ? mapped.plan.priceYearlyCny : mapped.plan.priceMonthlyCny;
+    if (amount == null || amount <= 0) throw new BadRequestException('套餐价格未配置，套餐未变更');
+    const idempotencyKey = `apple-${body.transactionId}`.slice(0, 128);
+    const replay = await this.prisma.paymentOrder.findFirst({
+      where: { tenant_id: tenantId, idempotency_key: idempotencyKey },
+    });
+    if (replay?.status === 'paid') {
+      return {
+        verified: true, duplicate: true, tenantId, productId: body.productId,
+        transactionId: body.transactionId, planId: mapped.planId, orderNo: replay.order_no,
+        notice: '该笔苹果交易已经入账，没有重复开通。',
+      };
+    }
+    const orderNo = replay?.order_no ?? `CF${Date.now()}${randomUUID().replace(/-/g, '').slice(0, 10)}`;
+    if (!replay) {
+      try {
+        await this.prisma.paymentOrder.create({
+          data: {
+            tenant_id: tenantId,
+            order_no: orderNo,
+            idempotency_key: idempotencyKey,
+            market: 'cn',
+            plan_id: mapped.plan.id,
+            billing_cycle: mapped.billingCycle,
+            order_type: 'subscription',
+            product_name: mapped.plan.name,
+            plan_snapshot: {
+              version: CN_PLAN_VERSION,
+              ...mapped.plan,
+              originalAmount: amount,
+              creditAmount: 0,
+              payableAmount: amount,
+              isUpgrade: false,
+              remainingDays: 0,
+            },
+            amount,
+            currency: 'CNY',
+            payment_method: 'apple',
+            status: 'pending',
+            payment_url: null,
+          },
+        });
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'P2002') throw error;
+        const winner = await this.prisma.paymentOrder.findFirst({
+          where: { tenant_id: tenantId, idempotency_key: idempotencyKey },
+        });
+        if (winner?.status === 'paid') {
+          return {
+            verified: true, duplicate: true, tenantId, productId: body.productId,
+            transactionId: body.transactionId, planId: mapped.planId, orderNo: winner.order_no,
+            notice: '该笔苹果交易已经入账，没有重复开通。',
+          };
+        }
+        if (!winner) throw error;
+        await this.markPaid({
+          orderNo: winner.order_no,
+          provider: 'apple',
+          providerEventId: body.transactionId,
+          providerOrderNo: body.transactionId,
+          paidAmount: amount,
+          payloadHash: createHash('sha256').update(body.receipt).digest('hex'),
+          signatureValid: true,
+        });
+        return {
+          verified: true, duplicate: false, tenantId, productId: body.productId,
+          transactionId: body.transactionId, planId: mapped.planId, orderNo: winner.order_no,
+          notice: '票据已通过苹果核验，套餐已按服务端入账结果更新。',
+        };
+      }
+    }
+    await this.markPaid({
+      orderNo,
+      provider: 'apple',
+      providerEventId: body.transactionId,
+      providerOrderNo: body.transactionId,
+      paidAmount: amount,
+      payloadHash: createHash('sha256').update(body.receipt).digest('hex'),
+      signatureValid: true,
+    });
+    return {
+      verified: true, duplicate: false, tenantId, productId: body.productId,
+      transactionId: body.transactionId, planId: mapped.planId, orderNo,
+      notice: '票据已通过苹果核验，套餐已按服务端入账结果更新。',
+    };
+  }
+
+  private async fetchAppleReceipt(receipt: string, secret: string) {
+    const post = async (sandbox: boolean) => {
+      const endpoint = sandbox
+        ? 'https://sandbox.itunes.apple.com/verifyReceipt'
+        : 'https://buy.itunes.apple.com/verifyReceipt';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ 'receipt-data': receipt, password: secret, 'exclude-old-transactions': true }),
+      });
+      if (!response.ok) throw new ServiceUnavailableException('苹果票据核验暂时不可用，套餐未变更');
+      return response.json() as Promise<{
+        status?: number;
+        latest_receipt_info?: Array<{ product_id?: string; transaction_id?: string; original_transaction_id?: string }>;
+        receipt?: { in_app?: Array<{ product_id?: string; transaction_id?: string; original_transaction_id?: string }> };
+      }>;
+    };
+    const preferSandbox = process.env.APPLE_IAP_SANDBOX === '1';
+    const first = await post(preferSandbox);
+    if (first.status === 21007) return post(true);
+    if (first.status === 21008) return post(false);
+    return first;
+  }
+
   async requestRefund(tenantId: string, orderNo: string) {
     const order = await this.prisma.paymentOrder.findFirst({
       where: { tenant_id: tenantId, order_no: orderNo },
@@ -315,7 +455,7 @@ export class BillingService {
     signatureValid: boolean;
   }) {
     if (!input.signatureValid) throw new BadRequestException('支付回调签名无效');
-    if (!['wechat', 'alipay', 'bank_transfer'].includes(input.provider)) {
+    if (!['wechat', 'alipay', 'bank_transfer', 'apple'].includes(input.provider)) {
       throw new BadRequestException('不支持的支付回调渠道');
     }
     return this.prisma.$transaction(async (tx: any) => {

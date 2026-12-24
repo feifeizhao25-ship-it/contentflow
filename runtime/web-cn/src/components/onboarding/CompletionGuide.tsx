@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { useOnboardingStore, DOMAIN_NAMES, PLATFORM_NAMES } from '@/store/onboardingStore';
 import confetti from 'canvas-confetti';
 import clsx from 'clsx';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 export default function CompletionGuide() {
   const router = useRouter();
@@ -58,7 +59,7 @@ export default function CompletionGuide() {
         url: window.location.origin,
       });
     } else {
-      await navigator.clipboard.writeText('我刚刚完成了分发光子AI新手引导！使用分发光子AI，我轻松生成了第一个爆款脚本和视频，你也来试试吧！');
+      await copyTextOrThrow('我刚刚完成了分发光子AI新手引导！使用分发光子AI，我轻松生成了第一个爆款脚本和视频，你也来试试吧！');
       message.success('链接已复制到剪贴板');
     }
   };

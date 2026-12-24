@@ -26,7 +26,7 @@ export class PublishController {
 
   @Post('pre-publish-report')
   @ApiOperation({ summary: '发布前体检报告：合规、人工智能标识与平台基础规则' })
-  prePublishReport(@Body() body: { text?: string; title?: string; platform?: string }) {
+  prePublishReport(@Body() body: { text?: string; title?: string; platform?: string; aiGenerated?: boolean; source?: string }) {
     return buildPrePublishReport(body ?? {});
   }
 

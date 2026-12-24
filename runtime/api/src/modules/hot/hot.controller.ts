@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Request, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { HotService } from './hot.service';
 import { TopicIdeaService } from './topic-idea.service';
@@ -33,6 +33,18 @@ export class HotController {
   @ApiOperation({ summary: '添加选题。链接只保存 URL 和用户填写的摘要' })
   addIdea(@Request() req: any, @Body() body: { text?: string; url?: string; summary?: string; tags?: string[]; priority?: string }) {
     return this.topics.create(req.user.tenantId, req.user.sub, body ?? {});
+  }
+
+  @Patch('ideas/:id')
+  @ApiOperation({ summary: '编辑本租户的手动选题' })
+  updateIdea(@Param('id') id: string, @Request() req: any, @Body() body: { text?: string; url?: string; summary?: string; tags?: string[]; priority?: string }) {
+    return this.topics.update(req.user.tenantId, id, body ?? {});
+  }
+
+  @Delete('ideas/:id')
+  @ApiOperation({ summary: '删除本租户的手动选题' })
+  deleteIdea(@Param('id') id: string, @Request() req: any) {
+    return this.topics.remove(req.user.tenantId, id);
   }
 
   @Post('ideas/:id/schedule')

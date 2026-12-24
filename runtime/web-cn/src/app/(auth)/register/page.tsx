@@ -298,7 +298,7 @@ export default function RegisterPage() {
                     >
                         <Input
                             prefix={<TeamOutlined aria-hidden />}
-                            placeholder="团队/公司名称"
+                            placeholder="团队/公司名称（必填）"
                         />
                     </Form.Item>
 
@@ -314,7 +314,7 @@ export default function RegisterPage() {
                         <Input.Password
                             prefix={<LockOutlined aria-hidden />}
                             iconRender={passwordVisibilityIcon}
-                            placeholder="密码（至少6位）"
+                            placeholder="密码（6-20 位）"
                         />
                     </Form.Item>
 

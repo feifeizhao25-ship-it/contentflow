@@ -149,7 +149,7 @@ describe('合规资料人工复核流程（reviewed_by / reviewed_at）', () => 
     expect(logged).not.toContain('unreadable compliance source fields');
   });
 
-  it('仓库里待审核的合规资料字段可读，启动提醒不再说字段无法解析', async () => {
+  it('仓库里已启用的合规资料字段可读，启动提醒不再说字段无法解析', async () => {
     const dir = path.join(__dirname, '../../../data/rag_cache');
     const svc = new RagPolicyService({ get: (key: string) => key === 'RAG_POLICY_DIR' ? dir : 30 } as any);
     const warn = jest.spyOn((svc as any).logger, 'warn').mockImplementation(() => undefined);
@@ -162,20 +162,24 @@ describe('合规资料人工复核流程（reviewed_by / reviewed_at）', () => 
     expect(logged).not.toContain('unreadable compliance source fields');
   });
 
-  it('未复核、未发布的仓库资料仍保留正文，但不会被当成已核验来源返回', async () => {
+  it('产品负责人授权后的仓库资料可被生成与合规检查引用，过期专项带时效角标', async () => {
     const dir = path.join(__dirname, '../../../data/rag_cache');
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-24T00:00:00+08:00'));
     const svc = new RagPolicyService({ get: (key: string) => key === 'RAG_POLICY_DIR' ? dir : 365 } as any);
-    const selected = await svc.select(['douyin', 'bilibili'], 'AI标识广告');
+    const selected = await svc.select(['douyin', 'bilibili', 'all'], 'AI标识广告虚假人设');
     const names = (await fs.readdir(dir)).filter((name) => name.endsWith('.json'));
-    expect(names.length).toBeGreaterThan(0);
+    expect(names.length).toBe(9);
     for (const name of names) {
       const record = JSON.parse(await fs.readFile(path.join(dir, name), 'utf8'));
       expect(String(record.content ?? '').length).toBeGreaterThan(20);
-      expect(record.review_status).not.toBe('verified');
-      expect(record.review_status).not.toBe('approved');
-      expect(record.published).toBe(false);
-      expect(selected.find((item) => item.id === record.id)).toBeUndefined();
+      expect(record.review_status).toBe('已启用');
+      expect(record.authorization_source).toBe('owner_approved');
+      expect(record.published).toBe(true);
+      expect(record.reviewed_by ?? null).toBeNull();
     }
-    expect(selected).toEqual([]);
+    expect(selected.length).toBeGreaterThan(0);
+    const qinglang = JSON.parse(await fs.readFile(path.join(dir, 'cac-qinglang-false-persona-2026.json'), 'utf8'));
+    expect(qinglang.freshness_badge).toBe('已过专项期');
+    expect(String(qinglang.expiry_notice)).toContain('时效提示');
   });
 });

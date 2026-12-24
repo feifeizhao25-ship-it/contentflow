@@ -385,7 +385,7 @@ export default function SettingsPage() {
                 <div style={{ padding: '24px 0' }}>
                     <Space direction="vertical" style={{ width: '100%' }} size="large">
                         <Card title="当前版本" extra={<Link href="/pricing"><Button type="primary">{planView?.renewAction ?? '升级版本'}</Button></Link>}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <h2 style={{ margin: 0 }}>{planView?.name ?? (tenant?.plan === 'pro' ? '专业版' : tenant?.plan === 'creator' ? '创作者' : '免费版')}</h2>
                                     <p style={{ color: '#6b7280' }}>{planView ? planView.renewText : '正在读取套餐信息…'}</p>

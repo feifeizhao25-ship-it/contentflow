@@ -27,6 +27,9 @@ export interface Citation {
   title: string;
   excerpt: string;
   score: number;
+  clause?: string;
+  freshness?: 'current' | 'expired_campaign' | 'stale';
+  badge?: string;
 }
 
 export interface TextEmbedder {

@@ -51,7 +51,19 @@ export class ComplianceCenterService {
     return { words: words.map((row) => ({ id: row.id, word: row.word, category: row.category, replacement: row.replacement })) };
   }
 
-  async saveWord(tenantId: string, input: { id?: string; word?: string; category?: string; replacement?: string }) {
+  splitWords(raw: string): string[] {
+    return [...new Set(String(raw ?? '').split(/[,，、\n\r]+/).map((item) => item.trim()).filter(Boolean))];
+  }
+
+  async saveWord(tenantId: string, input: { id?: string; word?: string; category?: string; replacement?: string }): Promise<unknown> {
+    if (!input.id) {
+      const parts = this.splitWords(String(input.word ?? ''));
+      if (parts.length > 1) {
+        const saved = [];
+        for (const word of parts) saved.push(await this.saveWord(tenantId, { ...input, word }));
+        return { words: saved, count: saved.length };
+      }
+    }
     const word = String(input.word ?? '').trim();
     if (!word || [...word].length > 40) throw new BadRequestException('请填写不超过 40 字的敏感词');
     const category = String(input.category ?? '自定义').trim().slice(0, 20) || '自定义';

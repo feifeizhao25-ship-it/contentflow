@@ -8,6 +8,9 @@ import { message } from '@/lib/antd-app';
 import { platformNameZh } from '@/lib/platform-variants';
 import { contentStatusText } from '@/lib/status-labels';
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
+import { ChineseDateField } from '@/components/form/ChineseDateField';
+
+const FIELD = 'mt-1 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500';
 
 function DiffView({ preview }: { preview: any }) {
   const [mode, setMode] = useState<'inline' | 'side'>('inline');
@@ -88,18 +91,25 @@ export default function ComplianceCenterPage() {
         <div className="flex flex-wrap gap-2">
           {packs.map((pack) => (
             <Button key={pack.id} type={pack.id === packId ? 'primary' : 'default'} onClick={() => {
-              void apiClient.put('/compliance-center/pack', { packId: pack.id }).then(() => { setPackId(pack.id); message.success(`已切换到${pack.name}`); }).catch((error) => message.error(safeErrorText(error, '切换规则包失败')));
+              void apiClient.put('/compliance-center/pack', { packId: pack.id }).then(() => { setPackId(pack.id); message.open({ key: 'pack-switch', type: 'success', content: `已切换到${pack.name}` }); }).catch((error) => message.error(safeErrorText(error, '切换规则包失败')));
             }}>{pack.name}</Button>
           ))}
         </div>
+        {packs.find((pack) => pack.id === packId) ? (
+          <div className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700">
+            <p className="font-medium">{packs.find((pack) => pack.id === packId)?.name}</p>
+            <p className="mt-1">{packs.find((pack) => pack.id === packId)?.hint}</p>
+            <p className="mt-1 text-xs text-zinc-500">规则包说明用于发布前提示，依据状态为待审核，不构成法律意见。</p>
+          </div>
+        ) : null}
       </section>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">自定义敏感词</h2>
         <div className="flex flex-wrap gap-2">
-          <input aria-label="敏感词" className="rounded border px-2 py-1" value={word} onChange={(e) => setWord(e.target.value)} placeholder="敏感词" />
-          <input aria-label="建议替代词" className="rounded border px-2 py-1" value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="建议替代词" />
+          <input aria-label="敏感词" className={FIELD} value={word} onChange={(e) => setWord(e.target.value)} placeholder="敏感词，多个可用逗号或换行分隔" />
+          <input aria-label="建议替代词" className={FIELD} value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="建议替代词" />
           <Button onClick={() => {
-            void apiClient.post('/compliance-center/words', { word, replacement, category: '自定义' }).then(() => { setWord(''); setReplacement(''); return load(); }).catch((error) => message.error(safeErrorText(error, '保存失败')));
+            void apiClient.post('/compliance-center/words', { word, replacement, category: '自定义' }).then(() => { setWord(''); setReplacement(''); message.success('已保存'); return load(); }).catch((error) => message.error(safeErrorText(error, '保存失败')));
           }}>保存</Button>
         </div>
         <ul className="text-sm space-y-1">
@@ -113,7 +123,7 @@ export default function ComplianceCenterPage() {
       </section>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">一键合规改写</h2>
-        <textarea aria-label="待改写正文" className="w-full rounded border p-2 text-sm" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea aria-label="待改写正文" className={FIELD} rows={5} value={text} onChange={(e) => setText(e.target.value)} />
         <Button onClick={() => void apiClient.post('/compliance-center/rewrite-preview', { text }).then((res) => { setPreview(res); }).catch((error) => message.error(safeErrorText(error, '改写失败')))}>生成改写对比</Button>
         <PrePublishReportView text={text} platform="xhs" onRewrite={setText} />
         {preview ? <DiffView preview={{ ...preview, original: preview.original ?? text }} /> : null}
@@ -122,10 +132,10 @@ export default function ComplianceCenterPage() {
       <section className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-2">
         <h2 className="font-bold">合规档案</h2>
         <div className="grid gap-2 md:grid-cols-2 text-sm">
-          <label>开始日期<input aria-label="开始日期" type="date" className="mt-1 w-full rounded border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-          <label>结束日期<input aria-label="结束日期" type="date" className="mt-1 w-full rounded border px-2 py-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <label>开始日期<div className="mt-1"><ChineseDateField label="开始日期" value={from} onChange={setFrom} /></div></label>
+          <label>结束日期<div className="mt-1"><ChineseDateField label="结束日期" value={to} onChange={setTo} /></div></label>
           <label>状态
-            <select aria-label="档案状态" className="mt-1 w-full rounded border px-2 py-1" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select aria-label="档案状态" className={FIELD} value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">全部状态</option>
               <option value="draft">草稿</option>
               <option value="approved">已通过</option>
@@ -133,7 +143,7 @@ export default function ComplianceCenterPage() {
             </select>
           </label>
           <label>平台
-            <select aria-label="档案平台" className="mt-1 w-full rounded border px-2 py-1" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+            <select aria-label="档案平台" className={FIELD} value={platform} onChange={(e) => setPlatform(e.target.value)}>
               <option value="">全部平台</option>
               <option value="douyin">抖音</option>
               <option value="xiaohongshu">小红书</option>
@@ -145,7 +155,7 @@ export default function ComplianceCenterPage() {
               <option value="kuaishou">快手</option>
             </select>
           </label>
-          <label className="md:col-span-2">关键词<input aria-label="档案关键词" className="mt-1 w-full rounded border px-2 py-1" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="标题或正文关键词" /></label>
+          <label className="md:col-span-2">关键词<input aria-label="档案关键词" className={FIELD} value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="标题或正文关键词" /></label>
         </div>
         <Button onClick={() => void loadArchives().catch((error) => setNotice(safeErrorText(error, '筛选失败')))}>按条件筛选档案</Button>
         {notice ? <p className="text-sm text-zinc-600">{notice}</p> : null}

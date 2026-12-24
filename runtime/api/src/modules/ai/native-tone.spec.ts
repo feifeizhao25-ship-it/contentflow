@@ -28,8 +28,10 @@ describe('去 AI 味重写与平台原生语感评分', () => {
       ]);
       expect(variant.score.suggestions.every((line) => /[\u3400-\u9fff]/.test(line))).toBe(true);
     }
-    expect(result.variants.find((item) => item.platform === 'douyin')?.body).toMatch(/先说结论/);
-    expect(result.variants.find((item) => item.platform === 'wechat_mp')?.body).toMatch(/开头摘要/);
+    expect(result.variants.find((item) => item.platform === 'douyin')?.body).toMatch(/先说结论：.+/);
+    expect(result.variants.find((item) => item.platform === 'douyin')?.body).not.toMatch(/先说结论：。/);
+    expect(result.variants.find((item) => item.platform === 'wechat_mp')?.body).not.toMatch(/开头摘要|^正文$|正文\n/m);
+    expect(result.variants.find((item) => item.platform === 'wechat_mp')?.body).not.toContain('开头摘要');
     expect(result.notice).toMatch(/人工智能生成标识/);
   });
 
@@ -55,5 +57,21 @@ describe('去 AI 味重写与平台原生语感评分', () => {
     expect(rewritten.variants[0].body).toMatch(/。\n/);
     expect(JSON.stringify(rewritten)).not.toMatch(/xiaohongshu|"wechat"/);
     expect(rewritten.variants.every((item) => /[\u3400-\u9fff]/.test(item.platformName + item.title + item.notes.join('')))).toBe(true);
+  });
+
+  it('公众号重写稿不把结构占位词写进正文，抖音没有结论时不拼接空前缀', () => {
+    const wechat = rewriteNativeTone({
+      text: '开头摘要\n先把窗户关严。\n正文\n再看一眼温度计。',
+      platforms: ['wechat_mp'],
+      topic: '室温',
+    });
+    const wechatBody = wechat.variants[0].body;
+    expect(wechatBody).not.toContain('开头摘要');
+    expect(wechatBody).not.toMatch(/(?:^|\n)正文(?:\n|$)/);
+    expect(wechatBody).toMatch(/窗户|温度计/);
+
+    const douyin = rewriteNativeTone({ text: '。\n今天把咖啡磨细一点。', platforms: ['douyin'], topic: '咖啡' });
+    expect(douyin.variants[0].body).not.toMatch(/先说结论：。/);
+    expect(douyin.variants[0].body).toMatch(/先说结论：今天把咖啡磨细一点/);
   });
 });

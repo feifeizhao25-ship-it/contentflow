@@ -85,6 +85,7 @@ export function CoverQuotePanel({ topic, script }: { topic: string; script?: str
         <Select aria-label="封面平台尺寸" value={platform} onChange={setPlatform} options={PLATFORMS} className="min-w-40" />
         <Button size="small" onClick={() => setCount((value) => Math.min(9, value + 1))}>增加一张</Button>
         <Button size="small" onClick={() => setCount((value) => Math.max(3, value - 1))}>减少一张</Button>
+        <span className="text-xs text-zinc-600">当前 {count} 张</span>
         <Button size="small" loading={busy} onClick={() => void generateCovers()}>生成平台封面</Button>
         <Button size="small" loading={busy} onClick={() => void generateCarousel()}>生成金句轮播</Button>
       </div>

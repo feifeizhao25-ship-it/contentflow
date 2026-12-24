@@ -503,7 +503,7 @@ export class ContentPackService {
         });
     }
 
-    async generateCarousel(tenantId: string, body: { count: number; topic?: string; script?: string; platform?: string; quotes?: string[]; configured: boolean; quotaOk: boolean }) {
+    async generateCarousel(tenantId: string, body: { count: number; topic?: string; script?: string; platform?: string; quotes?: string[]; configured: boolean; quotaOk: boolean; imageLimit?: number }) {
         const topic = String(body.topic ?? '').trim();
         const script = typeof body.script === 'string' ? body.script : '';
         this.complianceService.guardRequest?.(topic, script);
@@ -515,6 +515,7 @@ export class ContentPackService {
             quotes: body.quotes,
             configured: body.configured,
             quotaOk: body.quotaOk,
+            imageLimit: body.imageLimit,
             tenantId,
             prisma: this.prisma as never,
         });

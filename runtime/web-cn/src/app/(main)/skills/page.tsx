@@ -55,20 +55,20 @@ export default function SkillsPage() {
     </div>
     <section className="mt-8" data-testid="domestic-skills">
       <h2 className="text-2xl font-black">国内版技能</h2>
-      <p className="mt-2 text-sm leading-6 text-zinc-600">审核状态来自人工审核记录。没有人工通过的一律是待审核，不会显示为已通过人工审核。</p>
-      {unread && <p className="mt-4 text-sm text-zinc-600">暂时读不到审核记录。未读到的技能一律按待审核处理，不会显示为已通过。</p>}
+      <p className="mt-2 text-sm leading-6 text-zinc-600">技能已由产品负责人授权启用。付费专属技能会标明层级，使用前仍须人工确认，不会自动发布。</p>
+      {unread && <p className="mt-4 text-sm text-zinc-600">暂时读不到技能目录。请稍后重试。</p>}
       {skills && (
         <div className="grid md:grid-cols-2 gap-5 mt-5">
           {skills.map((skill) => {
             const review = humanReviewView({
-              human_review_status: skill.review_status === '已通过人工审核' ? '已通过人工审核' : '待审核',
+              human_review_status: skill.review_status === '已启用' || skill.review_status === '已通过人工审核' ? skill.review_status : '待审核',
               human_reviewed_at: skill.human_reviewed_at,
             });
             return (
               <article className="glass-card p-5" key={skill.id}>
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="font-bold text-lg">{skill.title}</h3>
-                  <Tag color={review.label === '已通过人工审核' ? 'green' : 'gold'}>{review.label}</Tag>
+                  <Tag color={review.label === '待审核' ? 'gold' : 'green'}>{review.label}</Tag>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-zinc-600">{skill.summary}</p>
                 {review.date ? <p className="mt-2 text-xs text-zinc-500">复核日期 {formatReviewDate(review.date)}</p> : null}

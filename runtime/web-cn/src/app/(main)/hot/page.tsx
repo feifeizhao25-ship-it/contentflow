@@ -14,6 +14,7 @@ import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } fr
 import { useRouter } from 'next/navigation';
 import { TopicInbox } from '@/components/hot/TopicInbox';
 import clsx from 'clsx';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 const { TextArea } = Input;
 const { Title, Text, Paragraph } = Typography;
@@ -163,7 +164,7 @@ export default function HotPage() {
                                             <div className="mt-6 flex gap-4">
                                                 <Button
                                                     onClick={() => {
-                                                        navigator.clipboard.writeText(analysisCopyText).then(() => message.success('拆解结果已复制（含「AI 生成」标识）')).catch(() => message.error('复制失败，请手动选择文字复制'));
+                                                        void copyTextOrThrow(analysisCopyText).then(() => message.success('拆解结果已复制（含「AI 生成」标识）')).catch(() => message.error('复制失败，请手动选择文字复制'));
                                                     }}
                                                     className="h-12 px-8 rounded-xl"
                                                 >

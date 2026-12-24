@@ -490,6 +490,48 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> getPaymentStatus() {
+    return _handle(() => _dio.get('/billing/payment-status'), (payload) => _extractMap(payload));
+  }
+
+  Future<Map<String, dynamic>> createBillingOrder({
+    required String planId,
+    required String billingCycle,
+    required String paymentMethod,
+    required String idempotencyKey,
+  }) {
+    return _handle(
+      () => _dio.post(
+        '/billing/orders',
+        data: {'planId': planId, 'billingCycle': billingCycle, 'paymentMethod': paymentMethod},
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      ),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> reconcileBillingOrder(String orderNo) {
+    return _handle(
+      () => _dio.post('/billing/orders/reconcile', data: {'orderNo': orderNo}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> verifyIapReceipt({
+    required String receipt,
+    required String productId,
+    required String transactionId,
+  }) {
+    return _handle(
+      () => _dio.post('/billing/iap/verify', data: {
+        'receipt': receipt,
+        'productId': productId,
+        'transactionId': transactionId,
+      }),
+      (payload) => _extractMap(payload),
+    );
+  }
+
   // ============== User ==============
 
   Future<User> getUser() async {

@@ -21,12 +21,13 @@
   "reviewed_by": null,
   "reviewed_at": null,
   "reviewer": "",
-  "review_status": "待审核",
+  "review_status": "已启用",
   "jurisdiction": "CN",
   "region": "CN",
   "doi": null,
-  "published": false,
-  "note": "待审核。复核人留空。2026-12-12 调研时由程序读取官方原文后摘录，未经过具名人工复核，不得作为已核验事实引用，也不进入已发布资料。",
+  "published": true,
+  "note": "产品负责人授权启用，供国内版生成与合规检查引用。不填写第三方审核人姓名。",
   "excerpt": "《生成式人工智能服务管理暂行办法》（国家网信办等七部门令第15号，自2023年8月15日起施行）第十二条：提供者应当按照《互联网信息服务深度合成管理规定》对图片、视频等生成内容进行标识。第十四条：提供者发现违法内容的，应当及时采取停止生成、停止传输、消除等处置措施。本条是待审核摘录，不是法律意见。",
-  "content_hash": "2311ad7b1214c999e21f6a29bfbe74f5b671b08c3b0fffcb76a77645ff230759"
+  "content_hash": "2311ad7b1214c999e21f6a29bfbe74f5b671b08c3b0fffcb76a77645ff230759",
+  "authorization_source": "owner_approved"
 }

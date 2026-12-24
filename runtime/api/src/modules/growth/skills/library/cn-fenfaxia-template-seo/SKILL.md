@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: both
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 模板页先出草稿，未批准不上线。
 
@@ -20,4 +21,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

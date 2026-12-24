@@ -21,12 +21,13 @@
   "reviewed_by": null,
   "reviewed_at": null,
   "reviewer": "",
-  "review_status": "待审核",
+  "review_status": "已启用",
   "jurisdiction": "CN",
   "region": "CN",
   "doi": null,
-  "published": false,
-  "note": "待审核。复核人留空。2026-12-12 调研时由程序读取官方原文后摘录，未经过具名人工复核，不得作为已核验事实引用，也不进入已发布资料。",
+  "published": true,
+  "note": "产品负责人授权启用，供国内版生成与合规检查引用。不填写第三方审核人姓名。",
   "excerpt": "《网络信息内容生态治理规定》（国家网信办令第5号，2019年12月15日公布，自2020年3月1日起施行）第七条：网络信息内容生产者应当采取措施，防范和抵制制作、复制、发布含有下列内容的不良信息，其中包括使用夸张标题，内容与标题严重不符的；炒作绯闻、丑闻、劣迹等的。标题生成应避免夸张标题、标题与正文不符。本条是待审核摘录，不是法律意见。",
-  "content_hash": "f7a808122dc159e99b2cdb30b22b523569ca06da4f9143df34ca99450d425d2c"
+  "content_hash": "f7a808122dc159e99b2cdb30b22b523569ca06da4f9143df34ca99450d425d2c",
+  "authorization_source": "owner_approved"
 }

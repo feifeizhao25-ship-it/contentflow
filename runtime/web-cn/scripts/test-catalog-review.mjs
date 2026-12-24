@@ -71,7 +71,7 @@ check('只有工作区所有者和管理员能看到入口', () => {
 check('审核页是中文表单，姓名框留空，不写死任何人名', () => {
   const page = read('src/app/(main)/admin/review/page.tsx');
   assert.match(page, /请填写真实复核人姓名/);
-  assert.match(page, /技能（13项）/);
+  assert.match(page, /技能（21项）/);
   assert.match(page, /合规规则（13项）/);
   assert.match(page, /待审核/);
   assert.match(page, /已通过/);

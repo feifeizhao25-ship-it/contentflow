@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: both
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 抖音、视频号、B站的口播脚本，发布仍由人确认。
 
@@ -21,4 +22,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

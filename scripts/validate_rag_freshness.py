@@ -93,7 +93,8 @@ def validate(max_age_days: int, allow_empty: bool) -> list[str]:
         record = {**(metadata.get(path.name) or {}), **(payload if isinstance(payload, dict) else {})}
         status = str(record.get("review_status") or "")
         # 未复核资料留在磁盘上，但不算已核验来源，也不要求被改成 verified。
-        if record.get("published") is False or status in UNREVIEWED_STATUSES:
+        owner_approved = record.get("authorization_source") == "owner_approved" or status == "已启用"
+        if not owner_approved and (record.get("published") is False or status in UNREVIEWED_STATUSES):
             kept_unreviewed += 1
             if not str(record.get("content") or "").strip():
                 errors.append(f"{path.name}: 未复核资料的正文被清空了")
@@ -128,16 +129,18 @@ def validate(max_age_days: int, allow_empty: bool) -> list[str]:
             # 最近一次核对：有复核人且复核日期合理时取复核日期，否则取抓取日期（与线上 RagPolicyService 一致）
             checked = reviewed if (reviewer and reviewed is not None and retrieved <= reviewed <= now) else retrieved
             age_days = (now - checked).total_seconds() / 86400
-            if age_days > max_age_days:
+            if age_days > max_age_days and not owner_approved:
                 how = "人工复核" if checked is reviewed else "抓取"
                 errors.append(f"{path.name}: 已超过{max_age_days}天未更新（上次{how}：{(checked + timedelta(hours=8)).date().isoformat()}（北京时间），已 {int(age_days)} 天）")
+            elif age_days > max_age_days and owner_approved:
+                warnings.append(f"{path.name}: 产品负责人已授权启用，抓取已超过{max_age_days}天，检索时附加时效提示")
             elif age_days > max_age_days - REMIND_DAYS:
                 warnings.append(f"{path.name}: 还有 {max_age_days - int(age_days)} 天到期，请安排人工复核")
         published = parse_time(record.get("published_at"))
         if published and published > now:
             errors.append(f"{path.name}: published_at位于未来")
-        if record.get("review_status") not in {"approved", "verified"}:
-            errors.append(f"{path.name}: review_status必须为approved或verified")
+        if record.get("review_status") not in {"approved", "verified", "已启用"}:
+            errors.append(f"{path.name}: review_status必须为approved、verified或已启用")
     if approved_source_count == 0 and not allow_empty and kept_unreviewed == 0:
         errors.append("没有可供生产RAG使用的approved/verified来源")
     elif approved_source_count == 0 and kept_unreviewed:

@@ -1,4 +1,4 @@
-import { IMAGE_QUOTA_MESSAGE } from '../billing/cn-media-quota';
+import { imageQuotaNotice } from '../billing/cn-media-quota';
 import {
   COVER_AI_MARK,
   LOCAL_COVER_NOTICE,
@@ -12,12 +12,12 @@ export const CAROUSEL_LOCAL_NOTICE = '未配置生图模型密钥，已用本地
 export const CAROUSEL_LIVE_NOTICE = '出图已配置，每张会计入图片额度。金句轮播图均带「AI 生成」标注。';
 
 /** 轮播 3 到 9 张。未配置出图时改走本地排版，不占额度；额度用完时与单张接口使用同一句提示。 */
-export function planCoverCarousel(count: number, configured: boolean, quotaOk: boolean):
+export function planCoverCarousel(count: number, configured: boolean, quotaOk: boolean, imageLimit = 1):
   | { available: true; count: number; chargedImages: 0; localFallback: true; notice: typeof CAROUSEL_LOCAL_NOTICE }
-  | { available: false; notice: typeof IMAGE_QUOTA_MESSAGE; chargedImages: 0 }
+  | { available: false; notice: string; chargedImages: 0 }
   | { available: true; count: number; chargedImages: number; localFallback: false; notice: typeof CAROUSEL_LIVE_NOTICE } {
   if (!configured) return { available: true, count, chargedImages: 0, localFallback: true, notice: CAROUSEL_LOCAL_NOTICE };
-  if (!quotaOk) return { available: false, notice: IMAGE_QUOTA_MESSAGE, chargedImages: 0 };
+  if (!quotaOk) return { available: false, notice: imageQuotaNotice(imageLimit), chargedImages: 0 };
   return { available: true, count, chargedImages: count, localFallback: false, notice: CAROUSEL_LIVE_NOTICE };
 }
 
@@ -56,6 +56,7 @@ export async function generateQuoteCarousel(input: {
   quotes?: string[];
   configured: boolean;
   quotaOk: boolean;
+  imageLimit?: number;
   env?: Record<string, string | undefined>;
   tenantId?: string;
   prisma?: { costLedger?: { findMany?: (args: unknown) => Promise<Array<{ cost_est_cny?: number }>>; create?: (args: unknown) => Promise<unknown> } };
@@ -67,7 +68,7 @@ export async function generateQuoteCarousel(input: {
   localFallback: boolean;
   images: QuoteCarouselImage[];
 }> {
-  const plan = planCoverCarousel(input.count, input.configured, input.quotaOk);
+  const plan = planCoverCarousel(input.count, input.configured, input.quotaOk, input.imageLimit ?? 1);
   if (!plan.available) {
     return { available: false, notice: plan.notice, chargedImages: 0, localFallback: false, images: [] };
   }

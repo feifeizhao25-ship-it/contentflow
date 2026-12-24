@@ -1,3 +1,4 @@
+import { copyTextOrThrow } from './copy-text';
 import type { ContentDomain, TargetPlatform } from '@/store/onboardingStore';
 
 // 分享配置
@@ -114,7 +115,7 @@ export async function shareContent(config: ShareConfig, platform: SharePlatform)
   const shareText = [config.title, config.description, ...(config.hashtags || [])].join('\n');
   try {
     if (platform === 'copy_link') {
-      await navigator.clipboard.writeText(config.url);
+      await copyTextOrThrow(config.url);
       return { success: true, verified: false, message: '链接已复制，请在目标平台完成分享' };
     }
 
@@ -130,7 +131,7 @@ export async function shareContent(config: ShareConfig, platform: SharePlatform)
       return { success: true, verified: false, message: '系统分享面板已完成操作' };
     }
 
-    await navigator.clipboard.writeText(`${shareText}\n${config.url}`);
+    await copyTextOrThrow(`${shareText}\n${config.url}`);
     return { success: true, verified: false, message: '当前浏览器无法直接分享，分享内容已复制' };
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
