@@ -22,7 +22,7 @@ jobs:
           channel: stable
 
       - name: Build debug APK
-        run: cd android-global && flutter config --jdk-dir="$JAVA_HOME" && flutter build apk --debug
+        run: cd android-global && flutter config --jdk-dir="$JAVA_HOME" && flutter build apk --debug --android-skip-build-dependency-validation
 
       - name: Run on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
