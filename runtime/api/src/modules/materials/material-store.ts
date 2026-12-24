@@ -58,6 +58,20 @@ async function putLocal(buffer: Buffer, mimeType: string, env: NodeJS.ProcessEnv
   return { file, mimeType, bytes: buffer.length, url: `/api/v1/materials/file/${file}`, storage: 'local' };
 }
 
+export function localMaterialFileName(fileUrl: string): string | null {
+  const match = /\/materials\/file\/([a-f0-9]{32}\.(?:jpg|png|webp|mp4|mov))(?:\?.*)?$/.exec(String(fileUrl ?? ''));
+  return match?.[1] ?? null;
+}
+
+export async function deleteLocalMaterialFile(file: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if (!FILE_RE.test(file)) return;
+  try {
+    await fs.promises.unlink(path.join(materialStoreDir(env), file));
+  } catch {
+    // 文件已经不在时仍视为删除完成，避免挡住素材记录清理。
+  }
+}
+
 export async function readLocalMaterial(file: string, env: NodeJS.ProcessEnv = process.env): Promise<{ buffer: Buffer; mimeType: string } | null> {
   if (!FILE_RE.test(file)) return null;
   try {

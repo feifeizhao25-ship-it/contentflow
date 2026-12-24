@@ -6,7 +6,7 @@ import { apiClient, FriendlyApiError } from './api-client';
  * 此前这里直接读写 Supabase（Postgres + Storage，境外），与「国内只接国内的数据库」相悖，
  * 而且国内版从来不在 Supabase 登录，拿不到用户，素材页永远是空的。
  * 上传把文件内容交给后端：配置了阿里云 OSS 时走对象存储，否则落到本地目录。
- * 删除、收藏、改标签仍未接通，不在浏览器里假装成功。
+ * 删除走后端 DELETE /api/v1/materials/:id；收藏、改标签仍未接通，不在浏览器里假装成功。
  */
 export interface Material {
     id?: string;
@@ -100,8 +100,11 @@ export async function uploadMaterial(
     return row ? toMaterial(row) : null;
 }
 
-export async function deleteMaterial(_materialId: string, _userId: string): Promise<boolean> {
-    throw new FriendlyApiError(NOT_AVAILABLE);
+export async function deleteMaterial(materialId: string, _userId: string): Promise<boolean> {
+    const id = String(materialId ?? '').trim();
+    if (!id) throw new FriendlyApiError('缺少素材编号，无法删除');
+    await apiClient.delete(`/materials/${encodeURIComponent(id)}`);
+    return true;
 }
 
 export async function toggleFavorite(_materialId: string, _userId: string): Promise<boolean> {

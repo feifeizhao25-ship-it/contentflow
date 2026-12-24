@@ -7,6 +7,7 @@ import { evaluateDomesticContent } from '../../common/domestic-content-complianc
 import { isGlobalMarket } from '../../common/i18n/market-text';
 import { dropSentencesWithTerms, redactAvoidTerms } from './avoid-terms';
 import { replaceComplianceTerm } from './compliance-fix';
+import { sanitizeDomesticPlainMath } from './plain-math';
 
 /** 长词优先。含「最佳」的组合必须先于单独的「最佳」处理。 */
 const PACK_ABSOLUTE_REPLACEMENTS: Array<[string, string]> = [
@@ -72,13 +73,15 @@ export function domesticPackTextBlocked(text: string): boolean {
 export function sanitizeDomesticPackText(text: string): { text: string; rewritten: boolean; blocked: boolean } {
   const original = String(text ?? '');
   if (isGlobalMarket() || !original) return { text: original, rewritten: false, blocked: false };
-  if (!domesticPackTextBlocked(original) && !PACK_ABSOLUTE_REPLACEMENTS.some(([term]) => original.includes(term))) {
-    return { text: original, rewritten: false, blocked: false };
+  const plain = sanitizeDomesticPlainMath(original);
+  if (!domesticPackTextBlocked(plain) && !PACK_ABSOLUTE_REPLACEMENTS.some(([term]) => plain.includes(term))) {
+    return { text: plain, rewritten: plain !== original, blocked: false };
   }
-  let next = rewriteDomesticAbsoluteClaims(original);
+  let next = rewriteDomesticAbsoluteClaims(plain);
   if (domesticPackTextBlocked(next)) {
     next = tidy(dropSentencesWithTerms(next, blockingTerms(next)));
   }
+  next = sanitizeDomesticPlainMath(next);
   if (!next || domesticPackTextBlocked(next)) {
     return { text: '', rewritten: true, blocked: true };
   }

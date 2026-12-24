@@ -762,7 +762,7 @@ function StudioContent() {
                         ? 'bg-amber-100 text-amber-800'
                         : 'bg-zinc-200 text-zinc-700';
                     return (
-                    <VoiceReadout key={idx} speak={<SpeakButton text={t} />}>
+                    <VoiceReadout key={idx} speak={<SpeakButton compact text={t} />}>
                       <Tag
                         style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', maxWidth: '100%' }}
                         className={clsx('cursor-pointer', selectedTitle === t ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-zinc-100')}
@@ -779,7 +779,7 @@ function StudioContent() {
               <div className="max-md:rounded-2xl max-md:border max-md:border-zinc-200 max-md:bg-zinc-50 max-md:p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="text-xs text-zinc-500">正文脚本</div>
-                  <div className="hidden md:block"><SpeakButton text={script} /></div>
+                  <SpeakButton compact text={script} />
                 </div>
                 <VoiceField mic={<VoiceMicButton onFinal={(spoken) => setScript((current) => appendVoice(current, spoken))} />}>
                   <TextArea
@@ -789,7 +789,7 @@ function StudioContent() {
                     placeholder="内容包生成后自动填充，可继续编辑"
                   />
                 </VoiceField>
-                <div className="mt-2 flex justify-end md:hidden"><SpeakButton text={script} /></div>
+                <div className="mt-2 flex justify-end md:hidden"><SpeakButton compact text={script} /></div>
                 {packReady && (
                   <section aria-label="本次参考" className="mt-2 text-xs text-zinc-600">
                     <p className="font-medium">本次参考</p>

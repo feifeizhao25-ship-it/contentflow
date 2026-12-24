@@ -104,13 +104,14 @@ await check('创作工作室：宽屏收起卡片，窄屏保留卡片，麦克�
   assert.match(voice, /h-12 w-12 md:h-8 md:w-8/);
 });
 
-await check('内容库：桌面仍是表格，窄屏卡片上才朗读正文', () => {
+await check('内容库：桌面表格、窄屏卡片和预览都能朗读正文', () => {
   const page = read('src/app/(main)/contents/page.tsx');
   assert.match(page, /className="space-y-3 md:hidden"/);
   assert.match(page, /className="hidden md:block"/);
-  assert.match(page, /SpeakButton text=\{readableMarkdown\(String\(record\.body\)\)\}/);
+  assert.match(page, /SpeakButton compact text=\{readableMarkdown\(String\(record\.body\)\)\}/);
   assert.match(page, /VoiceMicButton/);
-  assert.doesNotMatch(page, /columns=\{columns\}[\s\S]{0,200}SpeakButton/);
+  assert.match(page, /columns=\{columns\}/);
+  assert.match(page, /record\.body \? <SpeakButton compact text=\{readableMarkdown\(String\(record\.body\)\)\}/);
 });
 
 await check('排期和日历不是 AI 正文，不放语音按钮', () => {
@@ -127,8 +128,12 @@ await check('朗读前去掉显式标识和 Markdown，不改调用方原文', (
   assert.equal(prepareSpeechText('【本内容由 AI 生成】'), '');
   const studio = read('src/app/(main)/studio/page.tsx');
   const contents = read('src/app/(main)/contents/page.tsx');
-  assert.match(studio, /SpeakButton text=\{script\}/);
-  assert.match(contents, /SpeakButton text=\{readableMarkdown\(String\(record\.body\)\)\}/);
+  assert.match(studio, /SpeakButton compact text=\{script\}/);
+  assert.match(contents, /SpeakButton compact text=\{readableMarkdown\(String\(record\.body\)\)\}/);
+  assert.match(read('src/components/ai-create/VariantBoard.tsx'), /SpeakButton compact/);
+  assert.match(read('src/components/ai-create/PlatformVariantsCard.tsx'), /SpeakButton compact/);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /title=\{label\}/);
+  assert.match(read('src/components/voice/VoiceControls.tsx'), /朗读/);
   assert.doesNotMatch(studio, /prepareSpeechText|stripExplicitAiLabel/);
   assert.match(read('src/components/voice/VoiceControls.tsx'), /prepareSpeechText\(text\)/);
 });

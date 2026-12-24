@@ -74,7 +74,7 @@ export function PlatformVariantsCard({ topic, platforms, disabled }: { topic: st
                   <div className="flex flex-wrap gap-1">{v.hashtags.map((h) => <Tag key={h}>{h}</Tag>)}</div>
                   <div className="text-xs text-zinc-700">字数 {v.char_count}{v.rule_version ? ` · 平台规则版本 ${v.rule_version}` : ''}</div>
                   {v.notes.length > 0 && <ul className="text-xs text-zinc-700 list-disc pl-5">{v.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
-                  <SpeakButton text={`${v.title}\n${v.body}`} />
+                  <div className="flex justify-end"><SpeakButton compact text={`${v.title}\n${v.body}`} /></div>
                 </div>
               ),
             }))}

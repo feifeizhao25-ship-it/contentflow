@@ -9,6 +9,7 @@ import { ComplianceService } from './compliance.service';
 import { GenerateContentPackDto } from './dto/generate-content-pack.dto';
 import { labelAiGeneratedText, buildAiMediaMetadata, aiTextLabel } from '../../common/ai-content-label';
 import { stripMarkdownStars } from '../../common/strip-markdown-stars';
+import { DOMESTIC_PLAIN_MATH_PROMPT, sanitizeDomesticPlainMath } from './plain-math';
 import { RagPolicyService } from './rag-policy.service';
 import { adaptForPlatforms, sanitizePublishableBody } from './platform-adaptation';
 import { extractAudienceHook } from './audience-text';
@@ -222,14 +223,14 @@ export class ContentPackService {
             const freshness = policySources.length ? null : await this.ragPolicyService.freshnessReport?.().catch(() => null);
             const scriptPrompt = isGlobalMarket()
                 ? `Write an in-depth script on the topic "${dto.topic}" with the headline "${titles[0]}". Be logical and use plain language. The script is the publishable draft: put the hook, the lead, and each section on their own lines, and do not end on a bare heading. Do not add a pre-publication checklist, a self-check list, or notes for an editor. Do not quote forbidden or sensitive terms. Write in English only.${promoPromptLine(true)}${currentDatePromptLine(true)}${targetMarket ? ` ${targetMarketPromptLine(targetMarket, relationship)}` : ''}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`
-                : `请根据主题 "${dto.topic}" 和标题 "${titles[0]}" 创作一篇深度脚本。要求：逻辑清晰、使用普通人能理解的表达。正文是给观众看的成稿：钩子、导语和每个小节各自单独成段，段与段之间空一行，不要把钩子、标题和小节标题粘在同一行，也不要以没有下文的小节标题收尾。不要写「发布前核对清单」「发布前检查清单」「自查清单」或任何给编辑看的核对项，不要列举任何违禁或敏感用语的原词。内容涉及数学、物理、化学等公式时，公式用 LaTeX 写在一对 $ 符号之间（例如 $a^2+b^2=c^2$），紧跟一句中文解释；不涉及公式时不要使用 $ 符号。不要使用 Markdown 加粗，不要写出 **。正文第一行单独写「【开场钩子】」加一句直接对观众说的开场白，不要写「这是一支」「这是一份」「本脚本」「以下为」这类说明，也不要写「某某标题（抖音）」。再另起一行写「【话题标签】」，后面用空格分隔 3 到 5 个完整的中文话题。每个标签必须是 2 到 6 个字的名词性主题词组，例如「#冬季养生」「#办公族护颈」「#下午茶推荐」。只输出这种简洁名词短语，不要输出口语句、半句话，也不要带动词、人称或副词的残片，例如不要写「#又不想太麻烦」「#下午三四点那种」「#脖子不是自己」「#手脚总是凉」「#想喝点热」「#肩颈很容易」「#不知不觉中变」。不要按字数把句子切开，不要使用绝对化用语或违禁承诺。${promoPromptLine(false)}${currentDatePromptLine(false)}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`;
+                : `请根据主题 "${dto.topic}" 和标题 "${titles[0]}" 创作一篇深度脚本。要求：逻辑清晰、使用普通人能理解的表达。正文是给观众看的成稿：钩子、导语和每个小节各自单独成段，段与段之间空一行，不要把钩子、标题和小节标题粘在同一行，也不要以没有下文的小节标题收尾。不要写「发布前核对清单」「发布前检查清单」「自查清单」或任何给编辑看的核对项，不要列举任何违禁或敏感用语的原词。${DOMESTIC_PLAIN_MATH_PROMPT}不要使用 Markdown 加粗，不要写出 **。正文第一行单独写「【开场钩子】」加一句直接对观众说的开场白，不要写「这是一支」「这是一份」「本脚本」「以下为」这类说明，也不要写「某某标题（抖音）」。再另起一行写「【话题标签】」，后面用空格分隔 3 到 5 个完整的中文话题。每个标签必须是 2 到 6 个字的名词性主题词组，例如「#冬季养生」「#办公族护颈」「#下午茶推荐」。只输出这种简洁名词短语，不要输出口语句、半句话，也不要带动词、人称或副词的残片，例如不要写「#又不想太麻烦」「#下午三四点那种」「#脖子不是自己」「#手脚总是凉」「#想喝点热」「#肩颈很容易」「#不知不觉中变」。不要按字数把句子切开，不要使用绝对化用语或违禁承诺。${promoPromptLine(false)}${currentDatePromptLine(false)}${this.ragPolicyService.buildContext(policySources)}${positioning.promptBlock}${materialBlock}`;
             const scriptData = await this.aiService.generateTextForMarket({ prompt: scriptPrompt, route: 'bulk', userText: `${dto.topic} ${titles[0]}` });
             let script = scriptData?.content;
             if (typeof script !== 'string' || !script.trim()) {
                 throw new Error('AI provider did not return usable body content');
             }
             { const r = fixWeekdayDates(script); weekdayFixes.push(...r.fixed); script = r.text; }
-            if (!isGlobalMarket()) script = stripMarkdownStars(neutralizeNegatedChecklist(script).text);
+            if (!isGlobalMarket()) script = sanitizeDomesticPlainMath(stripMarkdownStars(neutralizeNegatedChecklist(script).text));
             const scriptTokens = scriptData?.usage?.total_tokens;
             if (!Number.isSafeInteger(scriptTokens) || scriptTokens <= 0) {
                 throw new Error('AI provider did not return valid body token usage');

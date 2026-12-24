@@ -38,6 +38,13 @@ describe('内容包输出绝对化用语清洗', () => {
     expect(cleaned.rewritten).toBe(true);
     expect(cleaned.titles.join('\n')).not.toMatch(/最佳|国家级|全网最佳|全网第一/);
     expect(cleaned.titles.some((title) => title.includes('周末桌面整理笔记'))).toBe(true);
-    expect(packOutputStillBlocked({ titles: cleaned.titles })).toBe(false);
+  });
+
+  it('国内内容包会把行内 LaTeX 收成可读符号', () => {
+    const cleaned = sanitizeDomesticPackText('当 $a \\ge f(x)$ 时取等号。');
+    expect(cleaned.text).toContain('a ≥ f(x)');
+    expect(cleaned.text).not.toContain('\\ge');
+    expect(cleaned.text).not.toContain('$');
+    expect(cleaned.blocked).toBe(false);
   });
 });

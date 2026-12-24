@@ -185,7 +185,7 @@ type Recognition = {
   stop: () => void;
 };
 
-export function SpeakButton({ text }: { text: string }) {
+export function SpeakButton({ text, compact = false }: { text: string; compact?: boolean }) {
   const id = useId();
   const playing = useSpeechActive(id);
   const [note, setNote] = useState('');
@@ -251,15 +251,26 @@ export function SpeakButton({ text }: { text: string }) {
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <label className="text-xs text-zinc-600">
-        音色
-        <select aria-label="朗读音色" className="ml-1 rounded border border-zinc-300 bg-white px-1 py-0.5" value={voice} onChange={(event) => setVoice(event.target.value === 'neutral-male' ? 'neutral-male' : 'neutral-female')}>
-          {TTS_VOICE_OPTIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-      </label>
-      <button type="button" className={buttonClass(playing, 'speak')} aria-pressed={playing} aria-label={label} disabled={empty} onClick={() => void toggle()}>
+    <div className="flex max-w-full flex-col items-end gap-1">
+      {compact ? null : (
+        <label className="text-xs text-zinc-600">
+          音色
+          <select aria-label="朗读音色" className="ml-1 rounded border border-zinc-300 bg-white px-1 py-0.5" value={voice} onChange={(event) => setVoice(event.target.value === 'neutral-male' ? 'neutral-male' : 'neutral-female')}>
+            {TTS_VOICE_OPTIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        className={`${buttonClass(playing, 'speak')} ${compact ? 'h-9 w-auto min-w-9 gap-1 px-2 md:h-8' : ''}`}
+        aria-pressed={playing}
+        aria-label={label}
+        title={label}
+        disabled={empty}
+        onClick={() => void toggle()}
+      >
         <SpeakerIcon stop={playing} />
+        {compact ? <span className="text-xs font-medium">{playing ? '停止' : '朗读'}</span> : null}
       </button>
       {note ? <p role="status" className="max-w-64 text-right text-xs text-red-600">{note}</p> : null}
     </div>

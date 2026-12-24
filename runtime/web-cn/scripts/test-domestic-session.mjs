@@ -116,8 +116,13 @@ await check('upload surfaces the backend reason instead of pretending', async ()
   assert.ok(calls.some((c) => c.url === '/api/v1/materials/upload' && String(c.body || '').includes('contentBase64')));
 });
 
-await check('delete is refused honestly until object storage exists', async () => {
-  await assert.rejects(() => materials.deleteMaterial('m1', 'u1'), /对象存储/);
+await check('delete calls the backend materials route', async () => {
+  calls.length = 0;
+  respond = (url) => url === '/api/v1/materials/m1'
+    ? { status: 200, body: { success: true, data: { deleted: true, id: 'm1' } } }
+    : { status: 404, body: {} };
+  await materials.deleteMaterial('m1', 'u1');
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v1/materials/m1'));
 });
 
 if (failures) { console.error(`${failures} failure(s)`); process.exit(1); }

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   Header,
@@ -70,5 +71,21 @@ export class MaterialsController {
       name: body?.name,
       mimeType: body?.mimeType,
     });
+  }
+
+  @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '读取一条素材' })
+  async getOne(@Request() req: any, @Param('id') id: string) {
+    return this.materialsService.getOne(req.user.tenantId, id);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '删除一条素材' })
+  async remove(@Request() req: any, @Param('id') id: string) {
+    return this.materialsService.remove(req.user.tenantId, id);
   }
 }

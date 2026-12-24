@@ -1,4 +1,4 @@
-import { diffText, matchLexicon, parseArchiveBound, rewriteWithLexicon } from './industry-packs';
+import { complianceRewritePrompt, diffText, matchLexicon, parseArchiveBound, purgeCustomWordResidue, restoreProtectedAbsoluteTerms, rewriteWithLexicon } from './industry-packs';
 
 describe('行业合规规则包', () => {
   it('金融包能命中稳赚不赔，通用包不误伤普通句子', () => {
@@ -35,6 +35,62 @@ describe('行业合规规则包', () => {
       expect(matchLexicon(`文案里出现${word}`, 'general', []).some((hit) => hit.word === word)).toBe(true);
     }
     expect(matchLexicon('请计算绝对值', 'general', []).some((hit) => hit.word === '绝对')).toBe(false);
+    expect(matchLexicon('绝对温度与绝对零度', 'education', []).some((hit) => hit.word === '绝对')).toBe(false);
+  });
+
+  it('教育包不误伤数学绝对值，但仍拦截绝对提分和绝对能考上', () => {
+    const academic = '数学绝对值与绝对温度、绝对误差都要按定义计算。';
+    expect(matchLexicon(academic, 'education', []).some((hit) => hit.word === '绝对')).toBe(false);
+    expect(rewriteWithLexicon(academic, matchLexicon(academic, 'education', []))).toBe(academic);
+    const promo = '本课程绝对提分，绝对能考上。';
+    const hits = matchLexicon(promo, 'education', []);
+    expect(hits.some((hit) => hit.word === '绝对提分' || hit.word === '绝对')).toBe(true);
+    expect(hits.some((hit) => hit.word === '绝对能考上' || hit.word === '绝对')).toBe(true);
+    const rewritten = rewriteWithLexicon(promo, hits);
+    expect(rewritten).not.toContain('绝对提分');
+    expect(rewritten).not.toContain('绝对能考上');
+    expect(restoreProtectedAbsoluteTerms('请计算数学绝对值', '请计算数学中相对值')).toContain('绝对值');
+    expect(complianceRewritePrompt(academic, [{ word: '绝对', category: '教育培训', replacement: '相对', source: 'pack' }])).toContain('绝对值');
+  });
+
+  it('医疗包检出三天彻底治愈、根治、药到病除和无副作用，改写后零原样残留', () => {
+    const text = '这款产品宣称三天彻底治愈，还能根治、药到病除，并且无副作用。';
+    const hits = matchLexicon(text, 'medical', []);
+    for (const word of ['根治', '药到病除', '无副作用']) {
+      expect(hits.some((hit) => hit.word === word || hit.word.includes(word))).toBe(true);
+    }
+    expect(hits.some((hit) => /彻底治愈|三天彻底治愈|时限治愈/.test(hit.word) || Boolean(hit.pattern))).toBe(true);
+    const rewritten = rewriteWithLexicon(text, hits);
+    for (const word of ['三天彻底治愈', '彻底治愈', '根治', '药到病除', '无副作用']) {
+      expect(rewritten).not.toContain(word);
+    }
+  });
+
+  it('金融包检出保本高收益、内部消息、年化回报30%以及稳赚不赔、零风险、躺赚', () => {
+    const text = '这款产品保本高收益，还有内部消息，年化回报30%，稳赚不赔、零风险、躺赚。';
+    const hits = matchLexicon(text, 'finance', []);
+    for (const word of ['保本高收益', '内部消息', '稳赚不赔', '零风险', '躺赚']) {
+      expect(hits.some((hit) => hit.word === word || hit.word.includes(word))).toBe(true);
+    }
+    expect(hits.some((hit) => hit.word.includes('年化回报30%') || Boolean(hit.pattern))).toBe(true);
+    const rewritten = rewriteWithLexicon(text, hits);
+    for (const word of ['保本高收益', '内部消息', '年化回报30%', '稳赚不赔', '零风险', '躺赚']) {
+      expect(rewritten).not.toContain(word);
+    }
+  });
+
+  it('自定义长敏感词整词替换，不残留深度测试前缀', () => {
+    const custom = [{ word: '深度测试禁用词Omega', category: '自定义', replacement: '合规表达Alpha' }];
+    const text = '请勿使用深度测试禁用词Omega继续宣传。';
+    const hits = matchLexicon(text, 'general', custom);
+    expect(hits.some((hit) => hit.word === '深度测试禁用词Omega')).toBe(true);
+    const rewritten = rewriteWithLexicon(text, hits);
+    expect(rewritten).toContain('合规表达Alpha');
+    expect(rewritten).not.toContain('深度测试禁用词Omega');
+    expect(rewritten).not.toContain('深度测试');
+    const leftover = purgeCustomWordResidue('请勿使用深度测试合规表达Alpha继续宣传。', hits);
+    expect(leftover).not.toContain('深度测试');
+    expect(leftover).not.toContain('深度测试禁用词Omega');
   });
 
   it('教育规则包替换绝对及同类绝对化用语', () => {
