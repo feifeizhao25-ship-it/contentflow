@@ -10,8 +10,12 @@ import { DOMESTIC_IMAGE_MODEL_PRICES } from './model-pricing';
 import { buildMinimaxImageBody, parseMinimaxImage, MinimaxError } from './minimax-provider';
 
 export const AI_IMAGE_LABEL = '本配图由 AI 生成';
-/** 叠字模板封面没有调用图片模型，不能标成 AI 配图。 */
-export const TEMPLATE_COVER_LABEL = '模板封面';
+/** 封面上必须看得见的合规标注。本地排版回退同样属于生成图，也要带上。 */
+export const COVER_AI_MARK = 'AI 生成';
+/** 兼容旧字段名：本地封面不再标成「模板封面」。 */
+export const TEMPLATE_COVER_LABEL = COVER_AI_MARK;
+export const LOCAL_COVER_NOTICE = '未配置生图模型密钥，已使用本地高质量排版渲染封面。图上已标注「AI 生成」。';
+export const LIVE_COVER_NOTICE = '已按平台规范尺寸生成封面，图上已标注「AI 生成」。';
 export const MINIMAX_IMAGE_BASE = 'https://api.minimaxi.com';
 export const DEFAULT_IMAGE_DAILY_CAP_CNY = 5;
 
@@ -33,7 +37,7 @@ export const PLATFORM_IMAGE_SPECS: PlatformImageSpec[] = [
   { id: 'xiaohongshu', aliases: ['xiaohongshu', 'xhs'], name: '小红书', aspectRatio: '3:4', width: 768, height: 1024, size: '768x1024', style: '竖版封面卡片，生活感，留白干净', fill: '#8C3A3A', paper: '#F8F1EA' },
   { id: 'douyin', aliases: ['douyin'], name: '抖音', aspectRatio: '9:16', width: 720, height: 1280, size: '720x1280', style: '竖版封面，主体居中，对比清楚', fill: '#1C1C1C', paper: '#F4F4F4' },
   { id: 'shipinhao', aliases: ['shipinhao', 'wechat_channels', 'weixin'], name: '视频号', aspectRatio: '9:16', width: 720, height: 1280, size: '720x1280', style: '竖版封面，口语场景，主体清晰', fill: '#0E6B4F', paper: '#F3F7F4' },
-  { id: 'wechat_oa', aliases: ['wechat_oa', 'gongzhonghao', 'wechat_mp'], name: '公众号', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版头图，信息层次清楚', fill: '#1F4B3A', paper: '#F7F4EE' },
+  { id: 'wechat_oa', aliases: ['wechat_oa', 'gongzhonghao', 'wechat_mp'], name: '公众号', aspectRatio: '2.35:1', width: 940, height: 400, size: '940x400', style: '横版头图，信息层次清楚', fill: '#1F4B3A', paper: '#F7F4EE' },
   { id: 'bilibili', aliases: ['bilibili'], name: 'B站', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版封面，主体突出', fill: '#1B3A6B', paper: '#F4F7FB' },
   { id: 'weibo', aliases: ['weibo'], name: '微博', aspectRatio: '1:1', width: 1024, height: 1024, size: '1024x1024', style: '方形卡片，一句话画面', fill: '#C45C26', paper: '#FFF6EE' },
   { id: 'zhihu', aliases: ['zhihu'], name: '知乎', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版题图，克制清楚', fill: '#174E7A', paper: '#F5F8FB' },
@@ -49,6 +53,7 @@ export interface PlatformImage {
   url: string;
   aiGeneratedLabel: string;
   source: 'minimax' | 'local';
+  fallbackNotice?: string;
   blocked?: boolean;
   blockReason?: string;
 }
@@ -241,15 +246,17 @@ export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): Cov
   let bodySize = Math.min(36, Math.max(18, Math.round(short * 0.042)));
   titleSize = shrinkToWidth(spec.name, titleSize, maxWidth, 20);
   labelSize = shrinkToWidth(subtitle, labelSize, maxWidth, 13);
-  labelSize = Math.min(labelSize, shrinkToWidth(TEMPLATE_COVER_LABEL, labelSize, maxWidth, 13));
+  const markPreferred = Math.max(labelSize, Math.ceil(short * 0.05));
+  labelSize = Math.min(labelSize, shrinkToWidth(COVER_AI_MARK, markPreferred, maxWidth, 13));
+  const markSize = Math.max(labelSize, Math.min(markPreferred, Math.max(13, Math.floor(maxWidth / 4))));
 
   const place = (title: number, label: number, body: number): CoverLayout => {
     const lines = splitCaptionLines(caption, body, maxWidth);
     const nameY = Math.round(innerTop + title * COVER_ASCENT);
     const subtitleY = Math.round(nameY + title * COVER_DESCENT + gap + label * COVER_ASCENT);
-    const labelY = Math.round(innerBottom - label * COVER_DESCENT);
+    const labelY = Math.round(innerBottom - markSize * COVER_DESCENT);
     const zoneTop = subtitleY + label * COVER_DESCENT + gap;
-    const zoneBottom = labelY - label * COVER_ASCENT - gap;
+    const zoneBottom = labelY - markSize * COVER_ASCENT - gap;
     const blockHeight = lines.length * body * (COVER_ASCENT + COVER_DESCENT) + Math.max(0, lines.length - 1) * gap;
     const startTop = zoneTop + Math.max(0, (zoneBottom - zoneTop - blockHeight) / 2);
     const runs: CoverTextRun[] = [
@@ -262,7 +269,7 @@ export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): Cov
       runs.push({ text: line, x, y, fontSize: body, fill: '#243028' });
       top = y + body * COVER_DESCENT + gap;
     }
-    runs.push({ text: TEMPLATE_COVER_LABEL, x, y: labelY, fontSize: label, fill: spec.fill });
+    runs.push({ text: COVER_AI_MARK, x, y: labelY, fontSize: markSize, fill: spec.fill });
     return { width: spec.width, height: spec.height, pad, runs };
   };
 
@@ -297,14 +304,37 @@ export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): Cov
 
 export function localPlatformCard(spec: PlatformImageSpec, topic: string): string {
   const layout = layoutPlatformCover(spec, topic);
+  const mark = layout.runs.find((run) => run.text === COVER_AI_MARK);
+  const badge = mark
+    ? `<rect x="${Math.max(layout.pad, mark.x - 8)}" y="${Math.round(mark.y - mark.fontSize * COVER_ASCENT - 6)}" width="${coverTextWidth(mark.text, mark.fontSize) + 16}" height="${Math.round(mark.fontSize * (COVER_ASCENT + COVER_DESCENT) + 12)}" rx="8" fill="#111111"/>`
+    : '';
   const texts = layout.runs
-    .map((run) => `<text x="${run.x}" y="${run.y}" fill="${run.fill}" font-size="${run.fontSize}" font-family="sans-serif">${xml(run.text)}</text>`)
+    .map((run) => {
+      const fill = run.text === COVER_AI_MARK ? '#FFFFFF' : run.fill;
+      return `<text x="${run.x}" y="${run.y}" fill="${fill}" font-size="${run.fontSize}" font-family="sans-serif">${xml(run.text)}</text>`;
+    })
     .join('\n  ');
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}">
   <rect width="100%" height="100%" fill="${spec.fill}"/>
   <rect x="${layout.pad}" y="${layout.pad}" width="${layout.width - layout.pad * 2}" height="${layout.height - layout.pad * 2}" rx="28" fill="${spec.paper}"/>
+  ${badge}
   ${texts}
+</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** 把模型返回的位图嵌进带「AI 生成」标注的画面，保证下载和预览都能看见标识。 */
+export function stampAiMarkOnRaster(dataUrl: string, spec: PlatformImageSpec): string {
+  const fontSize = Math.max(18, Math.ceil(Math.min(spec.width, spec.height) * 0.05));
+  const pad = Math.max(16, Math.round(fontSize * 0.6));
+  const boxW = coverTextWidth(COVER_AI_MARK, fontSize) + pad * 2;
+  const boxH = Math.round(fontSize * 1.4);
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${spec.width}" height="${spec.height}" viewBox="0 0 ${spec.width} ${spec.height}">
+  <image href="${xml(dataUrl)}" width="${spec.width}" height="${spec.height}" preserveAspectRatio="xMidYMid slice"/>
+  <rect x="${pad}" y="${pad}" width="${boxW}" height="${boxH}" rx="8" fill="#111111"/>
+  <text x="${pad * 2}" y="${pad + Math.round(fontSize * 1.05)}" fill="#FFFFFF" font-size="${fontSize}" font-family="sans-serif">${COVER_AI_MARK}</text>
 </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -321,8 +351,9 @@ function localImage(spec: PlatformImageSpec, platform: string, topic: string, ex
     aspectRatio: spec.aspectRatio,
     prompt: buildImagePrompt(spec, topic),
     url: extra?.blocked ? '' : localPlatformCard(spec, topic),
-    aiGeneratedLabel: TEMPLATE_COVER_LABEL,
+    aiGeneratedLabel: AI_IMAGE_LABEL,
     source: 'local',
+    fallbackNotice: extra?.blocked ? extra.blockReason : LOCAL_COVER_NOTICE,
     blocked: extra?.blocked,
     blockReason: extra?.blockReason,
   };
@@ -374,7 +405,7 @@ export async function generatePlatformImageSet(input: {
   fetchImpl?: typeof fetch;
   forceStub?: boolean;
   now?: Date;
-}): Promise<{ images: PlatformImage[]; coverImageUrl: string | null; blocked: boolean; complianceWarning: string | null }> {
+}): Promise<{ images: PlatformImage[]; coverImageUrl: string | null; blocked: boolean; complianceWarning: string | null; fallbackNotice: string | null }> {
   const env = input.env ?? process.env;
   const cfg = resolveImageProvider(env);
   const live = cfg.mode === 'live' && !input.forceStub;
@@ -386,11 +417,11 @@ export async function generatePlatformImageSet(input: {
     seen.add(item.spec.id);
     return true;
   });
-  if (!specs.length) return { images: [], coverImageUrl: null, blocked: false, complianceWarning: null };
+  if (!specs.length) return { images: [], coverImageUrl: null, blocked: false, complianceWarning: null, fallbackNotice: null };
 
   if (moderation.blocked) {
     const images = specs.map(({ platform, spec }) => localImage(spec, platform, input.topic, { blocked: true, blockReason: moderation.message }));
-    return { images, coverImageUrl: null, blocked: true, complianceWarning: moderation.message };
+    return { images, coverImageUrl: null, blocked: true, complianceWarning: moderation.message, fallbackNotice: moderation.message };
   }
 
   let spent = live ? await spentImageCnyToday(input.prisma, input.tenantId || '', input.now) : 0;
@@ -408,7 +439,8 @@ export async function generatePlatformImageSet(input: {
     }
     try {
       const image = await minimaxOne(cfg, buildImagePrompt(spec, input.topic), spec.size, input.fetchImpl ?? fetch);
-      const url = `data:${image.mimeType};base64,${image.buffer.toString('base64')}`;
+      const raw = `data:${image.mimeType};base64,${image.buffer.toString('base64')}`;
+      const url = stampAiMarkOnRaster(raw, spec);
       await recordImageCost(input.prisma, input.tenantId || '', cfg.model, cfg.priceCny);
       spent += cfg.priceCny;
       images.push({
@@ -419,6 +451,7 @@ export async function generatePlatformImageSet(input: {
         url,
         aiGeneratedLabel: AI_IMAGE_LABEL,
         source: 'minimax',
+        fallbackNotice: LIVE_COVER_NOTICE,
       });
     } catch {
       images.push(localImage(spec, platform, input.topic));
@@ -426,7 +459,12 @@ export async function generatePlatformImageSet(input: {
   }
   const cover = images.find((image) => image.url)?.url ?? null;
   const blocked = images.length > 0 && images.every((image) => image.blocked);
-  return { images, coverImageUrl: cover, blocked, complianceWarning: capMessage };
+  const fallbackNotice = images.some((image) => image.source === 'local' && image.url)
+    ? LOCAL_COVER_NOTICE
+    : images.some((image) => image.source === 'minimax')
+      ? LIVE_COVER_NOTICE
+      : capMessage;
+  return { images, coverImageUrl: cover, blocked, complianceWarning: capMessage, fallbackNotice };
 }
 
 export function materialsFromContents(rows: Array<{ id?: string; title?: string | null; created_at?: Date | string | null; ai_params?: unknown; cover_url?: string | null }>): Array<Record<string, unknown>> {

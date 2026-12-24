@@ -64,7 +64,7 @@ export function resolveMinimaxConfig(env: Record<string, string | undefined>): M
   };
 }
 
-const RATIO: Record<string, string> = { '1024x1024': '1:1', '1280x720': '16:9', '720x1280': '9:16', '1024x768': '4:3', '768x1024': '3:4', '1152x864': '4:3', '864x1152': '3:4' };
+const RATIO: Record<string, string> = { '1024x1024': '1:1', '1280x720': '16:9', '720x1280': '9:16', '1024x768': '4:3', '768x1024': '3:4', '1152x864': '4:3', '864x1152': '3:4', '940x400': '21:9' };
 
 export function buildMinimaxImageBody(model: string, prompt: string, size?: string) {
   return {

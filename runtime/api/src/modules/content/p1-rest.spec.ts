@@ -45,9 +45,9 @@ describe('P1 下半规则', () => {
   });
 
   it('未配置出图时轮播不占额度', () => {
-    expect(planCoverCarousel(4, false, false)).toEqual({ available: false, notice: '待配置', chargedImages: 0 });
+    expect(planCoverCarousel(4, false, false)).toEqual({ available: true, count: 4, chargedImages: 0, localFallback: true, notice: '未配置生图模型密钥，已用本地排版生成金句轮播图，不占图片额度。每张都带「AI 生成」标注。' });
     expect(planCoverCarousel(4, true, false)).toEqual({ available: false, notice: IMAGE_QUOTA_MESSAGE, chargedImages: 0 });
-    expect(planCoverCarousel(4, true, true)).toEqual({ available: true, count: 4, chargedImages: 4, notice: '出图已配置，每张会计入图片额度' });
+    expect(planCoverCarousel(4, true, true)).toEqual({ available: true, count: 4, chargedImages: 4, localFallback: false, notice: '出图已配置，每张会计入图片额度。金句轮播图均带「AI 生成」标注。' });
     expect(SAME_MINUTE_CONFLICT).toBe('同一账号在这一分钟已有任务');
   });
 

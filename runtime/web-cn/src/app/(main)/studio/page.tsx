@@ -38,6 +38,7 @@ import { clearStudioDraft, readStudioDraft, writeStudioDraft } from '@/lib/studi
 import { fetchCurrentUser } from '@/lib/session';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 import { NativeTonePanel } from '@/components/ai-create/NativeTonePanel';
+import { CoverQuotePanel } from '@/components/ai-create/CoverQuotePanel';
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 
 const { TextArea } = Input;
@@ -53,46 +54,6 @@ const PLATFORMS = [
   { id: 'toutiao', name: '头条号', color: '#f04142', icon: '📰' },
   { id: 'baijiahao', name: '百家号', color: '#2932e1', icon: '📘' },
 ];
-
-function CoverTemplate() {
-  const [count, setCount] = useState(3);
-  const [title, setTitle] = useState('');
-  const [notice, setNotice] = useState('');
-  return (
-    <section className="mt-4 rounded-2xl border border-zinc-200 p-3 text-sm">
-      <h3 className="font-bold">封面文字与轮播</h3>
-      <p className="text-xs text-zinc-500">叠字模板不调用模型。生成配图未配置时显示待配置，配置后才计入图片额度。</p>
-      <Input className="mt-2" aria-label="封面上的标题" placeholder="叠在封面上的标题" value={title} onChange={(event) => setTitle(event.target.value)} />
-      <div className="mt-2 flex gap-2 overflow-x-auto">
-        {Array.from({ length: count }, (_, index) => (
-          <div key={index} className="flex h-28 w-24 shrink-0 items-end rounded-xl bg-zinc-100 p-2 text-xs">{title || '未填写标题'}</div>
-        ))}
-      </div>
-      <div className="mt-2 flex gap-2">
-        <Button size="small" onClick={() => setCount((value) => Math.min(9, value + 1))}>增加一张</Button>
-        <Button size="small" onClick={() => setCount((value) => Math.max(3, value - 1))}>减少一张</Button>
-        {notice ? <p role="status" className="mt-2 text-xs text-zinc-600">{notice}</p> : null}
-        <Button size="small" onClick={() => {
-          if (!title.trim()) { message.info('请先填写封面上的标题'); return; }
-          void apiClient.post<any>('/ai/generate/carousel', { count }).then(async (res) => {
-            const text = String(res?.notice || (res?.available ? '出图已配置，每张会计入图片额度' : '待配置'));
-            setNotice(text);
-            if (!res?.available) { message.info(text); return; }
-            message.loading({ content: '正在生成轮播', key: 'carousel' });
-            for (let index = 0; index < count; index += 1) {
-              await apiClient.post('/ai/generate/image', { prompt: title });
-            }
-            message.success({ content: '轮播已生成，每张已计入图片额度', key: 'carousel' });
-          }).catch((error) => {
-            const text = safeErrorText(error, '待配置');
-            setNotice(text);
-            message.error({ content: text, key: 'carousel' });
-          });
-        }}>生成配图</Button>
-      </div>
-    </section>
-  );
-}
 
 function StudioContent() {
   const router = useRouter();
@@ -209,6 +170,8 @@ function StudioContent() {
     const preset = searchParams.get('topic');
     if (preset && !searchParams.get('contentId')) setTopic(preset.slice(0, 200));
   }, [searchParams]);
+
+  const nativeHint = searchParams.get('native') === '1';
 
   useEffect(() => {
     const contentId = searchParams.get('contentId');
@@ -623,6 +586,7 @@ function StudioContent() {
               className="rounded-xl"
             />
           </VoiceField>
+          {nativeHint ? <p className="mt-2 text-sm text-zinc-600">已带入手动录入的选题。生成内容包后，请用「一键去 AI 味重写」再人工确认发布。</p> : null}
           <div className="mt-4 space-y-3">
             <div>
               <div className="text-xs text-zinc-700 mb-2">选择平台</div>
@@ -694,7 +658,7 @@ function StudioContent() {
             </div>
           </div>
           <ImageRecognizePanel onUseTopic={setTopic} />
-          <CoverTemplate />
+          <CoverQuotePanel topic={topic} script={script} />
           <Button
             type="primary"
             icon={<Sparkles className="w-4 h-4" />}

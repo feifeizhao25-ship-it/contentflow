@@ -206,9 +206,45 @@ class ApiClient {
     );
   }
 
-  Future<void> confirmManualPublished(String taskId) async {
+  Future<void> confirmManualPublished(String taskId, {String? postUrl}) async {
     await _handle(
-      () => _dio.post('/publish/tasks/$taskId/manual-done', data: const {}),
+      () => _dio.post('/publish/tasks/$taskId/manual-done', data: {
+        if (postUrl != null && postUrl.trim().isNotEmpty) 'postUrl': postUrl.trim(),
+      }),
+      (payload) => payload,
+    );
+  }
+
+  Future<Map<String, dynamic>> generatePlatformImages({required String topic, String script = '', List<String>? platforms}) {
+    return _handle(
+      () => _dio.post('/ai/generate-images', data: {'topic': topic, 'script': script, if (platforms != null) 'platforms': platforms}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<Map<String, dynamic>> generateQuoteCarousel({required int count, required String topic, String script = '', String platform = 'xhs'}) {
+    return _handle(
+      () => _dio.post('/ai/generate/carousel', data: {'count': count, 'topic': topic, 'script': script, 'platform': platform}),
+      (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<({List<Map<String, dynamic>> topics, String message})> getHotList({String platform = 'xhs'}) async {
+    final map = await _handle(() => _dio.get('/hot/list', queryParameters: {'platform': platform}), (payload) => _extractMap(payload));
+    final topics = ((map['topics'] as List?) ?? const []).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    return (topics: topics, message: '${map['message'] ?? ''}');
+  }
+
+  Future<List<Map<String, dynamic>>> getTopicIdeas() {
+    return _handle(
+      () => _dio.get('/hot/ideas'),
+      (payload) => _extractList(payload).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(),
+    );
+  }
+
+  Future<void> addTopicIdea({required String text, String summary = ''}) async {
+    await _handle(
+      () => _dio.post('/hot/ideas', data: {'text': text, 'summary': summary, 'tags': ['手动录入']}),
       (payload) => payload,
     );
   }

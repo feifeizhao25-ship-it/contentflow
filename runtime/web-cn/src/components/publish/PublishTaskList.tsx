@@ -120,6 +120,10 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
     const [confirmTask, setConfirmTask] = useState<PublishTask | null>(null);
     const [postUrl, setPostUrl] = useState('');
     const [confirming, setConfirming] = useState(false);
+    const [confirmKit, setConfirmKit] = useState<ManualKit | null>(null);
+    const [confirmReport, setConfirmReport] = useState<{ overall?: string; disclaimer?: string; items?: Array<{ id: string; title: string; status: string; reason: string }> } | null>(null);
+    const [aiChecked, setAiChecked] = useState(false);
+    const [publishedChecked, setPublishedChecked] = useState(false);
     const [handoff, setHandoff] = useState<{ title: string; body: string; hashtags: string[]; aiLabel: string | null; coverUrl: string | null; url: string; videos: Array<{ id: string; durationSeconds: number; posterUrl: string | null; videoUrl: string | null; aiGeneratedLabel: string }> } | null>(null);
 
     const openHandoff = async (task: PublishTask) => {
@@ -173,12 +177,33 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
         }
     };
 
+    const openManualConfirm = async (task: PublishTask) => {
+        setConfirmTask(task);
+        setPostUrl('');
+        setAiChecked(false);
+        setPublishedChecked(false);
+        setConfirmKit(null);
+        setConfirmReport(null);
+        try {
+            const kit = await loadKit(task);
+            setConfirmKit(kit);
+            const report = await apiClient.post<any>('/publish/pre-publish-report', { text: kit.body, title: kit.title, platform: kit.platform || task.platform });
+            setConfirmReport(report);
+        } catch (error) {
+            message.error(safeErrorText(error, '体检结论暂时无法读取，请稍后重试'));
+        }
+    };
+
     const submitManualDone = async () => {
         if (!confirmTask) return;
+        if (!aiChecked || !publishedChecked) {
+            message.info('请先确认人工智能生成标识，并勾选「已确认发布」');
+            return;
+        }
         setConfirming(true);
         try {
             await apiClient.post(`/publish/tasks/${confirmTask.id}/manual-done`, postUrl.trim() ? { postUrl: postUrl.trim() } : {});
-            message.success('已记录为「已人工发布」');
+            message.success('已记录为「已人工发布」。可到数据复盘按三条路径回流作品数据。');
             setTasks(current => current.map(item => item.id === confirmTask.id ? { ...item, status: 'manual_done', externalUrl: postUrl.trim() || item.externalUrl } : item));
             setConfirmTask(null);
             setPostUrl('');
@@ -238,23 +263,50 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
             </Modal>
             <Modal
                 open={confirmTask !== null}
-                title="确认已手动发布"
+                title="人工确认发布"
                 okText="确认已发布"
                 cancelText="取消"
                 cancelButtonProps={{ className: 'cn-cjk-pair' }}
                 confirmLoading={confirming}
+                okButtonProps={{ disabled: !aiChecked || !publishedChecked }}
                 onOk={() => void submitManualDone()}
                 onCancel={() => setConfirmTask(null)}
             >
-                <p className="text-sm text-zinc-600 mb-3">
-                    请确认你已在{confirmTask ? manualPlatformName(confirmTask.platform) : '平台'}发出这条内容。可以粘贴作品链接（选填），分发侠只保存链接，不会去平台读取任何数据。
-                </p>
-                <Input
-                    placeholder="作品链接（选填），以 https:// 开头"
-                    value={postUrl}
-                    onChange={(e) => setPostUrl(e.target.value)}
-                    maxLength={500}
-                />
+                <div className="space-y-3 text-sm">
+                    <p className="text-zinc-600">
+                        流程：查看体检结论 → 确认人工智能生成标识 → 复制各平台适配文案与封面 → 你自己到平台发布 → 勾选「已确认发布」并回填链接。系统不会自动外发。
+                    </p>
+                    {confirmReport ? (
+                        <div className="rounded-lg border border-zinc-200 p-3">
+                            <p className="font-medium">体检结论：{confirmReport.overall || '需人工确认'}</p>
+                            <p className="text-zinc-600">{confirmReport.disclaimer}</p>
+                            {(confirmReport.items || []).slice(0, 4).map((item) => (
+                                <p key={item.id} className="mt-1">{item.status} · {item.title}。{item.reason}</p>
+                            ))}
+                        </div>
+                    ) : <p>正在读取发布前体检报告…</p>}
+                    {confirmKit ? (
+                        <div className="flex flex-wrap gap-2">
+                            <Button size="small" onClick={() => void copyText(confirmTask!)}>复制平台适配文案</Button>
+                            <Button size="small" onClick={() => void downloadCover(confirmTask!)}>复制或下载封面</Button>
+                        </div>
+                    ) : null}
+                    <label className="flex items-start gap-2">
+                        <input type="checkbox" checked={aiChecked} onChange={(event) => setAiChecked(event.target.checked)} />
+                        <span>我已确认正文和封面保留「AI 生成」标识，发布时不会删除或隐藏。</span>
+                    </label>
+                    <label className="flex items-start gap-2">
+                        <input type="checkbox" checked={publishedChecked} onChange={(event) => setPublishedChecked(event.target.checked)} />
+                        <span>已确认发布：我已在{confirmTask ? manualPlatformName(confirmTask.platform) : '平台'}亲自发出这条内容。</span>
+                    </label>
+                    <Input
+                        placeholder="作品链接（建议回填），以 https:// 开头"
+                        value={postUrl}
+                        onChange={(e) => setPostUrl(e.target.value)}
+                        maxLength={500}
+                    />
+                    <p className="text-xs text-zinc-500">回填链接后，可到数据复盘用表格导入、浏览器助手或公众号配置继续回流。分发侠只保存链接，不会去平台读取数据。</p>
+                </div>
             </Modal>
             {tasks.map(task => {
                 const status = getStatusConfig(task.status);
@@ -301,7 +353,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                         <Button size="small" title="把标题、正文和封面收在一起，你自己到平台粘贴发布" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>发布材料</Button>
                                         {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
-                                        <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); setConfirmTask(task); setPostUrl(''); }}>我已手动发布</Button>
+                                        <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); void openManualConfirm(task); }}>我已手动发布</Button>
                                     </>
                                 )}
                                 {task.status === 'manual_done' && task.externalUrl && (

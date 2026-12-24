@@ -8,6 +8,7 @@ import '../../core/error_text.dart';
 import '../../core/providers.dart';
 import '../../core/refresh_workspace.dart';
 import '../create/platform_cover.dart';
+import '../voice/voice.dart';
 import '../../data/models.dart';
 
 /// 手机端只做人工确认排期，不承诺全平台一键自动发布。
@@ -295,11 +296,97 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
   Future<void> _confirm() async {
     if (_busy) return;
     setState(() => _busy = true);
+    Map<String, dynamic>? report;
+    var title = widget.schedule.title ?? '';
+    var body = widget.schedule.body;
     try {
-      await ref.read(apiClientProvider).confirmManualPublished(widget.schedule.id);
+      final kit = await ref.read(apiClientProvider).getManualKit(widget.schedule.id);
+      if (kit.title.isNotEmpty) title = kit.title;
+      if (kit.body.isNotEmpty) body = kit.body;
+      report = await ref.read(apiClientProvider).prePublishReport(text: body, title: title, platform: widget.schedule.platform);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(error, fallback: '体检结论暂时无法读取，仍需人工确认后才能记录'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    var aiChecked = false;
+    var publishedChecked = false;
+    final urlController = TextEditingController();
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheet) {
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(left: 20, right: 20, bottom: MediaQuery.viewInsetsOf(context).bottom + 16),
+                child: SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.75,
+                  child: SingleChildScrollView(
+                    key: const ValueKey('manual-confirm-scroll'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('人工确认发布', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        const Text('请先看体检结论，确认「AI 生成」标识，复制文案和封面后自己到平台发布。系统不会自动外发。'),
+                        const SizedBox(height: 8),
+                        Text('体检结论：${report?['overall'] ?? '需人工确认'}'),
+                        if ('${report?['disclaimer'] ?? ''}'.isNotEmpty) Text('${report?['disclaimer']}'),
+                        const SizedBox(height: 8),
+                        Text(title.isEmpty ? '（无标题）' : title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        SpeakButton(text: [title, body].where((part) => part.trim().isNotEmpty).join('\n'), copy: voiceCopyZh, controlKey: 'voice-speak-manual-confirm'),
+                        CheckboxListTile(
+                          key: const ValueKey('manual-ai-check'),
+                          value: aiChecked,
+                          onChanged: (value) => setSheet(() => aiChecked = value ?? false),
+                          title: const Text('我已确认正文和封面保留「AI 生成」标识'),
+                          controlAffinity: ListTileControlAffinity.leading,
+                        ),
+                        CheckboxListTile(
+                          key: const ValueKey('manual-published-check'),
+                          value: publishedChecked,
+                          onChanged: (value) => setSheet(() => publishedChecked = value ?? false),
+                          title: const Text('已确认发布'),
+                          controlAffinity: ListTileControlAffinity.leading,
+                        ),
+                        TextField(
+                          key: const ValueKey('manual-post-url'),
+                          controller: urlController,
+                          decoration: const InputDecoration(hintText: '作品链接，请粘贴完整安全链接', border: OutlineInputBorder()),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          key: const ValueKey('manual-confirm-submit'),
+                          onPressed: aiChecked && publishedChecked ? () => Navigator.of(sheetContext).pop(true) : null,
+                          child: const Text('确认已发布'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    final postUrl = urlController.text.trim();
+    urlController.dispose();
+    if (confirmed != true) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiClientProvider).confirmManualPublished(widget.schedule.id, postUrl: postUrl);
       refreshWorkspace(ref);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已记录为手动发布')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已记录为手动发布。可到复盘页按三条路径回流数据。')));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

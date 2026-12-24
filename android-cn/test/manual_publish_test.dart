@@ -80,8 +80,13 @@ class _Api extends ApiClient {
   }
 
   @override
-  Future<void> confirmManualPublished(String taskId) async {
+  Future<void> confirmManualPublished(String taskId, {String? postUrl}) async {
     confirmed += 1;
+  }
+
+  @override
+  Future<Map<String, dynamic>> prePublishReport({required String text, String? title, String platform = 'xhs'}) async {
+    return {'overall': '可人工确认', 'disclaimer': '所有平台仍需人工确认后由你亲自发布。', 'items': []};
   }
 }
 
@@ -179,7 +184,7 @@ void main() {
   });
 
   testWidgets('今日任务显示平台、未排期，并能确认手动发布', (tester) async {
-    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.physicalSize = const Size(390, 3200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final api = _Api();
@@ -212,8 +217,21 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('manual-done-task-1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('人工确认发布'), findsOneWidget);
+    expect(find.textContaining('体检结论'), findsWidgets);
+    final sheetScroll = find.descendant(of: find.byKey(const ValueKey('manual-confirm-scroll')), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('manual-ai-check')), 240, scrollable: sheetScroll);
+    await tester.tap(find.byKey(const ValueKey('manual-ai-check')));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('manual-published-check')), 240, scrollable: sheetScroll);
+    await tester.tap(find.byKey(const ValueKey('manual-published-check')));
+    await tester.pump();
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('manual-confirm-submit')), 240, scrollable: sheetScroll);
+    await tester.tap(find.byKey(const ValueKey('manual-confirm-submit')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(api.confirmed, 1);
-    expect(find.text('已记录为手动发布'), findsOneWidget);
+    expect(find.textContaining('已记录为手动发布'), findsOneWidget);
   });
 
   testWidgets('修复重试失败时展示中文原因，不指向内容库发布按钮', (tester) async {

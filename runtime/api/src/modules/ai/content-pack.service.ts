@@ -27,6 +27,7 @@ import { brandPromptBlock, searchBrandChunks } from '../persona/brand-library';
 import { GROUNDING_NOTICE_EN, GROUNDING_NOTICE_ZH, groundClaims, materialPromptBlock } from './grounding';
 import { skillGuidanceForPrompt } from '../growth/skills/skill-guidance';
 import { absoluteMedicalPrecheck, generatePlatformImageSet, matchPlatformImage } from './platform-images';
+import { generateQuoteCarousel } from './cover-carousel';
 import { checkGeneratedTitles } from './title-compliance';
 import {
     PACK_COMPLIANCE_BLOCK_MESSAGE,
@@ -497,6 +498,23 @@ export class ContentPackService {
             topic,
             script,
             platforms,
+            tenantId,
+            prisma: this.prisma as never,
+        });
+    }
+
+    async generateCarousel(tenantId: string, body: { count: number; topic?: string; script?: string; platform?: string; quotes?: string[]; configured: boolean; quotaOk: boolean }) {
+        const topic = String(body.topic ?? '').trim();
+        const script = typeof body.script === 'string' ? body.script : '';
+        this.complianceService.guardRequest?.(topic, script);
+        return generateQuoteCarousel({
+            count: body.count,
+            topic,
+            script,
+            platform: body.platform,
+            quotes: body.quotes,
+            configured: body.configured,
+            quotaOk: body.quotaOk,
             tenantId,
             prisma: this.prisma as never,
         });

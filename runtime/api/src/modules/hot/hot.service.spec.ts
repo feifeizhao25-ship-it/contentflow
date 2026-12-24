@@ -7,7 +7,7 @@ describe('HotService', () => {
     const result: any = await service.getHotList('xhs');
     expect(result.available).toBe(false);
     expect(result.topics).toEqual([]);
-    expect(result.message).toMatch(/尚未接入/);
+    expect(result.message).toBe('待签约接入授权热点源');
     expect(JSON.stringify(result)).not.toMatch(/热度上升|爆款率|\d+%/);
   });
 
