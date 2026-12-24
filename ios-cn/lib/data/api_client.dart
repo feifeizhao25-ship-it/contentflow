@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../config/cn_config.dart';
+import '../core/billing_order_fields.dart';
 import 'api_exception.dart';
 import 'models.dart';
 import 'subscription_status.dart';
@@ -506,7 +507,18 @@ class ApiClient {
         data: {'planId': planId, 'billingCycle': billingCycle, 'paymentMethod': paymentMethod},
         options: Options(headers: {'Idempotency-Key': idempotencyKey}),
       ),
-      (payload) => _extractMap(payload),
+      (payload) {
+        final order = _extractMap(payload);
+        final orderNo = billingOrderNo(order);
+        final paymentUrl = billingPaymentUrl(order);
+        return {
+          ...order,
+          if (orderNo.isNotEmpty) 'orderNo': orderNo,
+          if (orderNo.isNotEmpty) 'order_no': orderNo,
+          'paymentUrl': paymentUrl.isEmpty ? (order['paymentUrl'] ?? order['payment_url']) : paymentUrl,
+          'payment_url': paymentUrl.isEmpty ? (order['payment_url'] ?? order['paymentUrl']) : paymentUrl,
+        };
+      },
     );
   }
 

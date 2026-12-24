@@ -46,6 +46,13 @@ Widget _app(Widget child, Object result) => ProviderScope(
                 'priceMonthlyCny': 99,
                 'features': ['最多20个平台账号', '每月500篇发布'],
               },
+              {
+                'id': 'enterprise',
+                'name': '企业定制版',
+                'custom': true,
+                'priceMonthlyCny': null,
+                'features': ['按合同约定额度'],
+              },
             ]),
         upgradeQuotesProvider.overrideWith((ref) async => [
               {
@@ -89,7 +96,9 @@ void main() {
     expect(find.text('创作者'), findsOneWidget);
     expect(find.textContaining('每月 ¥59'), findsOneWidget);
     expect(find.textContaining('本次应付 ¥79'), findsOneWidget);
-    expect(find.text('App Store 购买'), findsWidgets);
+    expect(find.text('企业定制版'), findsOneWidget);
+    expect(find.text('企业定制版请联系顾问咨询，暂不支持应用内开通'), findsOneWidget);
+    expect(find.text('App Store 购买'), findsOneWidget);
     expect(_hasCjk(tester), isTrue);
   });
 

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../../config/cn_config.dart';
+import '../../core/billing_order_fields.dart';
 import '../../core/error_text.dart';
 import '../../core/friendly_error.dart';
 import '../../core/plan_names.dart';
@@ -173,8 +174,8 @@ class _Body extends ConsumerWidget {
 
   Future<void> _buy(BuildContext context, WidgetRef ref, Map<String, dynamic> plan) async {
     final id = '${plan['id'] ?? ''}';
-    if (id.isEmpty || id == 'free' || id == 'enterprise') {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('该档位不能在应用内直接开通')));
+    if (id.isEmpty || id == 'free' || isCustomOrEnterprisePlan(plan)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('企业定制版请联系顾问咨询，暂不支持应用内开通')));
       return;
     }
     try {
@@ -379,6 +380,7 @@ class _PlanTile extends StatelessWidget {
     final monthly = plan['priceMonthlyCny'];
     final features = (plan['features'] as List? ?? const []).map((item) => '$item').where((item) => item.trim().isNotEmpty).toList();
     final current = id == currentPlan;
+    final custom = isCustomOrEnterprisePlan(plan);
     final upgrade = quote != null && quote!['isUpgrade'] == true;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -388,9 +390,12 @@ class _PlanTile extends StatelessWidget {
         if (upgrade)
           Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
         for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        if (!current && onPay != null)
+        if (!current && custom)
+          const Text('企业定制版请联系顾问咨询，暂不支持应用内开通', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        if (!current && !custom && onPay != null)
           TextButton(onPressed: onPay, child: const Text('App Store 购买')),
-        const Text('购买后请等待服务端核验，失败时可重试，不会重复开通。', style: TextStyle(fontSize: 12)),
+        if (!custom)
+          const Text('购买后请等待服务端核验，失败时可重试，不会重复开通。', style: TextStyle(fontSize: 12)),
       ]),
     );
   }

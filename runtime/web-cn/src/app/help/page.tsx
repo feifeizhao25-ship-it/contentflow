@@ -33,10 +33,10 @@ export default function HelpPage() {
       <section className="mt-8 space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 text-sm leading-6">
         <h2 className="text-base font-black">客服</h2>
         <p>工作时间：工作日 9:00–18:00（北京时间）。工单在 2 个工作小时内给出首次回复。</p>
-        <p>提交工单：<Link href="/report" className="font-bold text-indigo-700">打开举报投诉页</Link>。提交需要登录。</p>
-        <p>客服邮箱：{email ?? '待填入：客服邮箱'}</p>
-        <p>企业微信客服：{wecom && wecom.startsWith('https://') ? <a href={wecom} className="font-bold text-indigo-700">打开企业微信客服</a> : '待填入：企业微信客服链接'}</p>
-        <p>400 热线待付费用户超过一万后开通。{hotline ? `已配置热线 ${hotline}` : '待填入：客服热线'}。未配置时不展示号码。</p>
+        <p>提交工单：<Link href="/report" className="font-bold text-indigo-700">打开举报投诉页</Link>。提交需要登录。未配置其他渠道时，请优先使用站内工单联系客服。</p>
+        <p>客服邮箱：{email ?? '当前未配置客服邮箱，请登录后通过站内工单联系我们。'}</p>
+        <p>企业微信客服：{wecom && wecom.startsWith('https://') ? <a href={wecom} className="font-bold text-indigo-700">打开企业微信客服</a> : '当前未开通企业微信客服，请使用站内工单。'}</p>
+        <p>400 热线待付费用户超过一万后开通。{hotline ? `已配置热线 ${hotline}` : '当前未开通客服热线，请使用站内工单。'}未配置时不展示号码。</p>
       </section>
       <p className="mt-8 text-sm"><Link href="/report">我要举报或投诉</Link></p>
       <FilingFooter />

@@ -104,6 +104,7 @@ export default function SchedulePage() {
     const [tasks, setTasks] = useState<PublishTask[]>([]);
     const [selectedDate, setSelectedDate] = useState<string | null>(dayjs().format('YYYY-MM-DD'));
     const [filterPlatform, setFilterPlatform] = useState<string>('all');
+    const highlightId = searchParams.get('highlight') || '';
 
     useEffect(() => {
         const view = searchParams.get('view');
@@ -116,6 +117,14 @@ export default function SchedulePage() {
             setCurrentMonth(dayjs(focus));
         }
     }, [searchParams]);
+
+    useEffect(() => {
+        if (!highlightId) return;
+        const hit = tasks.find((task) => task.id === highlightId);
+        if (!hit) return;
+        setSelectedDate(hit.date);
+        setCurrentMonth(dayjs(hit.date));
+    }, [highlightId, tasks]);
 
     const fetchTasks = useCallback(async () => {
         setIsLoading(true);
@@ -218,7 +227,11 @@ export default function SchedulePage() {
                                     key={t.id}
                                     draggable={t.status !== 'published' && t.status !== 'manual_done'}
                                     onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.setData('text/task-id', t.id); }}
-                                    className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 truncate border border-indigo-100 flex items-center gap-1"
+                                    className={clsx(
+                                        "text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 truncate border flex items-center gap-1",
+                                        t.id === highlightId ? "border-amber-400 ring-2 ring-amber-300 bg-amber-50" : "border-indigo-100"
+                                    )}
+                                    data-highlight={t.id === highlightId ? 'true' : undefined}
                                 >
                                     {hasConflict(t) && <ExclamationCircleFilled aria-hidden className="text-amber-500 text-[8px]" />}
                                     {t.title}
@@ -243,6 +256,7 @@ export default function SchedulePage() {
             rowKey="id"
             pagination={false}
             className="custom-table"
+            rowClassName={(record) => record.id === highlightId ? 'bg-amber-50' : ''}
             columns={[
                 {
                     title: '内容',
@@ -313,9 +327,17 @@ export default function SchedulePage() {
                     <Card title={<div className="flex justify-between items-center"><span className="text-sm">本日任务</span> <Tag className="m-0 text-[10px]">{selectedDate}</Tag></div>} className="glass-card shadow-sm">
                         <div className="space-y-3">
                             {getTasksForDate(selectedDate).length > 0 ? getTasksForDate(selectedDate).map(t => (
-                                <div key={t.id} className="group p-3 rounded-xl border hover:border-indigo-200 transition-all">
+                                <div
+                                    key={t.id}
+                                    data-highlight={t.id === highlightId ? 'true' : undefined}
+                                    className={clsx(
+                                        "group p-3 rounded-xl border hover:border-indigo-200 transition-all",
+                                        t.id === highlightId && "border-amber-400 bg-amber-50 ring-2 ring-amber-300"
+                                    )}
+                                >
                                     <h4 className="text-xs font-bold truncate">{t.title}</h4>
                                     <div className="text-[10px] text-zinc-500">{t.time}</div>
+                                    {t.id === highlightId ? <p className="mt-1 text-[10px] font-bold text-amber-700">刚排进日历</p> : null}
                                 </div>
                             )) : <Empty description="无排期任务" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
                         </div>

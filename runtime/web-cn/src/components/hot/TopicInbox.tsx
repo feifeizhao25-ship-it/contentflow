@@ -63,9 +63,12 @@ export function TopicInbox({ nativeTone = false }: { nativeTone?: boolean }) {
     if (!date) { message.info('请先选择日期'); return; }
     try {
       await apiClient.post(`/hot/ideas/${idea.id}/schedule`, { scheduledOn: `${date}T09:00:00+08:00` });
-      await apiClient.post('/publish/placeholders', { title: idea.text.slice(0, 80), platform: 'xhs', scheduledAt: `${date}T09:00:00+08:00` });
+      const placeholder = await apiClient.post<{ id?: string }>('/publish/placeholders', { title: idea.text.slice(0, 80), platform: 'xhs', scheduledAt: `${date}T09:00:00+08:00` });
       message.success('已排进日历');
-      router.push(`/schedule?date=${encodeURIComponent(date)}`);
+      const highlight = typeof placeholder?.id === 'string' ? placeholder.id : '';
+      const query = new URLSearchParams({ date });
+      if (highlight) query.set('highlight', highlight);
+      router.push(`/schedule?${query.toString()}`);
     } catch (error) {
       message.error(safeErrorText(error, '没有排进日历'));
     }

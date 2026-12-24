@@ -45,6 +45,9 @@ describe('BillingService', () => {
     expect((order as any).creditAmount).toBe(0);
     expect(order.currency).toBe('CNY');
     expect(order.status).toBe('pending');
+    expect(order.orderNo).toBe(order.order_no);
+    expect(order.orderNo).toBeTruthy();
+    expect(order.paymentUrl).toBe(order.payment_url);
   });
 
   it('does not sell the business plan while its quota is unconfirmed', async () => {

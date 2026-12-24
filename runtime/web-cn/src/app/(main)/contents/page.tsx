@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Card, Table, Button, Space, Tag, Input, Select, Modal, Typography, Checkbox, Alert } from 'antd';
+import { Card, Table, Button, Space, Tag, Input, Select, Modal, Typography, Checkbox, Alert, Collapse } from 'antd';
 import { message, modal } from '@/lib/antd-app';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -804,11 +804,31 @@ function ContentsContent() {
                     ))}
                 </div>
                 <Alert type="info" showIcon className="mb-4" message={PUBLISH_CHANNEL_NOTICE} />
-                <ul className="mb-3 list-disc pl-5 text-sm text-zinc-700">
-                    {PRE_PUBLISH_CHECKLIST.map((item) => <li key={item.id}>{item.label}：{item.detail}</li>)}
-                </ul>
-                {compliance && <ComplianceResultView view={compliance} />}
-                {manualFor ? <div className="mb-3"><PrePublishReportView text={String(manualFor.content || manualFor.body || manualFor.title || '')} title={manualFor.title} platform={manualPlatforms[0] || 'xhs'} /></div> : null}
+                <Collapse
+                    className="mb-3"
+                    defaultActiveKey={[]}
+                    items={[
+                        {
+                            key: 'checklist',
+                            label: '未勾选检查清单',
+                            children: (
+                                <ul className="mb-0 list-disc pl-5 text-sm text-zinc-700">
+                                    {PRE_PUBLISH_CHECKLIST.map((item) => <li key={item.id}>{item.label}：{item.detail}</li>)}
+                                </ul>
+                            ),
+                        },
+                        {
+                            key: 'risk',
+                            label: '风险依据与体检报告',
+                            children: (
+                                <div className="space-y-3">
+                                    {compliance ? <ComplianceResultView view={compliance} /> : <p className="text-sm text-zinc-500">正在读取风险依据…</p>}
+                                    {manualFor ? <PrePublishReportView text={String(manualFor.content || manualFor.body || manualFor.title || '')} title={manualFor.title} platform={manualPlatforms[0] || 'xhs'} /> : null}
+                                </div>
+                            ),
+                        },
+                    ]}
+                />
                 {compliance?.level === 'risk' && (
                     <Checkbox className="mt-3" checked={riskAck} onChange={(e) => setRiskAck(e.target.checked)}>
                         我已自行核对以上风险。这不是法律意见。

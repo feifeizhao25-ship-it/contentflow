@@ -65,6 +65,12 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect([...withinFifty].length).toBeLessThanOrEqual(50);
     expect([...withinFifty].length).toBeGreaterThan(9);
     expect(shortenToLimit('短标题', 20)).toBe('短标题');
+    const thermos = '2026年冬季户外露营保温杯选购与保暖实战完整指南';
+    const thermosTitle = shortenToLimit(thermos, 20);
+    expect([...thermosTitle].length).toBeLessThanOrEqual(20);
+    expect(thermos.startsWith(thermosTitle)).toBe(true);
+    expect(thermosTitle.endsWith('与') || thermosTitle.endsWith('和') || thermosTitle.endsWith('及') || thermosTitle.endsWith('或') || thermosTitle.endsWith('的') || thermosTitle.endsWith('、')).toBe(false);
+    expect(thermosTitle.length).toBeGreaterThan(0);
     const outdoor = '出发前请先看完这份露营清单帮助您的户外体验更从容一些';
     const clipped = shortenToLimit(outdoor, 20);
     expect([...clipped].length).toBeLessThanOrEqual(20);
