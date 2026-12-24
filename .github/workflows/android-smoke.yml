@@ -20,9 +20,10 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.38.5'
 
       - name: Build debug APK
-        run: cd android-global && flutter config --jdk-dir="$JAVA_HOME" && flutter build apk --debug --android-skip-build-dependency-validation
+        run: cd android-global && flutter config --jdk-dir="$JAVA_HOME" && flutter build apk --debug
 
       - name: Run on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -33,7 +34,7 @@ jobs:
           script: |
             mkdir -p smoke-results
             adb install -r android-global/build/app/outputs/flutter-apk/app-debug.apk
-            adb shell monkey -p com.contentflow.global.contentflow_global -c android.intent.category.LAUNCHER 1
+            adb shell monkey -p com.contentflow.global.contentflow_mobile -c android.intent.category.LAUNCHER 1
             sleep 12
             adb exec-out screencap -p > smoke-results/screen-1-launch.png
             adb shell uiautomator dump /sdcard/window_dump.xml || true
