@@ -89,7 +89,7 @@ void main() {
     expect(find.text('创作者'), findsOneWidget);
     expect(find.textContaining('每月 ¥59'), findsOneWidget);
     expect(find.textContaining('本次应付 ¥79'), findsOneWidget);
-    expect(find.text('前往网页端完成支付'), findsWidgets);
+    expect(find.text('微信支付开通'), findsWidgets);
     expect(_hasCjk(tester), isTrue);
   });
 

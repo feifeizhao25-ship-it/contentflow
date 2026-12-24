@@ -5,7 +5,8 @@ import '../../config/cn_config.dart';
 import '../../core/plan_names.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
-import 'package:contentflow_cn/core/friendly_error.dart';
+import '../../core/error_text.dart';
+import '../../core/friendly_error.dart';
 
 /// 套餐与用量：全部来自服务端 GET /billing/subscription，没有本地推算或占位数字。
 final subscriptionStatusProvider = FutureProvider.autoDispose<SubscriptionStatus>((ref) {
@@ -186,18 +187,40 @@ class _Body extends ConsumerWidget {
             idempotencyKey: 'and-${DateTime.now().millisecondsSinceEpoch}',
           );
       final orderNo = '${order['orderNo'] ?? ''}';
-      if (orderNo.isEmpty) throw Exception('没有返回订单号');
+      if (orderNo.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有返回订单号，未发起扣款。请稍后重试。')));
+        return;
+      }
+      final payUrl = '${order['paymentUrl'] ?? ''}';
+      if (payUrl.isNotEmpty && context.mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('请完成微信支付'),
+            content: SelectableText('订单 $orderNo\n支付链接：$payUrl\n\n用微信打开该链接完成付款。付完后回到本页，系统会核对订单。'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('我已付款，开始核对')),
+            ],
+          ),
+        );
+      }
       for (var i = 0; i < 8; i++) {
         await Future<void>.delayed(const Duration(seconds: 2));
         final snap = await ref.read(apiClientProvider).reconcileBillingOrder(orderNo);
         if ('${snap['status']}' == 'paid' || '${snap['plan']}' == id) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('支付已确认，套餐状态已更新')));
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('支付已确认，套餐状态已更新')));
+          }
           return;
         }
       }
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('订单 $orderNo 仍待支付。请完成微信支付后回到本页刷新。失败时可重新下单。')));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('订单 $orderNo 仍待支付。请完成微信支付后回到本页刷新。失败时可重新下单。')));
+      }
     } catch (error) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('支付未完成：$error。请检查网络后重试，不会重复扣款。')));
+      if (!context.mounted) return;
+      final hint = friendlyError(error, fallback: '支付未完成。请检查网络后重试，不会重复扣款。');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hint)));
     }
   }
 

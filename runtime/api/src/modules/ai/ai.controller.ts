@@ -335,9 +335,10 @@ export class AIController {
     const script = typeof body?.script === 'string' ? body.script : '';
     this.compliance.guardRequest(topic, script);
     const configured = this.aiService.imageGenerationConfigured();
+    const imageLimit = await this.allowance.imageMonthlyLimit(req.user.tenantId);
     const quotaOk = configured ? await this.allowance.imageQuotaCovers(req.user.tenantId, count) : false;
     if (!topic.trim() && !(Array.isArray(body?.quotes) && body.quotes.length)) {
-      return planCoverCarousel(count, configured, quotaOk);
+      return planCoverCarousel(count, configured, quotaOk, imageLimit);
     }
     if (!this.contentPack) throw new BadRequestException('配图服务不可用');
     return this.contentPack.generateCarousel(req.user.tenantId, {
@@ -348,6 +349,7 @@ export class AIController {
       quotes: Array.isArray(body?.quotes) ? body.quotes.map(String) : undefined,
       configured,
       quotaOk,
+      imageLimit,
     });
   }
 

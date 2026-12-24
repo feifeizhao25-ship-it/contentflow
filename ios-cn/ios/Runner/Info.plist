@@ -78,5 +78,10 @@
 	<string>把带有标识的封面保存到相册，方便你到平台手动发布。</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+	</array>
 </dict>
 </plist>

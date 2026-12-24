@@ -74,7 +74,11 @@ void main() {
   testWidgets('复测截图尺寸下脚本完整可点，生成短视频也不会被加号盖住', (tester) async {
     await pumpAssets(tester, const Size(390, 844));
     _expectFiltersClearOfFab(tester);
+    expect(find.byKey(const ValueKey('ai-short-video-banner')), findsOneWidget);
+    expect(find.text('暂无素材'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('ai-short-video-banner')));
+    await tester.pumpAndSettle();
     final generate = find.text('生成短视频');
     expect(generate, findsOneWidget);
     for (var i = 0; i < 12; i++) {

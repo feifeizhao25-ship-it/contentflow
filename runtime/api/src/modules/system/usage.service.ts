@@ -261,6 +261,12 @@ export class UsageService {
     return limit === -1 || adjustedCurrent < limit;
   }
 
+  async imageMonthlyLimit(tenantId: string): Promise<number> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+    if (!tenant) return 0;
+    return effectiveEntitlements(tenant).limits.max_images_monthly ?? 0;
+  }
+
   /** 朗读汉字按月计入 tenant.usage_stats，不改表结构。 */
   async consumeTtsChars(tenantId: string, chars: number, write = true): Promise<void> {
     if (!Number.isSafeInteger(chars) || chars <= 0) throw new BadRequestException('没有可朗读的文字');

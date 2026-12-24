@@ -65,6 +65,12 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect([...withinFifty].length).toBeLessThanOrEqual(50);
     expect([...withinFifty].length).toBeGreaterThan(9);
     expect(shortenToLimit('短标题', 20)).toBe('短标题');
+    const outdoor = '出发前请先看完这份露营清单帮助您的户外体验更从容一些';
+    const clipped = shortenToLimit(outdoor, 20);
+    expect([...clipped].length).toBeLessThanOrEqual(20);
+    expect(clipped.endsWith('户外体')).toBe(false);
+    expect(outdoor.startsWith(clipped)).toBe(true);
+    expect(clipped.endsWith('的') || clipped.endsWith('体验') || [...clipped].length < 20).toBe(true);
   });
 
   it('长主题拆成短标签，标题不带平台前缀，正文不在半句截断', () => {

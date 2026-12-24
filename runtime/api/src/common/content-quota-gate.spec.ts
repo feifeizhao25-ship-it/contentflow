@@ -140,6 +140,7 @@ describe('内容生成与导出的套餐额度闸', () => {
       const real = new UsageService(prisma as never);
       const usage = {
         checkQuota: (tenantId: string, resource: ResourceType, required?: number) => real.checkQuota(tenantId, resource, required),
+        imageMonthlyLimit: (tenantId: string) => real.imageMonthlyLimit(tenantId),
         withAiHold: async (input: { tenantId: string; holdTokens: number; kind: string }, run: () => Promise<{ tokens: number; response: unknown }>) => {
           const open = await real.checkQuota(input.tenantId, ResourceType.TOKENS, input.holdTokens);
           if (!open) throw new AiQuotaExceededError(input.kind === 'image' ? input.holdTokens : undefined);
@@ -186,7 +187,7 @@ describe('内容生成与导出的套餐额度闸', () => {
       const res = await request(app.getHttpServer()).post(url).send(body);
       if (url.endsWith('/generate/image')) {
         expect(res.status).toBe(403);
-        expect(res.body.error.message).toContain('图片');
+        expect(res.body.error.message).toBe('免费版暂不含 AI 配图额度，升级 VIP 即可解锁高清配图与金句轮播');
         expect(ai[method]).not.toHaveBeenCalled();
         return;
       }

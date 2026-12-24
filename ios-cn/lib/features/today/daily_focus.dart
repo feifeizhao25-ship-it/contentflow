@@ -76,12 +76,10 @@ class DailyFocusCard extends ConsumerWidget {
     final overview = ref.watch(analyticsOverviewProvider);
     final all = [drafts, schedules, overview];
     final loading = all.any((a) => a.isLoading && !a.hasValue);
-    final allFailed = all.every((a) => a.hasError);
+    final anyFailed = all.any((a) => a.hasError);
     Widget body;
     if (loading) {
       body = const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
-    } else if (allFailed) {
-      body = const Text('今日重点暂时没能加载，下拉页面可以重试。', style: TextStyle(fontSize: 13, color: Colors.grey));
     } else {
       final focus = pickDailyFocus(
         drafts: drafts.valueOrNull ?? const [],
@@ -89,7 +87,25 @@ class DailyFocusCard extends ConsumerWidget {
         overview: overview.valueOrNull,
         now: (clock ?? DateTime.now)(),
       );
-      if (focus == null) {
+      if (anyFailed && focus == null) {
+        body = Column(
+          key: const ValueKey('daily-focus-error'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('服务暂不可用，点击重试', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('daily-focus-retry'),
+              onPressed: () {
+                ref.invalidate(contentDraftsProvider);
+                ref.invalidate(todaySchedulesProvider);
+                ref.invalidate(analyticsOverviewProvider);
+              },
+              child: const Text('重试'),
+            ),
+          ],
+        );
+      } else if (focus == null) {
         body = const Column(
           key: ValueKey('daily-focus-empty'),
           crossAxisAlignment: CrossAxisAlignment.start,

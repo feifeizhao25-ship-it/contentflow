@@ -53,12 +53,47 @@ class PlatformCover extends StatelessWidget {
   }
 }
 
+final _embeddedRaster = RegExp(
+  r'''<image\b[^>]*(?:href|xlink:href)\s*=\s*["'](data:image\/(?:jpeg|jpg|png|webp|gif);base64,[^"']+)["']''',
+  caseSensitive: false,
+);
+
+/// 从带内嵌位图的 SVG 里取出 JPEG/PNG 字节。flutter_svg 画不出这种内嵌图。
+Uint8List? embeddedRasterBytes(String svg) {
+  final match = _embeddedRaster.firstMatch(svg);
+  if (match == null) return null;
+  final dataUrl = match.group(1) ?? '';
+  final comma = dataUrl.indexOf(',');
+  if (comma < 0) return null;
+  try {
+    return base64Decode(dataUrl.substring(comma + 1));
+  } catch (_) {
+    return null;
+  }
+}
+
+String decodeSvgPayload(String url) {
+  final comma = url.indexOf(',');
+  final payload = comma >= 0 ? url.substring(comma + 1) : '';
+  if (url.contains(';base64,')) {
+    return utf8.decode(base64Decode(payload));
+  }
+  return Uri.decodeComponent(payload);
+}
+
 Widget buildCoverImage(BuildContext context, String url, {BoxFit fit = BoxFit.cover}) {
   if (url.startsWith('data:image/svg+xml')) {
-    final comma = url.indexOf(',');
-    final payload = comma >= 0 ? url.substring(comma + 1) : '';
     try {
-      final svg = Uri.decodeComponent(payload);
+      final svg = decodeSvgPayload(url);
+      final raster = embeddedRasterBytes(svg);
+      if (raster != null && raster.isNotEmpty) {
+        return Image.memory(
+          raster,
+          fit: fit,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => const Center(child: Text('配图暂时无法显示', style: TextStyle(fontSize: 12))),
+        );
+      }
       return SvgPicture.string(svg, fit: fit);
     } catch (_) {
       return const Center(child: Text('配图暂时无法显示', style: TextStyle(fontSize: 12)));

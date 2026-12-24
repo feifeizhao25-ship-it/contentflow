@@ -53,6 +53,21 @@ void main() {
     expect(find.byKey(const ValueKey('daily-focus-empty')), findsOneWidget);
   });
 
+  testWidgets('接口失败时显示服务暂不可用，不误报还没有内容活动', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        contentDraftsProvider.overrideWith((ref) async => throw Exception('503')),
+        todaySchedulesProvider.overrideWith((ref) async => <Schedule>[]),
+        analyticsOverviewProvider.overrideWith((ref) async => _overview()),
+      ],
+      child: MaterialApp(home: Scaffold(body: DailyFocusCard(clock: () => DateTime(2026, 11, 1)))),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('服务暂不可用，点击重试'), findsOneWidget);
+    expect(find.text('还没有你的内容活动'), findsNothing);
+    expect(find.byKey(const ValueKey('daily-focus-retry')), findsOneWidget);
+  });
+
   testWidgets('card shows a real draft title and a different focus the next day', (tester) async {
     var now = DateTime(2026, 11, 1);
     final drafts = [_draft('1', 'Autumn latte launch', DateTime(2026, 10, 30))];

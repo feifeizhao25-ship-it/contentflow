@@ -36,7 +36,7 @@ class AssetsScreen extends ConsumerWidget {
             Expanded(
               child: CustomScrollView(
                 slivers: [
-                  const SliverToBoxAdapter(child: AiShortVideoSection()),
+                  const SliverToBoxAdapter(child: AiShortVideoSection(compact: true)),
                   if (showDrafts)
                     const SliverToBoxAdapter(child: SizedBox(height: 560, child: DraftsView()))
                   else

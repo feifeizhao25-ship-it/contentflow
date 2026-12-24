@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { CN_PLANS, yearlyPriceCny } from './plans.constant';
-import { assertMonthlyCount, planMediaCaps, videoLaunchBlocked, IMAGE_QUOTA_MESSAGE, TTS_QUOTA_MESSAGE } from './cn-media-quota';
+import { assertMonthlyCount, planMediaCaps, videoLaunchBlocked, IMAGE_QUOTA_MESSAGE, IMAGE_NOT_INCLUDED_MESSAGE, imageQuotaNotice, TTS_QUOTA_MESSAGE } from './cn-media-quota';
 import { UsageService } from '../system/usage.service';
 
 describe('国内会员媒体额度', () => {
@@ -29,6 +29,8 @@ describe('国内会员媒体额度', () => {
     expect(() => assertMonthlyCount(60, 1, 60, IMAGE_QUOTA_MESSAGE)).toThrow(BadRequestException);
     expect(() => assertMonthlyCount(59, 1, 60, IMAGE_QUOTA_MESSAGE)).not.toThrow();
     expect(videoLaunchBlocked().message).toContain('创作点');
+    expect(imageQuotaNotice(0)).toBe(IMAGE_NOT_INCLUDED_MESSAGE);
+    expect(imageQuotaNotice(60)).toBe(IMAGE_QUOTA_MESSAGE);
   });
 
   it('朗读汉字按月计入工作区，超出创作者的 3 万字会被拒绝', async () => {

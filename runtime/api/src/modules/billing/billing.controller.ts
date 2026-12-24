@@ -156,14 +156,17 @@ export class BillingController {
   paymentStatus() {
     const wechat = Boolean(process.env.WECHAT_PAY_MCH_ID && process.env.WECHAT_PAY_APP_ID && process.env.WECHAT_PAY_PRIVATE_KEY);
     const alipay = Boolean(process.env.ALIPAY_APP_ID && process.env.ALIPAY_PRIVATE_KEY && process.env.ALIPAY_PUBLIC_KEY);
+    const apple = Boolean(process.env.APPLE_IAP_SHARED_SECRET);
     return {
       wechat,
       alipay,
-      mode: wechat || alipay ? 'live' : 'unconfigured',
-      notice: wechat || alipay
+      apple,
+      mode: wechat || alipay || apple ? 'live' : 'unconfigured',
+      notice: wechat || alipay || apple
         ? '已接通的通道会走真实支付下单。'
         : '支付商户资料尚未配置，当前不能真实扣款。',
       alipayNotice: alipay ? '支付宝已配置。' : '支付宝待 ICP 与商户资料放行后开通。',
+      appleNotice: apple ? '苹果内购共享密钥已配置。' : '苹果内购共享密钥尚未配置，未核验票据，也未开通套餐。',
     };
   }
 

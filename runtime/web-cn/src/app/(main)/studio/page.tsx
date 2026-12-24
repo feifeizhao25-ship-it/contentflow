@@ -656,9 +656,17 @@ function StudioContent() {
                   { value: 'cn-fenfaxia-video-script', label: '短视频脚本' },
                   { value: 'cn-fenfaxia-aso', label: '应用商店文案' },
                   { value: 'cn-growth-compliance-gate', label: '增长合规闸' },
+                  { value: 'cn-hook-diagnosis', label: '爆款黄金3秒钩子诊断' },
+                  { value: 'cn-cover-art-director', label: '首图封面构图指令' },
+                  { value: 'cn-anti-dup-rewrite', label: '多平台去重改写（付费）' },
+                  { value: 'cn-comment-conversion', label: '评论区互动与合规引导' },
+                  { value: 'cn-hotspot-fast-react', label: '热点借势快反全案（付费）' },
+                  { value: 'cn-data-retro-optimizer', label: '发布数据复盘教练（付费）' },
+                  { value: 'cn-account-persona-memory', label: '账号人设口吻校准（付费）' },
+                  { value: 'cn-competitor-teardown', label: '爆款对标结构拆解（付费）' },
                 ]}
               />
-              <p className="mt-1 text-xs text-zinc-500">选中后会把该技能的方法写进本次生成。技能里的平台限额仍是待审核。</p>
+              <p className="mt-1 text-xs text-zinc-500">选中后会把该技能的方法写进本次生成。技能已由产品负责人授权启用，发布前仍须人工确认。</p>
             </div>
           </div>
           <ImageRecognizePanel onUseTopic={setTopic} />
