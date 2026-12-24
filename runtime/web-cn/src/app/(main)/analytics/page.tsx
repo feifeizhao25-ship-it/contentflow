@@ -139,7 +139,7 @@ export default function AnalyticsPage() {
                                 const height = Math.round((Number(value) / max) * 100);
                                 return (
                                     <div key={String(label)} className="flex flex-1 flex-col items-center gap-2">
-                                        <div className="flex h-28 w-full items-end rounded-lg bg-zinc-50">
+                                        <div className="flex h-[7rem] w-full items-end rounded-lg bg-zinc-50">
                                             <div className="w-full rounded-lg bg-indigo-500" style={{ height: `${height}%` }} />
                                         </div>
                                         <span className="text-xs text-zinc-600">{label} {value}</span>
