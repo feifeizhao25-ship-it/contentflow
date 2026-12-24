@@ -79,9 +79,12 @@ class _Api extends ApiClient {
     );
   }
 
+  String? lastPostUrl;
+
   @override
   Future<void> confirmManualPublished(String taskId, {String? postUrl}) async {
     confirmed += 1;
+    lastPostUrl = postUrl;
   }
 
   @override
@@ -226,11 +229,15 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const ValueKey('manual-published-check')), 240, scrollable: sheetScroll);
     await tester.tap(find.byKey(const ValueKey('manual-published-check')));
     await tester.pump();
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('manual-post-url')), 240, scrollable: sheetScroll);
+    await tester.enterText(find.byKey(const ValueKey('manual-post-url')), 'https://example.com/post/1');
     await tester.scrollUntilVisible(find.byKey(const ValueKey('manual-confirm-submit')), 240, scrollable: sheetScroll);
     await tester.tap(find.byKey(const ValueKey('manual-confirm-submit')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(api.confirmed, 1);
+    expect(api.lastPostUrl, 'https://example.com/post/1');
     expect(find.textContaining('已记录为手动发布'), findsOneWidget);
   });
 

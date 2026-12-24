@@ -314,73 +314,17 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    var aiChecked = false;
-    var publishedChecked = false;
-    final urlController = TextEditingController();
-    final confirmed = await showModalBottomSheet<bool>(
+    final postUrl = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheet) {
-            return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(left: 20, right: 20, bottom: MediaQuery.viewInsetsOf(context).bottom + 16),
-                child: SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.75,
-                  child: SingleChildScrollView(
-                    key: const ValueKey('manual-confirm-scroll'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text('人工确认发布', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        const Text('请先看体检结论，确认「AI 生成」标识，复制文案和封面后自己到平台发布。系统不会自动外发。'),
-                        const SizedBox(height: 8),
-                        Text('体检结论：${report?['overall'] ?? '需人工确认'}'),
-                        if ('${report?['disclaimer'] ?? ''}'.isNotEmpty) Text('${report?['disclaimer']}'),
-                        const SizedBox(height: 8),
-                        Text(title.isEmpty ? '（无标题）' : title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        SpeakButton(text: [title, body].where((part) => part.trim().isNotEmpty).join('\n'), copy: voiceCopyZh, controlKey: 'voice-speak-manual-confirm'),
-                        CheckboxListTile(
-                          key: const ValueKey('manual-ai-check'),
-                          value: aiChecked,
-                          onChanged: (value) => setSheet(() => aiChecked = value ?? false),
-                          title: const Text('我已确认正文和封面保留「AI 生成」标识'),
-                          controlAffinity: ListTileControlAffinity.leading,
-                        ),
-                        CheckboxListTile(
-                          key: const ValueKey('manual-published-check'),
-                          value: publishedChecked,
-                          onChanged: (value) => setSheet(() => publishedChecked = value ?? false),
-                          title: const Text('已确认发布'),
-                          controlAffinity: ListTileControlAffinity.leading,
-                        ),
-                        TextField(
-                          key: const ValueKey('manual-post-url'),
-                          controller: urlController,
-                          decoration: const InputDecoration(hintText: '作品链接，请粘贴完整安全链接', border: OutlineInputBorder()),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          key: const ValueKey('manual-confirm-submit'),
-                          onPressed: aiChecked && publishedChecked ? () => Navigator.of(sheetContext).pop(true) : null,
-                          child: const Text('确认已发布'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _ManualConfirmSheet(
+        title: title,
+        body: body,
+        report: report,
+      ),
     );
-    final postUrl = urlController.text.trim();
-    urlController.dispose();
-    if (confirmed != true) return;
+    if (postUrl == null) return;
     setState(() => _busy = true);
     try {
       await ref.read(apiClientProvider).confirmManualPublished(widget.schedule.id, postUrl: postUrl);
@@ -445,6 +389,100 @@ class _ScheduleTaskActionsState extends ConsumerState<ScheduleTaskActions> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 人工确认发布底栏自己持有作品链接输入框，关闭动画结束后再释放控制器。
+class _ManualConfirmSheet extends StatefulWidget {
+  const _ManualConfirmSheet({
+    required this.title,
+    required this.body,
+    required this.report,
+  });
+
+  final String title;
+  final String body;
+  final Map<String, dynamic>? report;
+
+  @override
+  State<_ManualConfirmSheet> createState() => _ManualConfirmSheetState();
+}
+
+class _ManualConfirmSheetState extends State<_ManualConfirmSheet> {
+  late final TextEditingController _urlController;
+  var _aiChecked = false;
+  var _publishedChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(left: 20, right: 20, bottom: MediaQuery.viewInsetsOf(context).bottom + 16),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.75,
+          child: SingleChildScrollView(
+            key: const ValueKey('manual-confirm-scroll'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('人工确认发布', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('请先看体检结论，确认「AI 生成」标识，复制文案和封面后自己到平台发布。系统不会自动外发。'),
+                const SizedBox(height: 8),
+                Text('体检结论：${widget.report?['overall'] ?? '需人工确认'}'),
+                if ('${widget.report?['disclaimer'] ?? ''}'.isNotEmpty) Text('${widget.report?['disclaimer']}'),
+                const SizedBox(height: 8),
+                Text(widget.title.isEmpty ? '（无标题）' : widget.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                SpeakButton(
+                  text: [widget.title, widget.body].where((part) => part.trim().isNotEmpty).join('\n'),
+                  copy: voiceCopyZh,
+                  controlKey: 'voice-speak-manual-confirm',
+                ),
+                CheckboxListTile(
+                  key: const ValueKey('manual-ai-check'),
+                  value: _aiChecked,
+                  onChanged: (value) => setState(() => _aiChecked = value ?? false),
+                  title: const Text('我已确认正文和封面保留「AI 生成」标识'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+                CheckboxListTile(
+                  key: const ValueKey('manual-published-check'),
+                  value: _publishedChecked,
+                  onChanged: (value) => setState(() => _publishedChecked = value ?? false),
+                  title: const Text('已确认发布'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
+                TextField(
+                  key: const ValueKey('manual-post-url'),
+                  controller: _urlController,
+                  decoration: const InputDecoration(hintText: '作品链接，请粘贴完整安全链接', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const ValueKey('manual-confirm-submit'),
+                  onPressed: _aiChecked && _publishedChecked
+                      ? () => Navigator.of(context).pop(_urlController.text.trim())
+                      : null,
+                  child: const Text('确认已发布'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

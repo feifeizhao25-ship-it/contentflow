@@ -373,71 +373,11 @@ class AccountScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context, WidgetRef ref) async {
-    final passwordController = TextEditingController();
-    var acknowledged = false;
-    var submitting = false;
-    String? errorText;
     final deleted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setState) => AlertDialog(
-          title: const Text('注销账号'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('注销后账号、内容与个人信息将被删除且无法恢复；订单与支付记录依法保留。'),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: '登录密码（手机号注册的账号可不填）', border: OutlineInputBorder()),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: acknowledged,
-                  onChanged: submitting ? null : (v) => setState(() => acknowledged = v ?? false),
-                  title: const Text('我已了解注销后果'),
-                ),
-                if (errorText != null) ...[
-                  const SizedBox(height: 8),
-                  Text(errorText!, key: const ValueKey('delete-account-error'), style: const TextStyle(color: Colors.red)),
-                ],
-                const SizedBox(height: 4),
-                SelectableText('也可以在网页端「设置 → 账号与数据」中注销：${AppConfig.accountSettingsUrl}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: submitting ? null : () => Navigator.pop(dialogContext, false), child: const Text('取消')),
-            TextButton(
-              onPressed: acknowledged && !submitting
-                  ? () async {
-                      setState(() {
-                        submitting = true;
-                        errorText = null;
-                      });
-                      try {
-                        await ref.read(apiClientProvider).deleteAccount(password: passwordController.text);
-                        if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-                      } catch (e) {
-                        setState(() {
-                          submitting = false;
-                          errorText = friendlyError(e, fallback: '注销失败，请稍后重试，或到网页端「设置 → 账号与数据」注销');
-                        });
-                      }
-                    }
-                  : null,
-              child: Text(submitting ? '正在注销' : '确认注销', style: const TextStyle(color: Colors.red)),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const DeleteAccountDialog(),
     );
-    passwordController.dispose();
     if (deleted != true) return;
     ref.invalidate(authStateProvider);
     if (context.mounted) {
@@ -493,4 +433,98 @@ class AccountScreen extends ConsumerWidget {
     );
   }
 
+}
+
+/// 注销确认弹窗自己创建并释放密码输入控制器。
+/// 退场动画结束、弹窗真正卸载后才 dispose，避免 TextField 仍在监听已释放的 controller。
+class DeleteAccountDialog extends ConsumerStatefulWidget {
+  const DeleteAccountDialog({super.key});
+
+  @override
+  ConsumerState<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
+  late final TextEditingController _passwordController;
+  var _acknowledged = false;
+  var _submitting = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    try {
+      await ref.read(apiClientProvider).deleteAccount(password: _passwordController.text);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = friendlyError(e, fallback: '注销失败，请稍后重试，或到网页端「设置 → 账号与数据」注销');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('注销账号'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('注销后账号、内容与个人信息将被删除且无法恢复；订单与支付记录依法保留。'),
+            const SizedBox(height: 12),
+            TextField(
+              key: const ValueKey('delete-account-password'),
+              controller: _passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: '登录密码（手机号注册的账号可不填）', border: OutlineInputBorder()),
+            ),
+            CheckboxListTile(
+              key: const ValueKey('delete-account-ack'),
+              contentPadding: EdgeInsets.zero,
+              value: _acknowledged,
+              onChanged: _submitting ? null : (v) => setState(() => _acknowledged = v ?? false),
+              title: const Text('我已了解注销后果'),
+            ),
+            if (_errorText != null) ...[
+              const SizedBox(height: 8),
+              Text(_errorText!, key: const ValueKey('delete-account-error'), style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 4),
+            SelectableText(
+              '也可以在网页端「设置 → 账号与数据」中注销：${AppConfig.accountSettingsUrl}',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.pop(context, false),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: _acknowledged && !_submitting ? _submit : null,
+          child: Text(_submitting ? '正在注销' : '确认注销', style: const TextStyle(color: Colors.red)),
+        ),
+      ],
+    );
+  }
 }
