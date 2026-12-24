@@ -1,0 +1,76 @@
+name: Android smoke test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  android-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build debug APK
+        run: cd android-global && flutter build apk --debug
+
+      - name: Run on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            mkdir -p smoke-results
+            adb install -r android-global/build/app/outputs/flutter-apk/app-debug.apk
+            adb shell monkey -p com.contentflow.global.contentflow_global -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > smoke-results/screen-1-launch.png
+            adb shell uiautomator dump /sdcard/window_dump.xml || true
+            adb pull /sdcard/window_dump.xml smoke-results/ui-dump-1.xml || true
+            adb logcat -d | tail -n 300 > smoke-results/logcat.txt || true
+            python3 - <<'PY' > smoke-results/auth-tap.txt || true
+            import re
+            import xml.etree.ElementTree as ET
+            try:
+                root = ET.parse('smoke-results/ui-dump-1.xml').getroot()
+                keywords = ('log in', 'sign in', 'sign up', 'register')
+                for node in root.iter('node'):
+                    text = ' '.join([
+                        node.get('text') or '',
+                        node.get('content-desc') or '',
+                        node.get('resource-id') or '',
+                    ]).lower()
+                    if any(k in text for k in keywords):
+                        bounds = node.get('bounds') or ''
+                        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', bounds)
+                        if m:
+                            x1, y1, x2, y2 = map(int, m.groups())
+                            print(f'{(x1 + x2) // 2} {(y1 + y2) // 2}')
+                            break
+            except Exception:
+                pass
+            PY
+            if [ -s smoke-results/auth-tap.txt ]; then
+              read TAP_X TAP_Y < smoke-results/auth-tap.txt
+              echo "Tapping auth element at $TAP_X $TAP_Y"
+              adb shell input tap "$TAP_X" "$TAP_Y" || true
+              sleep 5
+              adb exec-out screencap -p > smoke-results/screen-2-auth.png || true
+              adb shell uiautomator dump /sdcard/window_dump2.xml || true
+              adb pull /sdcard/window_dump2.xml smoke-results/ui-dump-2.xml || true
+            else
+              echo 'No visible auth element found; skipping tap.'
+            fi
+            adb logcat -d | tail -n 300 > smoke-results/logcat.txt || true
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-smoke
+          path: smoke-results/
