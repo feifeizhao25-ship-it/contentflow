@@ -49,28 +49,21 @@ jobs:
             adb shell uiautomator dump /sdcard/window_dump.xml || true
             adb pull /sdcard/window_dump.xml smoke-results/ui-dump-1.xml || true
             adb logcat -d | tail -n 300 > smoke-results/logcat.txt || true
-            python3 - <<'PY' > smoke-results/auth-tap.txt || true
-            import re
-            import xml.etree.ElementTree as ET
-            try:
-                root = ET.parse('smoke-results/ui-dump-1.xml').getroot()
-                keywords = ('log in', 'sign in', 'sign up', 'register')
-                for node in root.iter('node'):
-                    text = ' '.join([
-                        node.get('text') or '',
-                        node.get('content-desc') or '',
-                        node.get('resource-id') or '',
-                    ]).lower()
-                    if any(k in text for k in keywords):
-                        bounds = node.get('bounds') or ''
-                        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', bounds)
-                        if m:
-                            x1, y1, x2, y2 = map(int, m.groups())
-                            print(f'{(x1 + x2) // 2} {(y1 + y2) // 2}')
-                            break
-            except Exception:
-                pass
-            PY
+            printf '%s\n' 'import re' > smoke-results/find_auth.py
+            printf '%s\n' 'import xml.etree.ElementTree as ET' >> smoke-results/find_auth.py
+            printf '%s\n' 'try:' >> smoke-results/find_auth.py
+            printf '%s\n' '    root = ET.parse("smoke-results/ui-dump-1.xml").getroot()' >> smoke-results/find_auth.py
+            printf '%s\n' '    for node in root.iter("node"):' >> smoke-results/find_auth.py
+            printf '%s\n' '        text = " ".join([node.get("text") or "", node.get("content-desc") or "", node.get("resource-id") or ""]).lower()' >> smoke-results/find_auth.py
+            printf '%s\n' '        if any(k in text for k in ("log in", "sign in", "sign up", "register")):' >> smoke-results/find_auth.py
+            printf '%s\n' '            m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds") or "")' >> smoke-results/find_auth.py
+            printf '%s\n' '            if m:' >> smoke-results/find_auth.py
+            printf '%s\n' '                x1, y1, x2, y2 = map(int, m.groups())' >> smoke-results/find_auth.py
+            printf '%s\n' '                print((x1 + x2) // 2, (y1 + y2) // 2)' >> smoke-results/find_auth.py
+            printf '%s\n' '                break' >> smoke-results/find_auth.py
+            printf '%s\n' 'except Exception:' >> smoke-results/find_auth.py
+            printf '%s\n' '    pass' >> smoke-results/find_auth.py
+            python3 smoke-results/find_auth.py > smoke-results/auth-tap.txt || true
             if [ -s smoke-results/auth-tap.txt ]; then
               read TAP_X TAP_Y < smoke-results/auth-tap.txt
               echo "Tapping auth element at $TAP_X $TAP_Y"
