@@ -4,7 +4,12 @@
  * 不宣称可以绕过平台检测，也不删除或隐藏人工智能生成标识。
  */
 import { AI_TEXT_LABEL, labelAiGeneratedText } from '../../common/ai-content-label';
+import { canonicalPlatform } from '../../common/platform-canonical';
 import { adaptBodyForPlatform, platformRule } from './platform-adaptation';
+
+function tonePlatform(platform: string): string {
+  return canonicalPlatform(platform) || 'xhs';
+}
 
 export const NATIVE_TONE_PLATFORMS = ['xhs', 'douyin', 'bilibili', 'wechat_mp', 'weixin'] as const;
 export type NativeTonePlatform = (typeof NATIVE_TONE_PLATFORMS)[number];
@@ -132,6 +137,7 @@ function clampScore(value: number, max: number): number {
 }
 
 export function scoreNativeTone(text: string, platform = 'xhs'): NativeToneScore {
+  platform = tonePlatform(platform);
   const rule = platformRule(platform);
   const body = String(text ?? '');
   const cliches = listAiCliches(body);
@@ -217,7 +223,7 @@ export function scoreNativeTone(text: string, platform = 'xhs'): NativeToneScore
 export function rewriteNativeTone(input: { text: string; platforms?: string[]; topic?: string; title?: string }): NativeToneRewriteResult {
   const source = String(input.text ?? '').trim();
   const platforms = (input.platforms?.length ? input.platforms : [...NATIVE_TONE_PLATFORMS])
-    .map((item) => String(item))
+    .map((item) => tonePlatform(String(item)))
     .filter((item, index, list) => list.indexOf(item) === index);
   const cleaned = stripAiCliches(source);
   const originalScore = scoreNativeTone(source, platforms[0] || 'xhs');

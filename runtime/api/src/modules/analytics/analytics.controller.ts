@@ -5,7 +5,7 @@ import { AnalyticsService } from './analytics.service';
 import { normalizeLang } from './own-data-overview';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { suggestPublishHour } from './publish-time';
-import { engagementCsvTemplate } from './csv-template';
+import { ENGAGEMENT_CSV_DISPOSITION, engagementCsvTemplate } from './csv-template';
 
 @ApiTags('analytics')
 @Controller('analytics')
@@ -85,7 +85,7 @@ export class AnalyticsController {
   @ApiOperation({ summary: '下载数据回流标准表格模板，不含任何示例数字' })
   csvTemplate(@Res() res: Response) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="数据回流模板.csv"');
+    res.setHeader('Content-Disposition', ENGAGEMENT_CSV_DISPOSITION);
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(`\uFEFF${engagementCsvTemplate()}`);
   }

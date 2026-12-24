@@ -4,6 +4,7 @@
  */
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
 import { evaluateDomesticHighRiskRequest } from '../../common/domestic-high-risk-request';
+import { canonicalPlatform } from '../../common/platform-canonical';
 import { suggestionsForText } from '../ai/compliance-fix';
 import { platformRule, platformTitleLimit } from '../ai/platform-adaptation';
 import { prePublishChecklist } from './pre-publish-checklist';
@@ -31,7 +32,7 @@ const AI_LABEL_RE = /AI\s*生成|人工智能生成|本内容由\s*AI/;
 export function buildPrePublishReport(input: { text?: string; title?: string; platform?: string }): PrePublishReport {
   const text = String(input.text ?? '').trim();
   const title = String(input.title ?? '').trim();
-  const platform = String(input.platform || 'xhs');
+  const platform = canonicalPlatform(input.platform || 'xhs') || 'xhs';
   const rule = platformRule(platform);
   const items: PrePublishReportItem[] = [];
 

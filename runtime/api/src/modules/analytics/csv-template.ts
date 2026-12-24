@@ -8,3 +8,7 @@ export function engagementCsvTemplate(): string {
 export function engagementCsvTemplateNotice(): string {
   return '请按表头填写已发布任务的真实指标。没有从平台后台核对过的数字不要填写，也不要编造。';
 }
+
+/** HTTP 响应头只能放 ASCII。中文文件名走 RFC 5987 的 filename*。 */
+export const ENGAGEMENT_CSV_DISPOSITION =
+  'attachment; filename="engagement-template.csv"; filename*=UTF-8\'\'%E6%95%B0%E6%8D%AE%E5%9B%9E%E6%B5%81%E6%A8%A1%E6%9D%BF.csv';

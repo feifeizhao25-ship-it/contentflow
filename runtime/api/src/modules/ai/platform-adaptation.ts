@@ -10,6 +10,8 @@
  * 模型写给编辑看的「发布前核对清单」不进入可发布正文。
  * 话题标签优先用模型标出的完整名词短语，否则只从标题和主题提取，再过合规过滤。
  */
+import { canonicalPlatform } from '../../common/platform-canonical';
+import { platformLabelZh } from '../../common/platform-label';
 import { stripDomesticPlatformMarks, stripDomesticPlatformPrefix } from '../../common/platform-prefix';
 import { audienceSentences, isMetaDescription } from './audience-text';
 import { extractStructuredHashtags, keywordHashtags, sanitizeHashtags } from './hashtags';
@@ -38,15 +40,27 @@ const RULES: Record<string, { name: string; maxChars: number; maxTitle: number; 
   zhihu: { name: '知乎', maxChars: 5000, maxTitle: 50, tags: 3, style: '先给结论再展开论证，段落完整' },
   toutiao: { name: '头条号', maxChars: 2000, maxTitle: 30, tags: 3, style: '资讯口吻：标题点明利益，正文分段，结尾引导评论' },
   baijiahao: { name: '百家号', maxChars: 2000, maxTitle: 40, tags: 3, style: '搜索友好：标题含主题词，正文小标题分节' },
+  kuaishou: { name: '快手', maxChars: 300, maxTitle: 50, tags: 3, style: '口播短句：先给结论，结尾留一个互动问题' },
 };
+
+function domesticPlatformKey(platform: string): string {
+  return canonicalPlatform(platform) || String(platform || '').trim().toLowerCase();
+}
+
+function chinesePlatformName(platform: string): string {
+  const label = platformLabelZh(platform);
+  return /[\u3400-\u9fff]/.test(label) ? label : '未标明平台';
+}
+
 /** 标题上限。国际版不套用国内字数。小红书 20，其余国内平台 50。 */
 export function platformTitleLimit(platform: string): number {
   if (global()) return 0;
-  return RULES[platform]?.maxTitle ?? 50;
+  return RULES[domesticPlatformKey(platform)]?.maxTitle ?? 50;
 }
 export function platformRule(platform: string) {
   if (global()) return EN_RULES[String(platform).toLowerCase()] ?? { name: platform, maxChars: 2000, tags: 3, style: 'General post: short paragraphs, clear takeaway' };
-  return RULES[platform] ?? { name: platform, maxChars: 2000, maxTitle: 50, tags: 3, style: '通用图文' };
+  const key = domesticPlatformKey(platform);
+  return RULES[key] ?? { name: chinesePlatformName(key), maxChars: 2000, maxTitle: 50, tags: 3, style: '通用图文' };
 }
 
 /** 从主题或标题里抽出 2–8 字的完整名词短语。长句切不开就丢掉，不按 4 个字硬切，也不从正文切片。 */
@@ -214,6 +228,7 @@ function bareLeadInWithoutBody(sentence: string, sentences: string[], index: num
  * variant, before the AI label, and is never trimmed or compressed away (ASA: prominent and upfront; FTC: unavoidable).
  */
 export function adaptBodyForPlatform(rawBody: string, platform: string, topic = '', adLabel = '', options: AdaptOptions = {}): PlatformVariant {
+  platform = global() ? platform : (canonicalPlatform(platform) || platform);
   const rule = platformRule(platform);
   const sourceBody = global() ? String(rawBody ?? '') : stripDomesticAiCliches(String(rawBody ?? ''));
   const lines = sourceBody.split('\n');
