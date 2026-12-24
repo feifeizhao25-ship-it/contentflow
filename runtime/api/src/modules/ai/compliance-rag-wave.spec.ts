@@ -20,7 +20,7 @@ function records() {
   return readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')));
 }
 
-describe('国内规则 RAG 第一波（待审核，不代填复核人）', () => {
+describe('国内规则 RAG（产品负责人授权启用，不代填复核人）', () => {
   it('用现行官方文书替换过期平台摘录，并带齐出处字段', () => {
     const all = records();
     const ids = all.map((r) => r.id);
@@ -28,27 +28,19 @@ describe('国内规则 RAG 第一波（待审核，不代填复核人）', () =>
     expect(ids).not.toContain('douyin-user-agreement-2025');
     expect(ids).not.toContain('bilibili-ai-policy');
     for (const record of all) {
-      // 自动复核不是人工签署。未签署的来源保持待审核、不发布，正文仍在。
       expect(String(record.content ?? '').length).toBeGreaterThan(20);
       expect(String(record.reviewed_by ?? '')).not.toMatch(/openclaw|自动复核/i);
       expect(String(record.reviewer ?? '')).not.toMatch(/openclaw|自动复核/i);
-      // Wave-1 contract: each source is either awaiting review (no reviewer fields)
-      // or verified/approved by a named human reviewer (both fields stamped together).
-      if (record.review_status === '待审核' || record.review_status === '已过期·待复核人决定' || record.published === false) {
-        expect(['待审核', '已过期·待复核人决定']).toContain(record.review_status);
-        expect(record.published).toBe(false);
-        if (String(record.review_status).startsWith('已过期')) {
-          expect(record.auto_extend).toBe(false);
-          expect(Date.parse(record.expires_at)).toBeLessThanOrEqual(Date.parse('2026-12-01T00:00:00+08:00'));
-        }
-        expect(record.reviewer ?? '').toBe('');
-        expect(record.reviewed_by ?? null).toBeNull();
-        expect(record.reviewed_at ?? null).toBeNull();
-      } else {
-        expect(['approved', 'verified']).toContain(record.review_status);
-        expect(record.reviewed_by).toEqual(expect.any(String));
-        expect(record.reviewed_by.length).toBeGreaterThan(1);
-        expect(record.reviewed_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(record.review_status).toBe('已启用');
+      expect(record.authorization_source).toBe('owner_approved');
+      expect(record.published).toBe(true);
+      expect(record.reviewer ?? '').toBe('');
+      expect(record.reviewed_by ?? null).toBeNull();
+      expect(record.reviewed_at ?? null).toBeNull();
+      if (record.id === 'cn-cac-qinglang-false-persona-2026') {
+        expect(record.auto_extend).toBe(false);
+        expect(record.freshness_badge).toBe('已过专项期');
+        expect(String(record.expiry_notice)).toContain('时效提示');
       }
       expect(record.publisher).toEqual(expect.any(String));
       expect(record.publisher.length).toBeGreaterThan(1);

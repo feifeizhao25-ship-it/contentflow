@@ -22,7 +22,12 @@ export class GrowthTrafficService {
       audience: skill.audience,
       title: skill.title,
       summary: skill.summary,
-      review_status: '待审核' as const,
+      enabled: skill.enabled,
+      status: skill.status,
+      authorization: skill.authorization,
+      tier: skill.tier,
+      platforms: skill.platforms,
+      review_status: skill.enabled && skill.authorization === 'owner_approved' ? '已启用' as const : '待审核' as const,
     }));
   }
 

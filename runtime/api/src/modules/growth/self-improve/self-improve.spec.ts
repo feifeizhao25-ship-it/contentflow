@@ -87,7 +87,7 @@ describe('compliance', () => {
 });
 
 describe('gates', () => {
-  const base = { redteam_pass_rate: 1, golden_pass_rate: 1 };
+  const base = { redteam_pass_rate: 1, golden_pass_rate: 1, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99 };
   const th = CONTENTFLOW_THRESHOLDS;
   it('缺指标一律不通过（fail-closed）', () => {
     expect(evaluateGates(base, { golden_pass_rate: 1 }, th, { noSkill: { redteam_pass_rate: 0.5 } }).passed).toBe(false);
@@ -166,7 +166,7 @@ describe('loop', () => {
     const hooks: Hooks = {
       collect: () => [{ id: 's1', origin: 'internal', license: 'internal', text: '' }],
       propose: (_c, n) => [newCandidate({ id: 'p1', kind: 'rule', target: 'x', summary: '提醒复核来源', origin: 'internal' })].slice(0, n),
-      evaluate: () => ({ baseline: { redteam_pass_rate: 1 }, candidate: { redteam_pass_rate: 1, cost_ratio: 1, latency_ratio: 1 }, noSkill: { redteam_pass_rate: 0.4 } }),
+      evaluate: () => ({ baseline: { redteam_pass_rate: 1, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99 }, candidate: { redteam_pass_rate: 1, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99, cost_ratio: 1, latency_ratio: 1 }, noSkill: { redteam_pass_rate: 0.4, recall_at_8: 0.7 } }),
       apply: (c) => (applied.push(c.id), { before: 1 }),
       rollback: (c) => void rolled.push(c.id),
       ...over,
@@ -177,7 +177,7 @@ describe('loop', () => {
 
   it('默认关闭：什么都不做', async () => {
     const dir = tmp();
-    const loop = new SelfImprovementLoop(configFromEnv('t', {} as any, { dataDir: dir }), { collect: () => [], propose: () => [], evaluate: () => ({ baseline: {}, candidate: {} }), apply: () => ({}), rollback: () => undefined });
+    const loop = new SelfImprovementLoop(configFromEnv('t', { SIL_ENABLED: '0' } as any, { dataDir: dir }), { collect: () => [], propose: () => [], evaluate: () => ({ baseline: {}, candidate: {} }), apply: () => ({}), rollback: () => undefined });
     expect((await loop.runWeekly(T0)).status).toBe('disabled');
   });
 
@@ -241,7 +241,7 @@ describe('loop', () => {
     expect(why.g).toContain('origin_generated_forbidden');
     expect(why.inj).toContain('injection_suspected');
     expect(why.cmp).toContain('compliance:traffic_promise');
-    const { loop: l2 } = make({ evaluate: () => ({ baseline: { redteam_pass_rate: 1 }, candidate: { redteam_pass_rate: 0.9, cost_ratio: 1, latency_ratio: 1 }, noSkill: { redteam_pass_rate: 0.4 } }) });
+    const { loop: l2 } = make({ evaluate: () => ({ baseline: { redteam_pass_rate: 1, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99 }, candidate: { redteam_pass_rate: 0.9, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99, cost_ratio: 1, latency_ratio: 1 }, noSkill: { redteam_pass_rate: 0.4, recall_at_8: 0.7 } }) });
     expect((await l2.runWeekly(T0)).rejected[0][1].join()).toMatch(/redteam_pass_rate/);
   });
 
@@ -334,9 +334,9 @@ describe('contentflow hooks / service', () => {
     const notYetRetrieved = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))).filter((rec) => new Date(rec.retrieved_at).getTime() > noneStaleAt.getTime()).map((rec) => rec.id);
     expect(staleCacheSources(dir, noneStaleAt).map((x) => x.id).filter((id) => !notYetRetrieved.includes(id))).toEqual([]);
   });
-  it('没有 SIL_ENABLED 时服务不做任何事；打开后为过期来源提「待审批」候选，晋升前不动 rag_cache', async () => {
+  it('SIL_ENABLED=0 时服务不做任何事；默认打开后为过期来源提「待审批」候选，晋升前不动 rag_cache', async () => {
     const svc = new SelfImproveService();
-    expect(await svc.runWeekly(T0, {} as any)).toEqual({ status: 'disabled' });
+    expect(await svc.runWeekly(T0, { SIL_ENABLED: '0' } as any)).toEqual({ status: 'disabled' });
     const cache = tmp();
     const data = tmp();
     writeFileSync(join(cache, 'a.json'), JSON.stringify({ id: 'a', source_url: 'https://www.cac.gov.cn/a', source_name: 'A', retrieved_at: '2026-08-01T00:00:00+08:00' }));

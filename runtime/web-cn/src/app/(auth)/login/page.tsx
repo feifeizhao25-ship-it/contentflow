@@ -23,7 +23,11 @@ export default function LoginPage() {
     const finish = (user: unknown) => {
         localStorage.setItem('user_info', JSON.stringify(user));
         message.success('登录成功！');
-        router.push(safeRedirectTarget(new URLSearchParams(window.location.search).get('redirect')));
+        const params = new URLSearchParams(window.location.search);
+        const stored = window.sessionStorage.getItem('ff_login_redirect');
+        const target = safeRedirectTarget(params.get('redirect') || stored, '/studio');
+        window.sessionStorage.removeItem('ff_login_redirect');
+        router.push(target);
     };
 
     // toast 在部分环境下看不见。失败原因必须留在表单上（role=alert），中文。

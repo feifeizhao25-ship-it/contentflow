@@ -19,8 +19,8 @@ function PublishHealthCheck() {
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm space-y-2">
             <h2 className="font-bold">发布前体检</h2>
             <p className="text-zinc-600">粘贴即将发布的标题和正文，生成体检报告。高危违法内容仍会拦截，发布仍需人工确认。</p>
-            <input aria-label="待体检标题" className="w-full rounded border px-2 py-1" placeholder="标题" value={title} onChange={(event) => setTitle(event.target.value)} />
-            <textarea aria-label="待体检正文" className="w-full rounded border p-2" rows={4} placeholder="正文" value={text} onChange={(event) => setText(event.target.value)} />
+            <input aria-label="待体检标题" className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 outline-none focus:border-indigo-500" placeholder="标题" value={title} onChange={(event) => setTitle(event.target.value)} />
+            <textarea aria-label="待体检正文" className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 outline-none focus:border-indigo-500" rows={4} placeholder="正文" value={text} onChange={(event) => setText(event.target.value)} />
             <PrePublishReportView text={text} title={title} platform="xhs" onRewrite={setText} />
         </section>
     );
@@ -121,7 +121,10 @@ export default function PublishPage() {
             <WechatTools />
             <PublishHealthCheck />
             <p className="text-sm"><a className="underline" href="/extension">下载并安装分发侠一键填单浏览器助手</a>，在已登录的发布页填入素材后由你亲自点击发布。</p>
-            <p className="text-sm"><a className="underline" href="/compliance">打开合规中心</a>，切换行业规则包、维护敏感词并导出合规档案。</p>
+            <div className="grid gap-3 md:grid-cols-2">
+                <a href="/hot" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">热点与选题</p><p className="mt-1 text-zinc-600">录入选题、排进日历，再带回创作。</p></a>
+                <a href="/compliance" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">合规中心</p><p className="mt-1 text-zinc-600">切换行业规则包、维护敏感词并导出合规档案。</p></a>
+            </div>
 
             <TaskFilterBar
                 value={filter}

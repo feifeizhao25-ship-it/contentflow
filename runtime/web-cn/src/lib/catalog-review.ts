@@ -29,7 +29,10 @@ export function filterReviewItems<T extends { kind: string; status_label: string
 export function humanReviewView(entry: {
   human_review_status?: string | null;
   human_reviewed_at?: string | null;
-}): { label: '待审核' | '已通过人工审核'; date: string | null } {
+}): { label: '待审核' | '已通过人工审核' | '已启用'; date: string | null } {
+  if (entry.human_review_status === '已启用') {
+    return { label: '已启用', date: entry.human_reviewed_at ?? null };
+  }
   if (entry.human_review_status === '已通过人工审核' && entry.human_reviewed_at) {
     return { label: '已通过人工审核', date: entry.human_reviewed_at };
   }

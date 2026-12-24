@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { apiErrorText } from '@/lib/api-error';
 import { formatCnDate } from '@/lib/cn-display';
 import { inviteRequestBody, inviteRoleError, inviteSeatFull } from '@/lib/team-invite-form';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 const ACTIVITY_LABELS: Record<string, string> = {
     'team.member_removed': '移除了成员',
@@ -201,7 +202,7 @@ function TeamContent() {
     const copyInviteLink = async () => {
         if (!issuedLink) return;
         try {
-            await navigator.clipboard.writeText(issuedLink);
+            await copyTextOrThrow(issuedLink);
             message.success('邀请链接已复制');
         } catch {
             message.error('复制失败，请手动选择链接复制');

@@ -3,7 +3,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { effectiveEntitlements } from '../billing/effective-limits';
-import { TTS_QUOTA_MESSAGE } from '../billing/cn-media-quota';
+import { TTS_NOT_INCLUDED_MESSAGE, TTS_QUOTA_MESSAGE } from '../billing/cn-media-quota';
 import { buildAiMediaMetadata } from '../../common/ai-content-label';
 import { PrismaService } from '../../database/prisma.service';
 import { chinaMonthPeriod } from '../../common/china-period';
@@ -272,7 +272,8 @@ export class UsageService {
       ? { ...(tenant.usage_stats as Record<string, unknown>) }
       : {};
     const used = stats.tts_period === period ? Number(stats.tts_chars) || 0 : 0;
-    if (cap <= 0 || used + chars > cap) throw new BadRequestException(TTS_QUOTA_MESSAGE);
+    if (cap <= 0) throw new BadRequestException(TTS_NOT_INCLUDED_MESSAGE);
+    if (used + chars > cap) throw new BadRequestException(TTS_QUOTA_MESSAGE);
     if (!write) return;
     await this.prisma.tenant.update({
       where: { id: tenantId },

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,16 +20,24 @@ import 'package:contentflow_cn/core/friendly_error.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   installFriendlyErrorWidget();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    return true;
+  };
 
-  // Initialize SharedPreferences
-  final prefs = await SharedPreferences.getInstance();
-
-  runApp(
-    ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      child: const ContentFlowApp(),
-    ),
-  );
+  await runZonedGuarded(() async {
+    final prefs = await SharedPreferences.getInstance();
+    runApp(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: const ContentFlowApp(),
+      ),
+    );
+  }, (error, stack) {
+    debugPrint('未捕获异常：$error');
+  });
 }
 
 // SharedPreferences Provider

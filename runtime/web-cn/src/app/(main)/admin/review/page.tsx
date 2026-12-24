@@ -48,7 +48,7 @@ interface ReviewList {
 }
 
 const KIND_OPTIONS: { value: CatalogKind; label: string }[] = [
-  { value: 'skill', label: '技能（13项）' },
+  { value: 'skill', label: '技能（21项）' },
   { value: 'rule', label: '合规规则（13项）' },
 ];
 

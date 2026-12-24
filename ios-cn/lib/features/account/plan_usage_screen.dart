@@ -251,7 +251,7 @@ class _Body extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('可购套餐与升级补差价', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text('价格和补差价以后端实时报价为准。手机端暂不拉起支付，请前往网页端完成支付。'),
+              const Text('价格和补差价以后端实时报价为准。iOS 通过 App Store 购买，支付完成后由服务端核验票据。未配置共享密钥时不会假装开通。'),
               const SizedBox(height: 8),
               plans.when(
                 loading: () => const LinearProgressIndicator(),
@@ -307,7 +307,7 @@ class _PlanTile extends StatelessWidget {
         if (upgrade)
           Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
         for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        const Text('前往网页端完成支付', style: TextStyle(fontSize: 12)),
+        const Text('购买后请等待服务端核验，失败时可重试，不会重复开通。', style: TextStyle(fontSize: 12)),
       ]),
     );
   }

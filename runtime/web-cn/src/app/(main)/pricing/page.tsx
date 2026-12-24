@@ -426,7 +426,7 @@ function PricingContent() {
                         <Radio.Button value="yearly">按年付费</Radio.Button>
                     </Radio.Group>
                 </div>
-                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。企业定制版 ¥29,990/年起，联系顾问。专业版每月包含 30 创作点；MiniMax 短视频按创作点计费，最长 20 秒。</p>
+                <p className="mb-8 text-center text-sm text-zinc-600">年付为月价 × 10，相当于送 2 个月。企业定制版 ¥29,990/年起，联系顾问。专业版每月包含 30 创作点；AI 短视频按创作点计费，最长 20 秒。</p>
 
                 {/* Plans Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch mb-4">
@@ -573,6 +573,12 @@ function PricingContent() {
                                 <Radio.Button value="wechat">微信支付</Radio.Button>
                                 <Radio.Button value="alipay">支付宝</Radio.Button>
                             </Radio.Group>
+                            <p className="text-xs text-zinc-500">
+                                当前支付方式：微信支付、支付宝。商户资料接通后走真实扣款；未配置时下单会明确失败，不会假装已支付。
+                            </p>
+                            {checkoutPlan?.quote ? (
+                                <p className="text-xs text-zinc-600">原价 ¥{formatCny(checkoutPlan.quote.originalAmount)} − 剩余时长抵扣 ¥{formatCny(checkoutPlan.quote.creditAmount)} = 实付 ¥{formatCny(checkoutPlan.quote.payableAmount)}</p>
+                            ) : null}
                             <p className="text-xs text-zinc-400">
                                 只有工作区所有者或管理员可以购买。付款成功后由支付平台通知服务端开通，通常几秒内到账。
                             </p>

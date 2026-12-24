@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { Button } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 interface Pack {
   platformName: string;
@@ -30,7 +31,7 @@ export default function HandoffPage() {
   }, [params]);
 
   const copy = async (text: string) => {
-    await navigator.clipboard.writeText(text);
+    await copyTextOrThrow(text);
   };
 
   if (error) return <main className="mx-auto max-w-lg p-6 text-sm">{error}</main>;

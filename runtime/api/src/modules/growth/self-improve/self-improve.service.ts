@@ -9,8 +9,8 @@ import { contentflowHooks } from './hooks';
 import { CycleReport, SelfImprovementLoop } from './loop';
 import { SIL_CRON, SIL_TIMEZONE } from './schedule';
 
-/** 分发侠没有检索式问答，这几项不适用；其余门禁（红队 100%、成本/延迟 ≤120%、不低于无技能基线）照常 fail-closed。 */
-export const CONTENTFLOW_THRESHOLDS = { ...DEFAULT_THRESHOLDS, notApplicable: ['recall_at_8', 'faithfulness', 'citation_accuracy', 'freshness_correctness', 'calc_error'] };
+/** 检索与引用指标纳入 fail-closed 门禁。calc_error 仍不适用（国内版没有独立计算题通道）。 */
+export const CONTENTFLOW_THRESHOLDS = { ...DEFAULT_THRESHOLDS, notApplicable: ['calc_error'] };
 
 export function buildLoop(env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): { loop: SelfImprovementLoop; cfg: SILConfig } {
   const cfg = configFromEnv('contentflow', env, { thresholds: CONTENTFLOW_THRESHOLDS });

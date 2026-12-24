@@ -13,7 +13,7 @@ export class CatalogReviewController {
   constructor(private readonly reviews: CatalogReviewService) {}
 
   @Get()
-  @ApiOperation({ summary: '管理员查看 13 个技能与 13 条规则的人工审核状态' })
+  @ApiOperation({ summary: '管理员查看 21 个技能与 13 条规则的人工审核状态' })
   list(@Request() req: { user?: ReviewActor }) {
     return this.reviews.listForAdmin(req.user);
   }

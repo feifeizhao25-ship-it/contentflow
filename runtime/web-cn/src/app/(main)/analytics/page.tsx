@@ -125,6 +125,29 @@ export default function AnalyticsPage() {
                         </div>
                     )}
                     <PublishStats period={period} />
+                    <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+                        <h2 className="font-black">发布趋势</h2>
+                        <p className="mt-1 text-sm text-zinc-500">按当前周期的真实任务数绘制，没有数据时柱高为 0。</p>
+                        <div className="mt-4 flex h-40 items-end gap-3" role="img" aria-label="发布趋势柱状图">
+                            {[
+                                ['任务', period.publish.total],
+                                ['已发布', period.publish.published + period.publish.manualDone],
+                                ['待发布', period.publish.manualPending],
+                                ['失败', period.publish.failed],
+                            ].map(([label, value]) => {
+                                const max = Math.max(1, period.publish.total);
+                                const height = Math.round((Number(value) / max) * 100);
+                                return (
+                                    <div key={String(label)} className="flex flex-1 flex-col items-center gap-2">
+                                        <div className="flex h-28 w-full items-end rounded-lg bg-zinc-50">
+                                            <div className="w-full rounded-lg bg-indigo-500" style={{ height: `${height}%` }} />
+                                        </div>
+                                        <span className="text-xs text-zinc-600">{label} {value}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </section>
                     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                         <AiUsage period={period} label={range === 'week' ? '本周' : '本月'} />
                         <FailureReasons reasons={overview.failureReasons} />

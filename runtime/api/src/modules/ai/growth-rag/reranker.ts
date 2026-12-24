@@ -20,7 +20,20 @@ export function localOverlapScore(query: string, text: string): number {
   let hit = 0;
   const body = text.replace(/\s+/g, '');
   for (const ch of chars) if (body.includes(ch)) hit += 1;
-  return hit / chars.size;
+  const charScore = hit / chars.size;
+  const qTokens = query.replace(/\s+/g, '');
+  let gramHit = 0;
+  let gramTotal = 0;
+  for (let i = 0; i < qTokens.length - 1; i += 1) {
+    gramTotal += 1;
+    if (body.includes(qTokens.slice(i, i + 2))) gramHit += 1;
+  }
+  const gramScore = gramTotal ? gramHit / gramTotal : 0;
+  return 0.45 * charScore + 0.55 * gramScore;
+}
+
+export function localCrossFeatureScore(query: string, text: string): number {
+  return localOverlapScore(query, text);
 }
 
 /** bge-reranker-v2-m3 只在地址已配置时请求，否则用字面重叠。 */

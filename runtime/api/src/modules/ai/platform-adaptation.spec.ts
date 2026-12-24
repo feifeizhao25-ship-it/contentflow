@@ -35,7 +35,8 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
     expect([...variant.title].length).toBeLessThanOrEqual(20);
     expect(variant.title.length).toBeGreaterThan(0);
     expect(variant.body.length).toBeLessThanOrEqual(1000);
-    expect(variant.body).toContain('按小红书改写');
+    expect(variant.body).not.toContain('按小红书改写');
+    expect(variant.notes.join('\n')).toContain('按小红书改写');
     const shortened = shortenToLimit(title, 20);
     expect(shortened).not.toBe(title);
     expect(title.startsWith(shortened)).toBe(true);
@@ -186,7 +187,8 @@ describe('platform-adaptation（批2 正文逐平台改写）', () => {
       expect(variant.body).not.toContain('评论区置顶内容核对');
       expect(variant.body).not.toContain('是否未编造平台规则');
       expect(variant.body).not.toContain('七、结尾');
-      expect(variant.body).toContain(`按${{ wechat_mp: '公众号', bilibili: 'B站', weibo: '微博', zhihu: '知乎', xhs: '小红书' }[platform]}改写`);
+      expect(variant.body).not.toContain(`按${{ wechat_mp: '公众号', bilibili: 'B站', weibo: '微博', zhihu: '知乎', xhs: '小红书' }[platform]}改写`);
+      expect(variant.notes.join('\n')).toContain(`按${{ wechat_mp: '公众号', bilibili: 'B站', weibo: '微博', zhihu: '知乎', xhs: '小红书' }[platform]}改写`);
     }
   });
 

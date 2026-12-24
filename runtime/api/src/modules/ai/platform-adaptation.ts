@@ -263,9 +263,11 @@ export function adaptBodyForPlatform(rawBody: string, platform: string, topic = 
   const confirmLine = global()
     ? `Rewritten for ${rule.name}. Confirm this version yourself before publishing.`
     : `按${rule.name}改写。请人工确认这一版后再发布。`;
-  const tagLine = tags.length ? tags.join(' ') : '';
+  notes.push(confirmLine);
+  const platformTag = global() ? '' : `#${rule.name}`;
+  const tagLine = [...tags, platformTag].map((part) => part.trim()).filter(Boolean).join(' ');
   const head = [adLabel, label].map((part) => part.trim()).filter(Boolean);
-  const tail = [confirmLine, tagLine].map((part) => part.trim()).filter(Boolean);
+  const tail = [tagLine].map((part) => part.trim()).filter(Boolean);
   const fixed = [...head, ...tail].join('\n').length + (head.length && tail.length ? 1 : 0) + ((head.length || tail.length) ? 1 : 0);
   const budget = Math.max(0, rule.maxChars - fixed);
   const middle = assembleComplete(sentences, joiner, budget);

@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useOnboardingStore, DOMAIN_NAMES } from '@/store/onboardingStore';
 import { apiErrorText, safeErrorText } from '@/lib/api-error';
 import { labelAiGeneratedText } from '@/lib/ai-content-label';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 interface FirstScriptGuideProps {
   onScriptGenerated?: (scriptId: string) => void;
@@ -83,7 +84,7 @@ export default function FirstScriptGuide({ onScriptGenerated, isGenerating }: Fi
   // 复制脚本
   const handleCopy = async () => {
     if (generatedScript) {
-      await navigator.clipboard.writeText(`# ${generatedScript.title}\n\n${generatedScript.content}`);
+      await copyTextOrThrow(`# ${generatedScript.title}\n\n${generatedScript.content}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       message.success('已复制到剪贴板');

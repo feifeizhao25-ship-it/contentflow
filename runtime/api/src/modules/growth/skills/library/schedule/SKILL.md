@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: user
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 只建议时段，用户自己到平台发布或定时。
 
@@ -21,4 +22,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

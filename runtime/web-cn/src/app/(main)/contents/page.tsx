@@ -32,6 +32,7 @@ import { PrePublishReportView } from '@/components/compliance/PrePublishReportVi
 import { batchDeleteSummary, continueCreatingHref } from '@/lib/content-continue';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
 import { readableMarkdown } from '@/lib/plain-markdown';
+import { copyTextOrThrow } from '@/lib/copy-text';
 
 const { Search } = Input;
 const { Option } = Select;
@@ -373,7 +374,7 @@ function ContentsContent() {
     const copyShare = async () => {
         if (!shareLink) return;
         try {
-            await navigator.clipboard.writeText(shareLink);
+            await copyTextOrThrow(shareLink);
             message.success('已复制审阅链接');
         } catch {
             message.info('请手动选择链接复制');
@@ -507,6 +508,7 @@ function ContentsContent() {
         onChange: (newSelectedRowKeys: React.Key[]) => {
             setSelectedRowKeys(newSelectedRowKeys);
         },
+        columnTitle: '全选',
     };
 
     const handleBatchDelete = () => {
@@ -557,9 +559,9 @@ function ContentsContent() {
                     <div className="mt-2">{renderStatus(record)}</div>
                     <p className="mt-2 text-xs text-zinc-600">{record.created_at}</p>
                     {record.body ? (
-                        <div className="mt-3 flex items-end gap-2">
-                            <p className="line-clamp-3 min-w-0 flex-1 text-sm leading-6 text-zinc-600">{readableMarkdown(String(record.body))}</p>
-                            <SpeakButton text={readableMarkdown(String(record.body))} />
+                        <div className="mt-3 space-y-2">
+                            <p className="line-clamp-3 text-sm leading-6 text-zinc-600">{readableMarkdown(String(record.body))}</p>
+                            <div className="flex justify-end"><SpeakButton text={readableMarkdown(String(record.body))} /></div>
                         </div>
                     ) : null}
                 </div>

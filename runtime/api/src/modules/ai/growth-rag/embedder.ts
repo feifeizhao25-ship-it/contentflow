@@ -1,9 +1,14 @@
+import { createHash } from 'crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
+import { join } from 'path';
 import { bailianApiKey, FENFAXIA_DASHSCOPE_EMBED, FENFAXIA_MODELS } from '../domestic-model-router';
+import { tokenize } from '../../library/bm25';
 import { TextEmbedder } from './types';
 
 export const EMBED_DIM = 32;
+export const LOCAL_SEMANTIC_DIM = 256;
 
-/** 测试与离线默认：字符二元组哈希，32 维，不访问网络。 */
+/** 兼容旧测试：字符二元组哈希，32 维。 */
 export function localHashEmbed(text: string): number[] {
   const vec = new Array<number>(EMBED_DIM).fill(0);
   const value = text.toLowerCase();
@@ -17,16 +22,41 @@ export function localHashEmbed(text: string): number[] {
   return vec.map((item) => item / norm);
 }
 
+/** 无外部密钥时的确定性中文 n-gram + TF 语义向量，不用简陋 32 维字符哈希做主检索。 */
+export function localSemanticEmbed(text: string): number[] {
+  const vec = new Array<number>(LOCAL_SEMANTIC_DIM).fill(0);
+  const tokens = tokenize(text, 'cn');
+  const grams = tokens.length ? tokens : [''];
+  const tf = new Map<string, number>();
+  for (const gram of grams) tf.set(gram, (tf.get(gram) ?? 0) + 1);
+  for (const [gram, count] of tf) {
+    let hash = 2166136261;
+    for (const ch of gram) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+    const idx = Math.abs(hash) % LOCAL_SEMANTIC_DIM;
+    const sign = hash & 1 ? 1 : -1;
+    vec[idx] += sign * (1 + Math.log(count));
+  }
+  const chars = text.replace(/\s+/g, '');
+  for (let i = 0; i < chars.length - 2; i += 1) {
+    const gram = chars.slice(i, i + 3);
+    let hash = 2166136261;
+    for (const ch of gram) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+    vec[Math.abs(hash) % LOCAL_SEMANTIC_DIM] += 0.35;
+  }
+  const norm = Math.sqrt(vec.reduce((sum, item) => sum + item * item, 0)) || 1;
+  return vec.map((item) => item / norm);
+}
+
 export class LocalHashEmbedder implements TextEmbedder {
   id = 'local-hash' as const;
   async embed(text: string): Promise<number[]> {
-    return localHashEmbed(text);
+    return localSemanticEmbed(text);
   }
 }
 
 export interface EmbedResult {
   vector: number[];
-  embedder: 'local-hash' | 'bge-m3' | 'text-embedding-v4';
+  embedder: 'local-hash' | 'local-ngram' | 'bge-m3' | 'text-embedding-v4' | 'qwen3-embedding';
   fallback: boolean;
 }
 
@@ -36,42 +66,79 @@ export interface EmbedEnv {
   FENFAXIA_DASHSCOPE_API_KEY?: string;
   DASHSCOPE_API_KEY?: string;
   QWEN_API_KEY?: string;
+  GROWTH_EMBED_CACHE_DIR?: string;
+}
+
+function cachePath(env: EmbedEnv): string {
+  return join(env.GROWTH_EMBED_CACHE_DIR || join(process.cwd(), 'data', 'evolution'), 'embed_cache.json');
+}
+
+function readCache(env: EmbedEnv): Record<string, number[]> {
+  const file = cachePath(env);
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as Record<string, number[]>;
+  } catch {
+    return {};
+  }
+}
+
+function writeCache(env: EmbedEnv, cache: Record<string, number[]>) {
+  const file = cachePath(env);
+  mkdirSync(join(file, '..'), { recursive: true });
+  const tmp = `${file}.tmp-${process.pid}`;
+  writeFileSync(tmp, JSON.stringify(cache), 'utf8');
+  renameSync(tmp, file);
+}
+
+function cacheKey(provider: string, text: string): string {
+  return createHash('sha256').update(`${provider}\n${text}`, 'utf8').digest('hex');
+}
+
+function localFallback(): EmbedResult {
+  return { vector: localSemanticEmbed(''), embedder: 'local-ngram', fallback: true };
 }
 
 /**
- * bge-m3 只在供应商地址已配置时请求。地址缺失或请求失败时退回本地哈希。
- * 测试不要传入会访问外网的 fetch。
+ * 优先国产 Qwen3-Embedding / 百炼向量，其次 bge-m3。
+ * 无密钥时使用确定性中文 n-gram 语义向量，不访问外网。
  */
 export async function embedWithFallback(
   text: string,
   env: EmbedEnv = process.env,
   fetchImpl?: typeof fetch,
 ): Promise<EmbedResult> {
+  const local = (): EmbedResult => ({ vector: localSemanticEmbed(text), embedder: 'local-ngram', fallback: true });
   const key = bailianApiKey(env);
-  // 有百炼密钥就用 text-embedding-v4。不部署 bge-m3。只有显式指定 bge-m3 才走旧地址。
-  // 没有密钥时退回本地哈希，不请求外网。
-  if (env.GROWTH_EMBEDDING_PROVIDER !== 'bge-m3' && (env.GROWTH_EMBEDDING_PROVIDER === 'text-embedding-v4' || key)) {
-    if (!key || !fetchImpl) {
-      return { vector: localHashEmbed(text), embedder: 'local-hash', fallback: true };
-    }
+  const provider = env.GROWTH_EMBEDDING_PROVIDER;
+  const cached = process.env.NODE_ENV === 'test' ? {} : readCache(env);
+  if (provider !== 'bge-m3' && (provider === 'qwen3-embedding' || provider === 'text-embedding-v4' || key)) {
+    if (!key || !fetchImpl) return { vector: localSemanticEmbed(text), embedder: 'local-ngram', fallback: Boolean(key) || provider === 'qwen3-embedding' || provider === 'text-embedding-v4' };
+    const model = provider === 'qwen3-embedding' ? 'qwen3-embedding' : FENFAXIA_MODELS.embed;
+    const hit = cached[cacheKey(model, text)];
+    if (hit?.length) return { vector: hit, embedder: provider === 'qwen3-embedding' ? 'qwen3-embedding' : 'text-embedding-v4', fallback: false };
     try {
       const response = await fetchImpl(FENFAXIA_DASHSCOPE_EMBED, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: FENFAXIA_MODELS.embed, input: text }),
+        body: JSON.stringify({ model, input: text }),
       });
       if (!response.ok) throw new Error('embedder http');
       const payload = (await response.json()) as { data?: Array<{ embedding?: number[] }> };
       const embedding = payload.data?.[0]?.embedding;
       if (!embedding?.length) throw new Error('embedder empty');
-      return { vector: embedding, embedder: 'text-embedding-v4', fallback: false };
+      if (process.env.NODE_ENV !== 'test') {
+        cached[cacheKey(model, text)] = embedding;
+        writeCache(env, cached);
+      }
+      return { vector: embedding, embedder: provider === 'qwen3-embedding' ? 'qwen3-embedding' : 'text-embedding-v4', fallback: false };
     } catch {
-      return { vector: localHashEmbed(text), embedder: 'local-hash', fallback: true };
+      return local();
     }
   }
-  const wantBge = env.GROWTH_EMBEDDING_PROVIDER === 'bge-m3';
+  const wantBge = provider === 'bge-m3';
   if (!wantBge || !env.GROWTH_EMBEDDING_URL || !fetchImpl) {
-    return { vector: localHashEmbed(text), embedder: 'local-hash', fallback: wantBge };
+    return { vector: localSemanticEmbed(text), embedder: 'local-ngram', fallback: wantBge };
   }
   try {
     const response = await fetchImpl(env.GROWTH_EMBEDDING_URL, {
@@ -84,6 +151,8 @@ export async function embedWithFallback(
     if (!payload.embedding?.length) throw new Error('embedder empty');
     return { vector: payload.embedding, embedder: 'bge-m3', fallback: false };
   } catch {
-    return { vector: localHashEmbed(text), embedder: 'local-hash', fallback: true };
+    return local();
   }
 }
+
+void localFallback;

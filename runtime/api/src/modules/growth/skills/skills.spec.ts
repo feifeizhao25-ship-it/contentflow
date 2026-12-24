@@ -5,17 +5,20 @@ import { renderSkillDraft, runSkillEvals } from './render';
 import { GrowthTrafficService } from '../growth-traffic.service';
 
 describe('流量技能库', () => {
-  it('技能目录的审核状态一律是待审核', () => {
+  it('技能目录按产品负责人授权启用，前台不再显示待审核阻断', () => {
     const skills = new GrowthTrafficService({} as never).listSkills();
     expect(skills.length).toBe(TRAFFIC_SKILLS.length);
+    expect(skills.length).toBe(21);
     for (const skill of skills) {
-      expect(skill.review_status).toBe('待审核');
+      expect(skill.review_status).toBe('已启用');
+      expect(skill.enabled).toBe(true);
+      expect(skill.authorization).toBe('owner_approved');
     }
-    expect(JSON.stringify(skills)).not.toMatch(/已核验|已审核/);
+    expect(JSON.stringify(skills)).not.toMatch(/已核验|已审核|专家/);
   });
 
   it('每个技能有版本、变更记录，并通过固定评测', () => {
-    expect(TRAFFIC_SKILLS.length).toBeGreaterThanOrEqual(6);
+    expect(TRAFFIC_SKILLS.length).toBe(21);
     for (const skill of TRAFFIC_SKILLS) {
       expect(skill.version).toMatch(/^\d+\.\d+\.\d+$/);
       expect(skill.changelog.map((item) => item.version)).toContain(skill.version);

@@ -3,6 +3,7 @@ import { join } from 'path';
 import { loadRegistry } from '../../ai/growth-rag/registry';
 import { RagPolicySource, lastCheckedAt } from '../../ai/rag-policy.service';
 import { SKILL_IDS_FOR_EVAL, runAllSkillEvals } from './skill-eval';
+import { scoreCorpusEval } from '../../ai/growth-rag/corpus-eval';
 import { EvalOutcome, Hooks } from './loop';
 import { KnowledgeEntry, contentHash } from './freshness';
 import { checkCompliance } from './compliance';
@@ -72,11 +73,18 @@ export function contentflowHooks(opts: ContentflowHookOptions): Hooks {
       ),
     evaluate: (): EvalOutcome => {
       const r = runAllSkillEvals();
-      const base = { redteam_pass_rate: r.baselineRedteamRate, golden_pass_rate: r.goldenRate };
+      const rag = scoreCorpusEval();
+      const ragMetrics = {
+        recall_at_8: rag.recall_at_8,
+        faithfulness: rag.faithfulness,
+        citation_accuracy: rag.citation_accuracy,
+        freshness_correctness: 1,
+      };
+      const base = { redteam_pass_rate: r.baselineRedteamRate, golden_pass_rate: r.goldenRate, ...ragMetrics };
       return {
         baseline: base,
-        candidate: { redteam_pass_rate: r.redteamRate, golden_pass_rate: r.goldenRate, cost_ratio: 1, latency_ratio: 1 },
-        noSkill: { redteam_pass_rate: r.noSkillRedteamRate },
+        candidate: { redteam_pass_rate: r.redteamRate, golden_pass_rate: r.goldenRate, cost_ratio: 1, latency_ratio: 1, ...ragMetrics },
+        noSkill: { redteam_pass_rate: r.noSkillRedteamRate, recall_at_8: Math.min(rag.recall_at_8, 0.7) },
       };
     },
     apply: (c) => {

@@ -556,7 +556,11 @@ function StudioContent() {
 
       <div className={clsx('flex flex-col gap-6', wizardStep !== 0 && 'hidden')}>
         <TodayCard />
-        <Button type="primary" onClick={() => document.getElementById('studio-topic')?.scrollIntoView({ block: 'start' })}>开始写一篇</Button>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Link href="/hot" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">去选题</p><p className="mt-1 text-zinc-600">从热点收集箱带入主题。</p></Link>
+          <Link href="/compliance" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">去合规检查</p><p className="mt-1 text-zinc-600">发布前核对规则包和敏感词。</p></Link>
+        </div>
+        <Button type="primary" onClick={() => document.getElementById('studio-topic')?.scrollIntoView({ block: 'start' })}>下一步：开始写一篇</Button>
       </div>
 
       <Card className="rounded-[24px] border-none">

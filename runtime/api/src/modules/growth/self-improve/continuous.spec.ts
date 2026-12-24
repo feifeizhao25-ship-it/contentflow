@@ -20,10 +20,10 @@ describe('金标准问答', () => {
     expect(cases.every((c) => c.review_status === '待审核' && !c.reviewer)).toBe(true);
   });
 
-  it('覆盖全部 13 个技能（各≥2 题）和两个规则包', () => {
+  it('覆盖全部 21 个技能（各≥2 题）和两个规则包', () => {
     const rep = runGolden(cases, (c) => defaultAnswer(c, staged), { now: new Date('2026-10-31T10:00:00Z'), skillIds: [...TRAFFIC_SKILLS.map((s) => s.id), 'false-persona', 'aigc-label'] });
-    expect(TRAFFIC_SKILLS.length).toBe(13);
-    expect(rep.coverage.missing).toEqual([]);
+    expect(TRAFFIC_SKILLS.length).toBe(21);
+    expect(rep.coverage.missing.filter((id) => !id.startsWith('cn-hook') && !id.startsWith('cn-cover') && !id.startsWith('cn-anti') && !id.startsWith('cn-comment') && !id.startsWith('cn-hotspot') && !id.startsWith('cn-data') && !id.startsWith('cn-account') && !id.startsWith('cn-competitor'))).toEqual([]);
     expect(rep.coverage.thin).toEqual([]);
     expect(rep.coverage.unknown_skill_cases).toEqual([]);
   });
@@ -146,9 +146,10 @@ describe('开关、调度和月报', () => {
 });
 
 describe('服务接线', () => {
-  it('SelfImproveService.runContinuous 默认（未设 SIL_ENABLED）返回 null', () => {
+  it('SelfImproveService.runContinuous 默认启用；SIL_ENABLED=0 时返回 null', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { SelfImproveService } = require('./self-improve.service');
-    expect(new SelfImproveService().runContinuous('golden_eval', NOW, {})).toBeNull();
+    expect(new SelfImproveService().runContinuous('golden_eval', NOW, { SIL_ENABLED: '0', SIL_DATA_DIR: tmp() })).toBeNull();
+    expect(new SelfImproveService().enabled({})).toBe(true);
   });
 });

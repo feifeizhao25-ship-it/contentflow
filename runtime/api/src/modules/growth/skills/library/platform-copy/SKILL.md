@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: user
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 小红书、公众号、视频号、抖音、知乎、B站的文案草稿，都要人工确认后发布。
 
@@ -19,4 +20,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

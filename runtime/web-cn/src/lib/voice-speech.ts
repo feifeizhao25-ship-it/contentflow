@@ -153,7 +153,12 @@ export async function resolveSpeechSource(options: {
         return { source: 'tts-route', route, audio: await response.arrayBuffer(), contentType: type };
       }
       const message = await apiErrorMessage(response);
-      if (/额度已用完|朗读字数/.test(message)) return { source: 'unavailable', message };
+      if (/不含 AI 图片与朗读|当前版本暂不支持语音朗读|套餐不含/.test(message)) {
+        return { source: 'unavailable', message: '当前版本暂不支持语音朗读，升级 VIP 即可使用' };
+      }
+      if (/额度已用完|朗读字数/.test(message)) {
+        return { source: 'unavailable', message: /免费/.test(message) ? '当前版本暂不支持语音朗读，升级 VIP 即可使用' : message };
+      }
     } catch {
       // 下一条路由，最后才落到浏览器。
     }

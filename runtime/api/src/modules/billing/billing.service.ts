@@ -245,6 +245,23 @@ export class BillingService {
     });
   }
 
+  async verifyAppleReceipt(tenantId: string, body: { receipt: string; productId: string; transactionId: string }) {
+    const secret = process.env.APPLE_IAP_SHARED_SECRET;
+    if (!secret) throw new ServiceUnavailableException('苹果内购共享密钥尚未配置，未核验票据，也未开通套餐');
+    const endpoint = process.env.APPLE_IAP_SANDBOX === '1'
+      ? 'https://sandbox.itunes.apple.com/verifyReceipt'
+      : 'https://buy.itunes.apple.com/verifyReceipt';
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ 'receipt-data': body.receipt, password: secret, 'exclude-old-transactions': true }),
+    });
+    if (!response.ok) throw new ServiceUnavailableException('苹果票据核验暂时不可用，套餐未变更');
+    const payload = await response.json() as { status?: number };
+    if (payload.status !== 0) throw new BadRequestException('苹果票据未通过核验，套餐未变更');
+    return { verified: true, tenantId, productId: body.productId, transactionId: body.transactionId, notice: '票据已通过苹果核验。套餐开通仍以服务端入账结果为准。' };
+  }
+
   async requestRefund(tenantId: string, orderNo: string) {
     const order = await this.prisma.paymentOrder.findFirst({
       where: { tenant_id: tenantId, order_no: orderNo },

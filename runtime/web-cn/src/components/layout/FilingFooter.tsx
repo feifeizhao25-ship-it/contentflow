@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { configuredFilingNumber, filingSlot, ICP_FILING_URL, psbFilingHref } from '@/lib/filing-slot';
+import { configuredFilingNumber, ICP_FILING_URL, psbFilingHref } from '@/lib/filing-slot';
 
 const SLOTS = [
   ['ICP 备案号', process.env.NEXT_PUBLIC_ICP_FILING, 'icp'],
@@ -22,7 +22,7 @@ function PsbFilingIcon() {
 
 function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefined; kind: 'icp' | 'psb' | 'text' }) {
   const number = configuredFilingNumber(raw);
-  if (!number) return <span> · {filingSlot(raw, label)}</span>;
+  if (!number) return null;
   const text = `${label} ${number}`;
   if (kind === 'icp') {
     return (
@@ -46,7 +46,7 @@ function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefin
   return <span> · {text}</span>;
 }
 
-/** 六个备案位。没配置或值为「待填入」时显示待填入，不写假编号。 */
+/** 六个备案位。没配置或值为「待填入」时隐藏该槽位，不写假编号，也不展示占位文字。 */
 export function FilingFooter() {
   return (
     <footer className="mt-8 border-t border-zinc-200 px-1 py-4 text-sm text-zinc-500">

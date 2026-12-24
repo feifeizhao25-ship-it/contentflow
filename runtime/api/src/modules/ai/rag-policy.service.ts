@@ -25,6 +25,13 @@ export interface RagPolicySource {
   platforms: string[];
   topics: string[];
   content: string;
+  authorization_source?: string | null;
+  expiry_notice?: string | null;
+  freshness_badge?: string | null;
+}
+
+export function ownerApprovedSource(record: { authorization_source?: string | null; review_status?: string }): boolean {
+  return record.authorization_source === 'owner_approved' || record.review_status === '已启用';
 }
 
 export const COMPLIANCE_REVIEW_NOTICE = '合规规则资料需要人工复核';
@@ -231,10 +238,12 @@ export class RagPolicyService implements OnApplicationBootstrap, OnModuleDestroy
       const published = Date.parse(record.published_at);
       const retrieved = Date.parse(record.retrieved_at);
       const stamped = typeof record.reviewed_by === 'string' ? record.reviewed_by.trim() : '';
-      if (record.published === false) return false;
-      if (policyRecordExpired(record)) return false;
+      const ownerApproved = ownerApprovedSource(record);
+      if (record.published === false && !ownerApproved) return false;
+      if (policyRecordExpired(record) && !ownerApproved) return false;
       if (stamped && !humanReviewerName(stamped)) return false;
-      return record.review_status === 'verified' && record.jurisdiction === 'CN'
+      const statusOk = ownerApproved || record.review_status === 'verified';
+      return statusOk && record.jurisdiction === 'CN'
         && ['S', 'A'].includes(record.source_tier)
         && ALLOWED_ORIGINS.includes(source.origin)
         && !source.username && !source.password && !source.hash
@@ -264,7 +273,8 @@ export class RagPolicyService implements OnApplicationBootstrap, OnModuleDestroy
       if (global && (record.jurisdiction === 'CN' || /[\u3400-\u9fff]/.test(String(record.content ?? '')))) continue;
       const checked = lastCheckedAt(record, now);
       const fieldErrors = sourceFieldErrors(record);
-      const valid = !!checked && fieldErrors.length === 0 && this.isWellFormed(record) && now - checked.at <= maxAgeDays * DAY;
+      const ownerApproved = ownerApprovedSource(record);
+      const valid = !!checked && fieldErrors.length === 0 && this.isWellFormed(record) && (ownerApproved || now - checked.at <= maxAgeDays * DAY);
       if (!valid) {
         // 未复核但字段可读：不引用，也不说字段坏了。只有真的读不出地址、名称或日期才报字段不可读。
         if (fieldErrors.length) this.logger.warn(`Ignored unreadable compliance source fields (${fieldErrors.join(', ')}): ${name}`);
@@ -303,7 +313,12 @@ export class RagPolicyService implements OnApplicationBootstrap, OnModuleDestroy
       }
       const daysSince = Math.floor((now - checked.at) / DAY);
       const daysLeft = maxAgeDays - daysSince;
-      const state = now - checked.at > maxAgeDays * DAY ? 'stale' as const : daysLeft <= REVIEW_REMINDER_DAYS ? 'due_soon' as const : 'current' as const;
+      const expiredCampaign = policyRecordExpired(record, now);
+      const state = expiredCampaign
+        ? 'due_soon' as const
+        : ownerApprovedSource(record)
+          ? 'current' as const
+          : now - checked.at > maxAgeDays * DAY ? 'stale' as const : daysLeft <= REVIEW_REMINDER_DAYS ? 'due_soon' as const : 'current' as const;
       return { id: record.id, name: record.source_name, lastCheckedAt: new Date(checked.at).toISOString(), checkedBy: checked.by, daysSinceCheck: daysSince, daysLeft, state, sourceUrl, publishedAt };
     });
     const current = sources.filter((s) => s.state === 'current' || s.state === 'due_soon').length;
@@ -360,6 +375,6 @@ export class RagPolicyService implements OnApplicationBootstrap, OnModuleDestroy
       return `\n\nVerified compliance sources follow. Base compliance reminders only on them and add no facts they do not contain:\n${sources.map((source, index) => `[${index + 1}] ${source.source_name} (published: ${source.published_at}; retrieved: ${source.retrieved_at}${source.reviewed_at ? `; human review: ${source.reviewed_at}` : ''})\n${source.content}`).join('\n\n')}`;
     }
     if (!sources.length) return '\n\n当前没有通过来源、时效和适用范围校验的合规资料。不要编造平台规则、引用或宣称已通过合规审核；仅生成待人工核对的草稿。';
-    return `\n\n以下为已核验的合规资料，只能据此形成合规提醒，不得编造资料中没有的事实：\n${sources.map((source, index) => `[${index + 1}] ${source.source_name}（发布：${source.published_at}；检索：${source.retrieved_at}${source.reviewed_at ? `；人工复核：${source.reviewed_at}` : ''}）\n${source.content}`).join('\n\n')}`;
+    return `\n\n以下为已启用的合规资料，只能据此形成合规提醒，不得编造资料中没有的事实：\n${sources.map((source, index) => `[${index + 1}] ${source.source_name}（发布：${source.published_at}；检索：${source.retrieved_at}${source.expiry_notice ? `；${source.expiry_notice}` : ''}${source.freshness_badge ? `；角标：${source.freshness_badge}` : ''}）\n${source.content}`).join('\n\n')}`;
   }
 }

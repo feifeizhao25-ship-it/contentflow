@@ -15,11 +15,11 @@ describe('回流数据空态', () => {
     expect(topics.topics).toEqual([]);
   });
 
-  it('标准表格模板只有中文表头，不预填数字', () => {
+  it('标准表格模板含中文表头和一行示例，示例需删除后再导入', () => {
     const csv = engagementCsvTemplate();
     expect(csv.startsWith(ENGAGEMENT_CSV_HEADER)).toBe(true);
-    expect(csv.trim().split('\n')).toHaveLength(1);
-    expect(csv).not.toMatch(/\d{2,}/);
+    expect(csv.trim().split('\n')).toHaveLength(2);
+    expect(csv).toContain('示例任务编号');
   });
 
   it('数据回流向导给出三条中文路径，公众号未配置时标明待配置', () => {

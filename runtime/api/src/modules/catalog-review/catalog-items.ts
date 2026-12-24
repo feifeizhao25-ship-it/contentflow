@@ -1,6 +1,6 @@
 /**
- * 国内版 13 个技能与 13 条规则的只读目录。
- * 正文来自现有技能文件和规则库 JSON，不改它们的审核状态。
+ * 国内版技能与规则的只读目录。
+ * 正文来自现有技能文件和规则库 JSON。技能启用状态以产品负责人授权为准。
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -98,6 +98,6 @@ export function catalogItem(kind: string, id: string): CatalogItem | undefined {
   return list.find((item) => item.id === id);
 }
 
-if (CATALOG_SKILLS.length !== 13 || CATALOG_RULES.length !== 13) {
-  throw new Error(`catalog review expects 13 skills and 13 rules, got ${CATALOG_SKILLS.length} and ${CATALOG_RULES.length}`);
+if (CATALOG_SKILLS.length !== 21 || CATALOG_RULES.length !== 13) {
+  throw new Error(`catalog review expects 21 skills and 13 rules, got ${CATALOG_SKILLS.length} and ${CATALOG_RULES.length}`);
 }

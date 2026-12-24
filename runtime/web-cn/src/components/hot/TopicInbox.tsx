@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, Select } from 'antd';
-import { message } from '@/lib/antd-app';
+import { message, modal } from '@/lib/antd-app';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { VoiceMicButton, appendVoice } from '@/components/voice/VoiceControls';
+import { ChineseDateField } from '@/components/form/ChineseDateField';
 
 interface Idea {
   id: string;
@@ -26,6 +27,7 @@ export function TopicInbox({ nativeTone = false }: { nativeTone?: boolean }) {
   const [tag, setTag] = useState('');
   const [priority, setPriority] = useState('normal');
   const [date, setDate] = useState('');
+  const [editing, setEditing] = useState<Idea | null>(null);
 
   const load = async () => {
     try {
@@ -39,6 +41,9 @@ export function TopicInbox({ nativeTone = false }: { nativeTone?: boolean }) {
   useEffect(() => { void load(); }, []);
 
   const add = async () => {
+    if (!text.trim() && !url.trim()) { message.info('请粘贴文字或链接'); return; }
+    if (url.trim() && !/^https:\/\//i.test(url.trim())) { message.info('链接需要以 https:// 开头'); return; }
+    if (ideas.some((idea) => idea.text.trim() === text.trim() && text.trim())) { message.info('这条选题已经在收集箱里'); return; }
     try {
       await apiClient.post('/hot/ideas', { text, url, summary, tags: tag ? [tag] : [], priority });
       setText(''); setUrl(''); setSummary(''); setTag('');
@@ -50,7 +55,7 @@ export function TopicInbox({ nativeTone = false }: { nativeTone?: boolean }) {
   };
 
   const toStudio = (idea: Idea) => {
-    const topic = idea.summary || idea.text;
+    const topic = idea.text || idea.summary || '';
     router.push(`/studio?topic=${encodeURIComponent(topic)}${nativeTone ? '&native=1' : ''}`);
   };
 
@@ -60,9 +65,37 @@ export function TopicInbox({ nativeTone = false }: { nativeTone?: boolean }) {
       await apiClient.post(`/hot/ideas/${idea.id}/schedule`, { scheduledOn: `${date}T09:00:00+08:00` });
       await apiClient.post('/publish/placeholders', { title: idea.text.slice(0, 80), platform: 'xhs', scheduledAt: `${date}T09:00:00+08:00` });
       message.success('已排进日历');
+      router.push(`/schedule?date=${encodeURIComponent(date)}`);
     } catch (error) {
       message.error(safeErrorText(error, '没有排进日历'));
     }
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    try {
+      await apiClient.patch(`/hot/ideas/${editing.id}`, { text: editing.text, url: editing.url, summary: editing.summary });
+      message.success('选题已更新');
+      setEditing(null);
+      await load();
+    } catch (error) {
+      message.error(safeErrorText(error, '没有保存修改'));
+    }
+  };
+
+  const remove = (idea: Idea) => {
+    modal.confirm({
+      title: '删除这条选题？',
+      content: '删除后不能恢复。',
+      okText: '删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await apiClient.delete(`/hot/ideas/${idea.id}`);
+        message.success('已删除选题');
+        await load();
+      },
+    });
   };
 
   return (
@@ -87,14 +120,29 @@ export function TopicInbox({ nativeTone = false }: { nativeTone?: boolean }) {
         <ul className="mt-4 space-y-3">
           {ideas.map((idea) => (
             <li key={idea.id} className="rounded-2xl border border-zinc-100 p-3" draggable onDragStart={(event) => event.dataTransfer.setData('text/topic-title', idea.text)}>
-              <p className="text-sm">{idea.text}</p>
-              {idea.summary ? <p className="text-xs text-zinc-500">来源平台/机构：{idea.summary}</p> : null}
-              {idea.url ? <p className="text-xs text-zinc-500">{idea.url}</p> : null}
-              <div className="mt-2 flex flex-wrap gap-2">
-                <input aria-label="排进日历的日期" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-                <Button size="small" onClick={() => void toCalendar(idea)}>排进日历</Button>
-                <Button size="small" onClick={() => toStudio(idea)}>{nativeTone ? '一键进入去 AI 味创作' : '带入创作'}</Button>
-              </div>
+              {editing?.id === idea.id ? (
+                <div className="space-y-2">
+                  <Input aria-label="编辑选题文字" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
+                  <Input aria-label="编辑来源" value={editing.summary ?? ''} onChange={(e) => setEditing({ ...editing, summary: e.target.value })} />
+                  <div className="flex gap-2">
+                    <Button size="small" type="primary" onClick={() => void saveEdit()}>保存</Button>
+                    <Button size="small" onClick={() => setEditing(null)}>取消</Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm">{idea.text}</p>
+                  {idea.summary ? <p className="text-xs text-zinc-500">来源平台/机构：{idea.summary}</p> : null}
+                  {idea.url ? <p className="text-xs text-zinc-500">{idea.url}</p> : null}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <div className="min-w-48"><ChineseDateField label="排进日历的日期" value={date} onChange={setDate} /></div>
+                    <Button size="small" onClick={() => void toCalendar(idea)}>排进日历</Button>
+                    <Button size="small" onClick={() => toStudio(idea)}>{nativeTone ? '一键进入去 AI 味创作' : '带入创作'}</Button>
+                    <Button size="small" onClick={() => setEditing(idea)}>编辑</Button>
+                    <Button size="small" danger onClick={() => remove(idea)}>删除</Button>
+                  </div>
+                </>
+              )}
             </li>
           ))}
         </ul>

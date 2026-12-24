@@ -23,7 +23,7 @@ describe('百炼向量和重排', () => {
     const fetchImpl = jest.fn();
     const embedded = await embedWithFallback('选题', {}, fetchImpl as never);
     const ranked = await rerankWithFallback('问', ['甲'], {}, fetchImpl as never);
-    expect(embedded.embedder).toBe('local-hash');
+    expect(embedded.embedder).toBe('local-ngram');
     expect(embedded.fallback).toBe(false);
     expect(ranked.reranker).toBe('local-overlap');
     expect(ranked.fallback).toBe(false);
@@ -63,7 +63,7 @@ describe('百炼向量和重排', () => {
     const embedded = await embedWithFallback('选题', env, fetchImpl as never);
     const ranked = await rerankWithFallback('问', ['甲'], env, fetchImpl as never);
     expect(bailianApiKey(env)).toBe('');
-    expect(embedded.embedder).toBe('local-hash');
+    expect(embedded.embedder).toBe('local-ngram');
     expect(ranked.reranker).toBe('local-overlap');
     expect(fetchImpl).not.toHaveBeenCalled();
   });

@@ -33,7 +33,7 @@ check('没配置或「待填入」不是备案号', () => {
   for (const raw of ['', '   ', '待填入', '  待填入  ', '待填入：ICP 备案号']) {
     assert.equal(isPendingFiling(raw), true);
     assert.equal(configuredFilingNumber(raw), null);
-    assert.equal(filingSlot(raw, 'ICP 备案号'), '待填入：ICP 备案号');
+    assert.equal(filingSlot(raw, 'ICP 备案号'), '');
   }
 });
 
@@ -45,12 +45,13 @@ check('全 0 占位号可以识别，并生成固定外链', () => {
   assert.equal(psbFilingHref('备案占位ABCDE'), PSB_FILING_URL);
 });
 
-check('页脚源码把 ICP 和公安备案做成外链，未配置仍走待填入', () => {
+check('页脚源码把 ICP 和公安备案做成外链，未配置则隐藏槽位', () => {
   const footer = fs.readFileSync(path.join(ROOT, 'src/components/layout/FilingFooter.tsx'), 'utf8');
   for (const label of ['ICP 备案号', '算法备案', '生成式人工智能备案', '公安联网备案', 'ICP 经营许可证', '已备案大模型清单']) {
     assert.match(footer, new RegExp(label));
   }
-  assert.match(footer, /filingSlot/);
+  assert.match(footer, /configuredFilingNumber/);
+  assert.doesNotMatch(footer, /待填入：/);
   assert.match(footer, /ICP_FILING_URL/);
   assert.match(footer, /psbFilingHref\(number\)/);
   assert.match(footer, /target="_blank"/);

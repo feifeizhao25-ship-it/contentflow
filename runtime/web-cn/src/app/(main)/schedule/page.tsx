@@ -110,6 +110,11 @@ export default function SchedulePage() {
         if (view === 'list' || view === 'month') {
             setViewMode(view);
         }
+        const focus = searchParams.get('date');
+        if (focus && /^\d{4}-\d{2}-\d{2}$/.test(focus)) {
+            setSelectedDate(focus);
+            setCurrentMonth(dayjs(focus));
+        }
     }, [searchParams]);
 
     const fetchTasks = useCallback(async () => {

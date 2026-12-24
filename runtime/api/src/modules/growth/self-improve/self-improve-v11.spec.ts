@@ -149,7 +149,7 @@ describe('循环：退役名单、自引用、效用记录、指标', () => {
     const hooks: Hooks = {
       collect: () => [{ id: 's1', origin: 'internal', license: 'internal', text: '' }],
       propose: (_c, n) => [newCandidate({ id: 'p1', kind: 'rule', target: 'rule/x', summary: '提醒复核来源', origin: 'internal' })].slice(0, n),
-      evaluate: () => ({ baseline: { redteam_pass_rate: 1 }, candidate: { redteam_pass_rate: 1, cost_ratio: 1, latency_ratio: 1 }, noSkill: { redteam_pass_rate: 0.4 } }),
+      evaluate: () => ({ baseline: { redteam_pass_rate: 1, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99 }, candidate: { redteam_pass_rate: 1, recall_at_8: 0.9, faithfulness: 0.95, citation_accuracy: 1, freshness_correctness: 0.99, cost_ratio: 1, latency_ratio: 1 }, noSkill: { redteam_pass_rate: 0.4, recall_at_8: 0.7 } }),
       apply: (c) => (applied.push(c.id), { before: 1 }),
       rollback: () => undefined,
       ...over,

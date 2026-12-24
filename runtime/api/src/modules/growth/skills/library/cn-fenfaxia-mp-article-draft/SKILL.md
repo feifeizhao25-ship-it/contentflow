@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: both
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 公众号长文写成 AI 辅助起草加人工确认，不教自动化发布。
 
@@ -21,4 +22,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

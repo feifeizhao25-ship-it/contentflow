@@ -17,9 +17,8 @@ export function validateSource(source: Partial<GrowthSource>, now = new Date()):
   }
   if (source.fetched_at && Number.isNaN(Date.parse(source.fetched_at))) errors.push('fetched_at 无效');
   if (source.expires_at && Number.isNaN(Date.parse(source.expires_at))) errors.push('expires_at 无效');
-  if (source.expires_at && !Number.isNaN(Date.parse(source.expires_at)) && new Date(source.expires_at).getTime() <= now.getTime()) {
-    errors.push('来源已过期');
-  }
+  // 过期来源保留可检索，由 retrieve 降权并附加时效角标，不再整库屏蔽。
+  void now;
   if (source.text && source.content_hash && source.content_hash !== hashText(source.text)) {
     errors.push('content_hash 与正文不一致');
   }

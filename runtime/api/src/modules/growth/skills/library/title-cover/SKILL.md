@@ -4,7 +4,8 @@
 - version: 0.1.0
 - audience: user
 - updated: 2026-12-15
-- review: 待审核
+- review: 已启用
+- authorization: owner_approved
 
 一次给几个标题候选，封面只用用户已有或已授权的图。
 
@@ -19,4 +20,5 @@
 
 ## 状态
 
-review: 待审核
+review: 已启用
+authorization: owner_approved

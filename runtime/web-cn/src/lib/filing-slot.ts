@@ -20,10 +20,10 @@ export function filingNumber(raw: string | null | undefined): string | null {
   return text;
 }
 
-/** 配置了就显示号码；没配置或仍是「待填入」就显示待填入，不写假编号。 */
+/** 配置了就显示号码；没配置或仍是「待填入」则返回空，由页脚隐藏该槽位。 */
 export function filingSlot(raw: string | null | undefined, label: string): string {
-  if (isPendingFiling(raw)) return `待填入：${label}`;
-  return filingNumber(raw) ?? `待填入：${label}`;
+  if (isPendingFiling(raw)) return '';
+  return filingNumber(raw) ?? '';
 }
 
 /** 非空、不是「待填入」、并且符合备案号字符规则时，才当作已配置的号码。 */
