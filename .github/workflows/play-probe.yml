@@ -5,16 +5,15 @@ name: Play probe (ContentFlow)
 # line to the next. The emulator script below is therefore a single line
 # (bash probe.sh); probe.sh and probe.py are written by a normal run step.
 # Lessons: Pixel Launcher ANR is gone (launcher disabled after install).
-# Probe round 7 failed login because of DOUBLE-tap: the first tap
-# focused Email and raised the keyboard, the page shifted up, and the
-# second tap landed on the shifted Password field, so the whole email
-# went into the password box. This round: SINGLE tap only per field,
+# Input discipline (verified in probe round 8): SINGLE tap only per field,
 # wait for the keyboard to open, type, verify with a shot, then dismiss
 # the keyboard with the Gboard hide key (112,1860) before tapping the
 # next field at its keyboard-closed position. NEVER use Back to dismiss
-# the keyboard on a root page (Back exits the app). Keyboard-open
-# coordinates on the login page (if ever needed): Email (540,783),
-# Password (540,958).
+# the keyboard on a root page (Back exits the app). Double-tap breaks
+# focus because the page shifts up when the keyboard opens.
+# API_BASE_URL MUST be injected at build time (ios-store-build.yml):
+# without --dart-define the app throws "API_BASE_URL must be an explicit
+# HTTPS URL ending in /api/v1" before any login request is sent.
 
 on:
   workflow_dispatch:
@@ -46,7 +45,7 @@ jobs:
         run: |
           cd android-global
           flutter pub get
-          flutter build apk --debug
+          flutter build apk --debug --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
       - name: Enable KVM for emulator
         run: |
           ls -l /dev/kvm || true
