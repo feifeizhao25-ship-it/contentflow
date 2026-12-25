@@ -102,7 +102,7 @@ describe('人工确认发布闭环', () => {
 
   it('小红书/视频号/公众号/知乎/抖音/B站都是人工确认；未支持的平台、未通过审核、额度用完都拒绝', async () => {
     const a = build();
-    await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['kuaishou'] })).rejects.toThrow('人工确认发布支持');
+    await expect(a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['kuaishou'] })).resolves.toHaveLength(1);
     const mp = await a.service.createManualTasks('t', 'u', { contentId: 'c1', platforms: ['wechat_mp'] });
     expect(mp).toHaveLength(1);
     expect(mp[0].status).toBe('manual_pending');
@@ -143,7 +143,7 @@ describe('人工确认发布闭环', () => {
   });
 
   it('人工发布请求体接受抖音和 B 站', async () => {
-    const dto = plainToInstance(CreateManualPublishDto, { contentId: 'c1', platforms: ['douyin', 'bilibili'] });
+    const dto = plainToInstance(CreateManualPublishDto, { contentId: 'c1', platforms: ['douyin', 'bilibili', 'kuaishou'] });
     expect(await validate(dto)).toEqual([]);
   });
 
@@ -153,7 +153,8 @@ describe('人工确认发布闭环', () => {
     expect(() => normalizeManualPostUrl('wechat_mp', 'https://mp.weixin.qq.com.evil.cn/s/abc')).toThrow();
     expect(() => normalizeManualPostUrl('xhs', 'https://user:pw@www.xiaohongshu.com/a')).toThrow();
     expect(normalizeManualPostUrl('xhs', '   ')).toBeNull();
-    expect(Object.keys(MANUAL_PLATFORMS)).toEqual(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu', 'wechat_mp', 'toutiao', 'baijiahao']);
+    expect(Object.keys(MANUAL_PLATFORMS)).toEqual(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu', 'wechat_mp', 'toutiao', 'baijiahao', 'kuaishou']);
+    expect(normalizeManualPostUrl('kuaishou', 'https://www.kuaishou.com/short-video/abc')).toContain('kuaishou.com');
     expect(normalizeManualPostUrl('weibo', 'https://weibo.com/1/abc')).toContain('weibo.com');
     expect(normalizeManualPostUrl('douyin', 'https://www.douyin.com/video/1')).toContain('douyin.com');
     expect(() => normalizeManualPostUrl('douyin', 'https://www.bilibili.com/video/1')).toThrow();

@@ -41,7 +41,7 @@ export function publishPlatformName(code: unknown): string {
   return PUBLISH_PLATFORM_NAMES[String(code ?? '')] ?? '该平台';
 }
 
-const MANUAL_CAPABLE = new Set(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu']);
+const MANUAL_CAPABLE = new Set(['douyin', 'xhs', 'bilibili', 'weixin', 'weibo', 'zhihu', 'toutiao', 'baijiahao', 'kuaishou']);
 
 /**
  * 自动发布通道不可用时给用户的原因 + 能怎么做（原来是「平台 douyin 尚未完成真实开放平台接入」，

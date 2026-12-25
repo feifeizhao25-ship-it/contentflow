@@ -105,7 +105,7 @@ export function pickPlatformTitle(titles: readonly string[] | undefined, platfor
   }
   const cleaned = list.map((title) => cleanCandidateTitle(title)).filter(Boolean);
   if (!cleaned.length) return '';
-  const order = ['douyin', 'weixin', 'xhs', 'weibo', 'bilibili', 'zhihu', 'wechat_mp', 'toutiao', 'baijiahao'];
+  const order = ['douyin', 'weixin', 'xhs', 'weibo', 'bilibili', 'zhihu', 'wechat_mp', 'toutiao', 'baijiahao', 'kuaishou'];
   const index = Math.max(0, order.indexOf(platform));
   return cleaned[index % cleaned.length];
 }

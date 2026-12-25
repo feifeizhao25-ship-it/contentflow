@@ -25,6 +25,7 @@ const List<MapEntry<String, String>> kManualSchedulePlatforms = [
   MapEntry('zhihu', '知乎'),
   MapEntry('toutiao', '头条号'),
   MapEntry('baijiahao', '百家号'),
+  MapEntry('kuaishou', '快手'),
 ];
 
 String scheduleWhen(DateTime? time) {

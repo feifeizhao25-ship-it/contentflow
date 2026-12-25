@@ -15,10 +15,18 @@ function signedMedia(url: string | null | undefined, tenantId: string): string |
   return null;
 }
 
+function mediaAsset(url: string | null, filename: string, mimeType: string) {
+  if (!url) return null;
+  return { url, filename, mimeType };
+}
+
 function packFromKit(kit: {
+  platform?: string;
   title: string;
   body: string;
   coverUrl: string | null;
+  coverImageUrl?: string | null;
+  images?: Array<{ url?: string | null }>;
   aiGenerated: boolean;
   aiLabel: string | null;
   platformName: string;
@@ -28,12 +36,21 @@ function packFromKit(kit: {
   const videos = (kit.videos ?? [])
     .filter((item) => item.videoUrl && /^(https:|data:video\/|\/api\/v1\/video\/media\/)/i.test(item.videoUrl))
     .map((item) => ({ ...item, videoUrl: signedMedia(item.videoUrl, tenantId), posterUrl: signedMedia(item.posterUrl, tenantId) }));
+  const coverUrl = signedMedia(kit.coverImageUrl || kit.coverUrl, tenantId);
+  const images = (kit.images ?? [])
+    .map((item, index) => mediaAsset(signedMedia(item.url, tenantId), `配图-${index + 1}.png`, 'image/png'))
+    .filter((item): item is { url: string; filename: string; mimeType: string } => Boolean(item));
+  const firstVideo = videos.find((item) => item.videoUrl);
   return {
+    platform: kit.platform || '',
     platformName: kit.platformName,
     title: kit.title,
     body: kit.body,
     hashtags,
-    coverUrl: signedMedia(kit.coverUrl, tenantId),
+    coverUrl,
+    cover: mediaAsset(coverUrl, '封面.png', 'image/png'),
+    images,
+    video: firstVideo?.videoUrl ? mediaAsset(firstVideo.videoUrl, '视频.mp4', 'video/mp4') : null,
     aiLabel: kit.aiGenerated ? (kit.aiLabel || '【本内容由 AI 生成】') : null,
     videos,
   };

@@ -18,6 +18,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { buildCopyText, downloadLabelledCover, isManualPlatform, manualPlatformName, manualPublishUrl, type ManualKit } from '@/lib/manual-publish';
+import { buildExtensionHandoff, postHandoffToExtension } from '@/lib/extension-handoff';
 import { displayFailureReason, isFilterActive, publishFilterQuery, type PublishFilter } from '@/lib/publish-filter';
 import { formatCnDate, platformDisplay } from '@/lib/cn-display';
 import { titleLimitNote } from '@/lib/title-limit';
@@ -165,6 +166,26 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
             message.success(kit.aiGenerated ? '文案已复制（含「AI 生成」标识，请勿删除）' : '文案已复制');
         } catch (error) {
             message.error(safeErrorText(error, '复制失败，请稍后重试'));
+        }
+    };
+
+    const sendToHelper = async (task: PublishTask) => {
+        try {
+            const kit = await loadKit(task);
+            const payload = buildExtensionHandoff({
+                origin: window.location.origin,
+                platform: kit.platform || task.platform,
+                title: kit.title,
+                body: kit.body,
+                hashtags: kit.hashtags,
+                coverUrl: kit.coverImageUrl || kit.coverUrl,
+                images: kit.images,
+                videos: kit.videos,
+            });
+            postHandoffToExtension(payload);
+            message.success('素材已交给浏览器助手。请打开对应平台发布页，再点助手里的「填入当前发布页」。助手不会替你点击发布。');
+        } catch (error) {
+            message.error(safeErrorText(error, '交给浏览器助手失败，请稍后重试'));
         }
     };
 
@@ -359,6 +380,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制素材包</Button>
                                         <Button size="small" title="把标题、正文和封面收在一起，你自己到平台粘贴发布" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>发布材料</Button>
                                         {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
+                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void sendToHelper(task); }}>一键填入发布页</Button>
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
                                         <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); void openManualConfirm(task); }}>我已手动发布</Button>
                                     </>

@@ -2,7 +2,7 @@
  * 人工确认发布。
  *
  * 首发只有微信公众号可以走官方 freepublish，而且要已认证的企业主体。
- * 抖音、小红书、B站、视频号、微博、知乎都不接自动发布：复制素材后打开官方发布页，用户自己点发布。
+ * 抖音、小红书、B站、视频号、微博、知乎、快手都不接自动发布：复制素材后打开官方发布页，用户自己点发布。
  * 微博不接接口。不要宣传一次代发到全部平台。
  */
 import { canonicalPlatform } from '../../common/platform-canonical';
@@ -61,6 +61,12 @@ export const MANUAL_PLATFORMS: Record<string, { name: string; hosts: readonly st
     hosts: ['baijiahao.baidu.com'],
     publishUrl: 'https://baijiahao.baidu.com/',
     guide: '复制素材包后打开百家号后台，自己点发布，再回到这里记录状态。',
+  },
+  kuaishou: {
+    name: '快手',
+    hosts: ['kuaishou.com', 'kuaishou.cn', 'gifshow.com', 'chenzhongtech.com'],
+    publishUrl: 'https://cp.kuaishou.com/',
+    guide: '复制素材包后打开快手创作者服务平台，自己点发布，再回到这里记录状态。',
   },
 };
 

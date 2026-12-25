@@ -43,6 +43,7 @@ export const PLATFORM_IMAGE_SPECS: PlatformImageSpec[] = [
   { id: 'zhihu', aliases: ['zhihu'], name: '知乎', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版题图，克制清楚', fill: '#174E7A', paper: '#F5F8FB' },
   { id: 'toutiao', aliases: ['toutiao', 'jinritoutiao'], name: '头条号', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版资讯封面，标题区留白', fill: '#C0392B', paper: '#FDF6F4' },
   { id: 'baijiahao', aliases: ['baijiahao', 'baijia'], name: '百家号', aspectRatio: '16:9', width: 1280, height: 720, size: '1280x720', style: '横版封面，主题清楚', fill: '#2C5F8A', paper: '#F4F8FB' },
+  { id: 'kuaishou', aliases: ['kuaishou'], name: '快手', aspectRatio: '9:16', width: 720, height: 1280, size: '720x1280', style: '竖版封面，口播场景，主体清楚', fill: '#FF6600', paper: '#FFF6EE' },
 ];
 
 export interface PlatformImage {
