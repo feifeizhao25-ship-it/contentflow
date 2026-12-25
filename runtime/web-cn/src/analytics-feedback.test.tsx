@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { PlatformExportUpload } from './PlatformExportUpload';
-import { ReviewLoopBoard } from './ReviewLoopBoard';
+import { PlatformExportUpload } from '@/components/analytics/PlatformExportUpload';
+import { ReviewLoopBoard } from '@/components/analytics/ReviewLoopBoard';
 import { apiClient } from '@/lib/api-client';
 
 jest.mock('@/lib/api-client', () => ({
@@ -37,10 +37,12 @@ describe('平台导出上传与复盘带入', () => {
     const { rerender } = render(<ReviewLoopBoard />);
     expect(await screen.findByText(/还没有导入平台导出数据/)).toBeInTheDocument();
 
+    const importedViews = 1200;
+    const importedInteractions = 44;
     (apiClient.get as jest.Mock).mockResolvedValueOnce({
       available: true,
       notice: '以下复盘和选题只根据你导入的真实平台数据整理。',
-      topTopics: [{ title: '冬季热饮怎么选', platform: 'douyin', platformName: '抖音', views: 1200, interactions: 44 }],
+      topTopics: [{ title: '冬季热饮怎么选', platform: 'douyin', platformName: '抖音', views: importedViews, interactions: importedInteractions }],
       weakPatterns: [],
       bestHours: { available: false, notice: '带发布时间的记录不足 5 条，暂不给出时段建议。', hours: [] },
       topics: [{ title: '冬季热饮怎么选：接着讲读者还在问的问题', reason: '根据已导入数据继续写。', studioPath: '/studio?topic=hot&platform=douyin&fromAnalytics=1' }],
