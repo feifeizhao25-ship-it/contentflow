@@ -12,6 +12,7 @@ import { AiAllowanceService } from './ai-allowance.service';
 import { AIService } from './ai.service';
 import { AI_HOLD_TOKENS } from './ai-holds';
 import { labelAiGeneratedText } from '../../common/ai-content-label';
+import { sanitizeDomesticPlainMath } from './plain-math';
 import { scoreTitles } from './title-scores';
 import { matchPlatformImage } from './platform-images';
 import { ComplianceService } from './compliance.service';
@@ -103,12 +104,15 @@ export class ContentPackController {
             idempotencyKey: normalizeIdempotencyKey(body?.requestId),
             run: async () => {
                 const result = await this.ai!.generateText({
-                    prompt: `只改写下面这一段，用于${platform}。${toneLine}。${limitLine}不要新增事实、数字或人物。只输出正文。\n${text}`,
+                    prompt: process.env.MARKET_REGION === 'global'
+                      ? `只改写下面这一段，用于${platform}。${toneLine}。${limitLine}不要新增事实、数字或人物。只输出正文。\n${text}`
+                      : `只改写下面这一段，用于${platform}。${toneLine}。${limitLine}不要新增事实、数字或人物。严禁输出原生 LaTeX 数学语法，公式请改用 ≥、≤、×、÷、≠ 等纯文本符号。只输出正文。\n${text}`,
                     maxTokens: 800,
                     temperature: 0.3,
                     route: 'bulk',
                 });
-                const content = labelAiGeneratedText(String(result.content ?? '').trim());
+                const raw = String(result.content ?? '').trim();
+                const content = labelAiGeneratedText(process.env.MARKET_REGION === 'global' ? raw : sanitizeDomesticPlainMath(raw));
                 if (!content) throw new BadRequestException('没有返回可用正文');
                 const chargedTokens = result.usage?.total_tokens ?? 0;
                 return {

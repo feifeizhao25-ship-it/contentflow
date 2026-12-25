@@ -12,8 +12,11 @@ import {
   isIndustryPackId,
   matchLexicon,
   parseArchiveBound,
+  purgeCustomWordResidue,
+  restoreProtectedAbsoluteTerms,
   rewriteWithLexicon,
 } from './industry-packs';
+import { sanitizeDomesticPlainMath } from '../ai/plain-math';
 
 @Injectable()
 export class ComplianceCenterService {
@@ -109,8 +112,22 @@ export class ComplianceCenterService {
     return { packId: lexicon.packId, lexiconHits: hits };
   }
 
-  private async rewriteNaturally(tenantId: string, text: string, hits: ReturnType<typeof matchLexicon>): Promise<{ rewritten: string; engine: 'deepseek' | 'rules' }> {
-    const fallback = hits.length ? rewriteWithLexicon(text, hits) : text;
+  private polishRewrite(original: string, rewritten: string, hits: ReturnType<typeof matchLexicon>, packId: string): string {
+    let next = restoreProtectedAbsoluteTerms(original, rewritten);
+    next = sanitizeDomesticPlainMath(next);
+    const custom = hits.filter((hit) => hit.source === 'custom').map((hit) => ({ word: hit.word, category: hit.category, replacement: hit.replacement }));
+    const leftover = matchLexicon(next, packId, custom);
+    if (leftover.length) next = rewriteWithLexicon(next, leftover);
+    next = purgeCustomWordResidue(next, hits);
+    next = restoreProtectedAbsoluteTerms(original, next);
+    if (hits.some((hit) => hit.source === 'custom' && next.includes(hit.word))) {
+      next = purgeCustomWordResidue(rewriteWithLexicon(original, hits), hits);
+    }
+    return next;
+  }
+
+  private async rewriteNaturally(tenantId: string, text: string, hits: ReturnType<typeof matchLexicon>, packId: string): Promise<{ rewritten: string; engine: 'deepseek' | 'rules' }> {
+    const fallback = hits.length ? this.polishRewrite(text, rewriteWithLexicon(text, hits), hits, packId) : text;
     if (!hits.length || !this.ai || !textRewriteConfigured(process.env)) return { rewritten: fallback, engine: 'rules' };
     try {
       const generated = await this.ai.generateText({
@@ -122,9 +139,7 @@ export class ComplianceCenterService {
       await recordTextCostSafe(this.prisma, tenantId, generated, 'compliance_rewrite');
       const rewritten = String(generated.content ?? '').trim();
       if (!rewritten) return { rewritten: fallback, engine: 'rules' };
-      const leftover = matchLexicon(rewritten, 'general', hits.filter((hit) => hit.source === 'custom').map((hit) => ({ word: hit.word, category: hit.category, replacement: hit.replacement })));
-      if (leftover.length) return { rewritten: rewriteWithLexicon(rewritten, leftover), engine: 'deepseek' };
-      return { rewritten, engine: 'deepseek' };
+      return { rewritten: this.polishRewrite(text, rewritten, hits, packId), engine: 'deepseek' };
     } catch {
       return { rewritten: fallback, engine: 'rules' };
     }
@@ -135,7 +150,7 @@ export class ComplianceCenterService {
     if (!text.trim()) throw new BadRequestException('请输入要改写的正文');
     const lexicon = await this.lexiconFor(tenantId);
     const hits = matchLexicon(text, lexicon.packId, lexicon.custom);
-    const { rewritten, engine } = await this.rewriteNaturally(tenantId, text, hits);
+    const { rewritten, engine } = await this.rewriteNaturally(tenantId, text, hits, lexicon.packId);
     return {
       original: text,
       rewritten,

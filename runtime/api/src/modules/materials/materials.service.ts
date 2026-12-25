@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { materialsFromContents } from '../ai/platform-images';
-import { inspectMaterialBuffer, storeMaterialFile } from './material-store';
+import { deleteLocalMaterialFile, inspectMaterialBuffer, localMaterialFileName, storeMaterialFile } from './material-store';
 import { needsPersist, persistGeneratedVideo, safeMediaHost } from '../video/video-persist';
 
 @Injectable()
@@ -55,6 +55,27 @@ export class MaterialsService {
     } catch {
       return persisted;
     }
+  }
+
+  async getOne(tenantId: string, id: string) {
+    const row = await this.prisma.material.findFirst({ where: { id, tenant_id: tenantId } });
+    if (!row) throw new NotFoundException('素材不存在或已经删除');
+    return row;
+  }
+
+  async remove(tenantId: string, id: string) {
+    const row = await this.prisma.material.findFirst({ where: { id, tenant_id: tenantId } });
+    if (!row) throw new NotFoundException('素材不存在或已经删除');
+    await this.prisma.material.delete({ where: { id: row.id } });
+    const file = localMaterialFileName(String(row.file_url ?? ''));
+    if (file) {
+      const stillUsed = await this.prisma.material.findFirst({
+        where: { file_url: { contains: `/materials/file/${file}` } },
+        select: { id: true },
+      });
+      if (!stillUsed) await deleteLocalMaterialFile(file);
+    }
+    return { deleted: true, id: row.id };
   }
 
   async upload(tenantId: string, userId: string, input: { buffer?: Buffer; name?: string; mimeType?: string }) {

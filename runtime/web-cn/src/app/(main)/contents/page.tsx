@@ -457,7 +457,12 @@ function ContentsContent() {
             dataIndex: 'title',
             key: 'title',
             width: 220,
-            render: (text) => <Text strong className="line-clamp-2 break-words">{text || '未命名内容'}</Text>,
+            render: (text, record: any) => (
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                    <Text strong className="line-clamp-2 break-words">{text || '未命名内容'}</Text>
+                    {record.body ? <SpeakButton compact text={readableMarkdown(String(record.body))} /> : null}
+                </div>
+            ),
         },
         {
             title: '类型',
@@ -561,7 +566,7 @@ function ContentsContent() {
                     {record.body ? (
                         <div className="mt-3 space-y-2">
                             <p className="line-clamp-3 text-sm leading-6 text-zinc-600">{readableMarkdown(String(record.body))}</p>
-                            <div className="flex justify-end"><SpeakButton text={readableMarkdown(String(record.body))} /></div>
+                            <div className="flex justify-end"><SpeakButton compact text={readableMarkdown(String(record.body))} /></div>
                         </div>
                     ) : null}
                 </div>
@@ -913,7 +918,7 @@ function ContentsContent() {
                             {previewFor.source === 'ai' && <div className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white">AI 生成</div>}
                         </div>
                     )}
-                    <VoiceReadout speak={previewFor?.body ? <SpeakButton text={readableMarkdown(String(previewFor.body))} /> : <span />}>
+                    <VoiceReadout speak={previewFor?.body ? <SpeakButton compact text={readableMarkdown(String(previewFor.body))} /> : <span />}>
                         <div className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700">
                             {previewFor?.body ? readableMarkdown(String(previewFor.body)) : '这条内容还没有正文'}
                         </div>
