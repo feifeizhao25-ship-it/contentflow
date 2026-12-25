@@ -4,9 +4,10 @@ name: Play probe (ContentFlow)
 # 'sh -c' invocation, so no variable or shell option survives from one
 # line to the next. The emulator script below is therefore a single line
 # (bash probe.sh); probe.sh and probe.py are written by a normal run step.
-# Input rule learned in probe round 2: adb input text only needs spaces
-# as %s; do NOT percent-encode + @ !. Dismiss the soft keyboard (Back)
-# before tapping the next field, or the field is covered by the keyboard.
+# Lessons from probe round 3 (run #5): Pixel Launcher ANR blocked the
+# whole run; NEVER use Back to dismiss the keyboard on a root page
+# (Back exits the app). Use the Gboard hide key (112,1860) instead and
+# verify the foreground app before every critical step.
 
 on:
   workflow_dispatch:
@@ -58,14 +59,20 @@ jobs:
           adb shell wm size || true
           mkdir -p probe
           adb shell monkey -p com.contentflow.global.contentflow_mobile -c android.intent.category.LAUNCHER 1 || true
-          sleep 10
+          sleep 12
           python3 probe.py || true
           ls -l probe || true
           SHEOF
           cat > probe.py <<'PYEOF'
           import subprocess, time, os
+          PKG = "com.contentflow.global.contentflow_mobile"
           def run(*a):
               subprocess.run(list(a), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          def out(*a):
+              try:
+                  return subprocess.check_output(list(a), text=True, stderr=subprocess.DEVNULL)
+              except Exception:
+                  return ""
           def shot(name):
               with open(f"probe/{name}.png", "wb") as f:
                   subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
@@ -75,23 +82,46 @@ jobs:
           def typ(s):
               esc = s.replace('%', '%25').replace(' ', '%s')
               run("adb", "shell", "input", "text", esc); time.sleep(1)
-          def back():
-              run("adb", "shell", "input", "keyevent", "4"); time.sleep(2)
-          def swipe():
-              run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300"); time.sleep(2)
-          shot("01-launch")
+          def dismiss_kb():
+              tap(112, 1860)
+          def focus():
+              f = out("adb", "shell", "dumpsys", "window", "windows")
+              for line in f.splitlines():
+                  if "mCurrentFocus" in line:
+                      print("focus:", line.strip(), flush=True); return line
+              print("focus: unknown", flush=True); return ""
+          def anr_check():
+              d = out("adb", "shell", "dumpsys", "window", "windows")
+              if "Not Responding" in d or "isn't responding" in d:
+                  print("ANR dialog detected, tapping Wait", flush=True)
+                  tap(540, 1105); time.sleep(5)
+          def ensure_app():
+              anr_check()
+              f = focus()
+              if PKG not in f:
+                  print("app not in foreground, relaunching", flush=True)
+                  run("adb", "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+                  time.sleep(8)
+                  anr_check()
+          shot("01-launch"); time.sleep(3); shot("01b-loaded")
+          ensure_app()
           tap(540, 1064); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
-          back(); tap(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
-          back(); tap(540, 1594); time.sleep(6); shot("04-after-signin")
+          dismiss_kb(); ensure_app()
+          tap(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
+          dismiss_kb(); ensure_app()
+          tap(540, 1594); time.sleep(8); shot("04-after-signin")
+          tap(540, 1594); time.sleep(6); shot("04b-retry-signin")
+          ensure_app()
           for j, x in enumerate([108, 324, 540, 756, 972]):
               tap(x, 1810); shot(f"05-nav-{j+1}")
           tap(540, 900); shot("06-card-tap")
-          back(); shot("07-after-back")
+          tap(112, 1860); shot("07-after-back")
+          swipe = lambda: (run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300"), time.sleep(2))
           swipe(); shot("08-scrolled")
           tap(945, 300); shot("09-top-right")
           tap(540, 1650); shot("10-fab")
           tap(540, 700); typ("Winter wellness tips"); shot("11-topic-typed")
-          back(); tap(540, 1500); time.sleep(8); shot("12-after-generate")
+          dismiss_kb(); tap(540, 1500); time.sleep(8); shot("12-after-generate")
           PYEOF
           chmod +x probe.sh
           ls -l probe.sh probe.py
@@ -105,6 +135,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          force-avd-creation: true
           disable-linux-hw-accel: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
