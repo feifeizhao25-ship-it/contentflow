@@ -108,6 +108,24 @@ export class AnalyticsController {
     return this.analyticsService.nextTopics(req.user.tenantId);
   }
 
+  @Post('next-topics/deep')
+  @ApiOperation({ summary: '用户主动要求时，才用模型整理更深的选题策略' })
+  nextTopicsDeep(@Request() req: any) {
+    return this.analyticsService.nextTopicsDeep(req.user.tenantId);
+  }
+
+  @Get('review-loop')
+  @ApiOperation({ summary: '导入后的数据复盘：高表现、弱表现、时段与下一篇选题' })
+  reviewLoop(@Request() req: any) {
+    return this.analyticsService.reviewLoop(req.user.tenantId);
+  }
+
+  @Post('exports/import')
+  @ApiOperation({ summary: '上传平台后台导出的 csv / xls / xlsx 并自动识别平台与表头' })
+  importExport(@Request() req: any, @Body() body: { filename?: string; contentBase64?: string; platformHint?: string }) {
+    return this.analyticsService.importPlatformExport(req.user.tenantId, body ?? {}, req.user.sub);
+  }
+
   @Get('dashboard')
   @ApiOperation({ summary: '获取数据看板' })
   async getDashboard(@Request() req: any, @Query('start') start?: string, @Query('end') end?: string) {

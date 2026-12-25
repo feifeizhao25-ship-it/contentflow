@@ -80,7 +80,12 @@ export function RoiBoard() {
       {topics && !topics.available ? <p className="text-sm text-zinc-600">{topics.notice}</p> : null}
       {topics?.available ? (
         <ul className="text-sm space-y-1">
-          {topics.topics.map((item: any) => <li key={item.title}>{item.title}：{item.reason}</li>)}
+          {topics.topics.map((item: any) => (
+            <li key={item.title}>
+              {item.title}：{item.reason}
+              {item.studioPath ? <> · <a className="underline" href={item.studioPath}>一键带入创作页</a></> : null}
+            </li>
+          ))}
         </ul>
       ) : null}
       <fieldset className="rounded-xl border border-zinc-200 p-3 space-y-2">

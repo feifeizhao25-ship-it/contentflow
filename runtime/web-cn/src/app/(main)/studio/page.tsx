@@ -52,6 +52,7 @@ const PLATFORMS = [
   { id: 'weibo', name: '微博', color: '#ff8200', icon: '📣' },
   { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '🎓' },
   { id: 'toutiao', name: '头条号', color: '#f04142', icon: '📰' },
+  { id: 'kuaishou', name: '快手', color: '#ff4906', icon: '⚡' },
   { id: 'baijiahao', name: '百家号', color: '#2932e1', icon: '📘' },
 ];
 
@@ -169,9 +170,14 @@ function StudioContent() {
   useEffect(() => {
     const preset = searchParams.get('topic');
     if (preset && !searchParams.get('contentId')) setTopic(preset.slice(0, 200));
+    const platform = searchParams.get('platform');
+    if (platform && !searchParams.get('contentId')) setSelectedPlatforms([platform]);
   }, [searchParams]);
 
   const nativeHint = searchParams.get('native') === '1';
+  const analyticsHint = searchParams.get('fromAnalytics') === '1';
+  const analyticsPerf = searchParams.get('perf') || '';
+  const analyticsPlatform = searchParams.get('platform') || '';
 
   useEffect(() => {
     const contentId = searchParams.get('contentId');
@@ -482,7 +488,7 @@ function StudioContent() {
       }
       const owner = { userId: current.profile.id, tenantId: current.profile.tenant_id };
       setDraftOwner(owner);
-      if (!searchParams.get('contentId')) {
+      if (!searchParams.get('contentId') && !searchParams.get('topic')) {
         const draft = readStudioDraft(owner.userId, owner.tenantId);
         if (draft) {
           setTopic(draft.topic);
@@ -591,6 +597,7 @@ function StudioContent() {
             />
           </VoiceField>
           {nativeHint ? <p className="mt-2 text-sm text-zinc-600">已带入手动录入的选题。生成内容包后，请用「一键去 AI 味重写」再人工确认发布。</p> : null}
+          {analyticsHint ? <p className="mt-2 text-sm text-zinc-600">已从数据复盘带入选题{analyticsPlatform ? `，目标平台已预选` : ''}。{analyticsPerf ? `历史表现：${analyticsPerf}` : '下面数字来自你导入的真实平台数据。'} 打开本页不会自动生成。</p> : null}
           <div className="mt-4 space-y-3">
             <div>
               <div className="text-xs text-zinc-700 mb-2">选择平台</div>

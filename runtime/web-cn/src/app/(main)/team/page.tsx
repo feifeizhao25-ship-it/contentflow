@@ -18,6 +18,7 @@ import { apiErrorText } from '@/lib/api-error';
 import { formatCnDate } from '@/lib/cn-display';
 import { inviteRequestBody, inviteRoleError, inviteSeatFull } from '@/lib/team-invite-form';
 import { copyTextOrThrow } from '@/lib/copy-text';
+import { TeamOpsDashboard } from '@/components/team/TeamOpsDashboard';
 
 const ACTIVITY_LABELS: Record<string, string> = {
     'team.member_removed': '移除了成员',
@@ -61,7 +62,7 @@ interface TeamMember {
 function TeamContent() {
     const searchParams = useSearchParams();
     // Map 'approvals' -> 'activity' tab, others default to 'members'
-    const initialTab = TAB_MAP[searchParams.get('tab') || ''] || 'members';
+    const initialTab = TAB_MAP[searchParams.get('tab') || ''] || searchParams.get('tab') || 'members';
     const [activeTab, setActiveTab] = useState(initialTab);
     const [members, setMembers] = useState<TeamMember[]>([]);
     const [loading, setLoading] = useState(false);
@@ -394,6 +395,11 @@ function TeamContent() {
             ),
         },
         {
+            key: 'ops',
+            label: '运营看板',
+            children: <TeamOpsDashboard />,
+        },
+        {
             key: 'activity',
             label: '活动日志',
             children: (
@@ -430,9 +436,9 @@ function TeamContent() {
     ];
 
     return (
-        <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-                <h1 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>团队协作</h1>
+        <div className="min-w-0 overflow-x-hidden">
+            <div className="mb-6 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <h1 className="m-0 text-2xl font-semibold">团队协作</h1>
             </div>
 
             <Card>

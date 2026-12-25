@@ -25,6 +25,12 @@ import { engagementTakeaway, type EngagementSample } from './engagement-takeaway
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { wechatStatsConfigured } from '../publish/wechat-mp-stats';
 import { engagementCsvTemplateNotice } from './csv-template';
+import { readExportTables } from './export-table';
+import { dedupeKey, mapSheetRows, pickBestSheet, platformDisplayName } from './export-mapping';
+import { buildReviewLoop, type ReviewRecord } from './review-loop';
+
+const EXPORT_MAX_BYTES = 8 * 1024 * 1024;
+const EXPORT_EXT = /\.(csv|xlsx|xls)$/i;
 
 @Injectable()
 export class AnalyticsService {
@@ -436,6 +442,147 @@ export class AnalyticsService {
     };
   }
 
+  private async importedExportRows(tenantId: string): Promise<Array<{
+    id: string; platform: string; title: string; views: number; likes: number; comments: number; saves: number; shares: number; published_at: Date | null;
+  }>> {
+    const findMany = (this.prisma as any).platformExportRecord?.findMany;
+    if (!findMany) return [];
+    try {
+      return await findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { updated_at: 'desc' },
+        take: 2000,
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async reviewLoop(tenantId: string) {
+    const [stats, exports] = await Promise.all([
+      this.prisma.contentStats.findMany({
+        where: { source: { in: ['user', 'wechat_mp'] }, publish_task: { tenant_id: tenantId } },
+        include: { publish_task: { include: { content: { select: { title: true } }, platform_content: { select: { platform: true } } } } },
+        take: 500,
+      }).catch(() => []),
+      this.importedExportRows(tenantId),
+    ]);
+    const records: ReviewRecord[] = [
+      ...exports.map((row: { title: string; platform: string; views: number; likes: number; comments: number; saves: number; shares: number; published_at: Date | null }) => ({
+        title: row.title,
+        platform: row.platform,
+        views: row.views,
+        likes: row.likes,
+        comments: row.comments,
+        saves: row.saves,
+        shares: row.shares,
+        publishedAt: row.published_at,
+      })),
+      ...stats.map((row: any) => ({
+        title: row.publish_task?.content?.title || '未命名内容',
+        platform: row.publish_task?.platform_content?.platform || 'generic',
+        views: row.views,
+        likes: row.likes,
+        comments: row.comments,
+        saves: row.saves,
+        shares: row.shares,
+        publishedAt: row.publish_task?.completed_at || row.recorded_at || row.stat_time || null,
+      })),
+    ];
+    return buildReviewLoop(records);
+  }
+
+  async importPlatformExport(
+    tenantId: string,
+    input: { filename?: string; contentBase64?: string; platformHint?: string },
+    userId?: string,
+  ) {
+    const filename = String(input?.filename ?? '').trim();
+    if (!filename || !EXPORT_EXT.test(filename)) {
+      throw new BadRequestException('请上传 csv、xls 或 xlsx 文件');
+    }
+    const raw = String(input?.contentBase64 ?? '').replace(/^data:[^;]+;base64,/, '').trim();
+    if (!raw) throw new BadRequestException('没有读到文件内容，请重新选择后再上传');
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(raw, 'base64');
+    } catch {
+      throw new BadRequestException('文件内容无法读取，请重新选择后再上传');
+    }
+    if (!buffer.length) throw new BadRequestException('文件是空的，请重新导出后再上传');
+    if (buffer.length > EXPORT_MAX_BYTES) throw new BadRequestException('文件超过 8MB，请拆分后再上传');
+
+    let tables;
+    try {
+      tables = readExportTables(filename, buffer);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : '无法读取这份表格');
+    }
+    const sheet = pickBestSheet(tables.sheets);
+    if (!sheet.rows.length) throw new BadRequestException('表格里没有可导入的数据行');
+    const mapped = mapSheetRows(sheet, filename, input.platformHint);
+    if (!mapped.rows.length && mapped.skipped.length) {
+      throw new BadRequestException(mapped.skipped[0]?.reason || '没有识别到可导入的作品数据');
+    }
+    if (!mapped.rows.length) throw new BadRequestException('没有识别到可导入的作品数据');
+
+    const store = (this.prisma as any).platformExportRecord;
+    if (!store?.findUnique || !store?.create) throw new BadRequestException('导入存储尚未就绪，请稍后重试');
+
+    let created = 0;
+    let updated = 0;
+    const skipped = [...mapped.skipped];
+    for (const row of mapped.rows) {
+      const key = dedupeKey(row);
+      try {
+        const existing = await store.findUnique({
+          where: { tenant_id_platform_dedupe_key: { tenant_id: tenantId, platform: row.platform, dedupe_key: key } },
+        });
+        const payload = {
+          imported_by: userId || null,
+          external_id: row.externalId,
+          title: row.title,
+          title_normalized: row.titleNormalized,
+          published_at: row.publishedAt,
+          published_day: row.publishedDay,
+          views: row.views,
+          likes: row.likes,
+          comments: row.comments,
+          shares: row.shares,
+          saves: row.saves,
+          completion_rate: row.completionRate,
+          avg_play_seconds: row.avgPlaySeconds,
+          source_filename: filename,
+          extra_metrics: {},
+        };
+        if (existing) {
+          await store.update({ where: { id: existing.id }, data: payload });
+          updated += 1;
+        } else {
+          await store.create({
+            data: { tenant_id: tenantId, platform: row.platform, dedupe_key: key, ...payload },
+          });
+          created += 1;
+        }
+      } catch {
+        skipped.push({ line: 0, reason: `「${row.title}」没有写入成功` });
+      }
+    }
+
+    const review = await this.reviewLoop(tenantId);
+    const platformName = mapped.platformName || platformDisplayName(mapped.platform);
+    return {
+      platform: mapped.platform,
+      platformName,
+      encoding: tables.encoding || (tables.kind === 'csv' ? 'utf-8' : tables.kind),
+      created,
+      updated,
+      skipped,
+      notice: `识别平台：${platformName}。新增 ${created} 条，更新或去重 ${updated} 条，跳过 ${skipped.length} 行。`,
+      review,
+    };
+  }
+
   async roiBoard(tenantId: string) {
     const rows = await this.prisma.contentStats.findMany({
       where: { source: { in: ['user', 'wechat_mp'] }, publish_task: { tenant_id: tenantId } },
@@ -443,10 +590,11 @@ export class AnalyticsService {
       orderBy: { recorded_at: 'desc' },
       take: 500,
     });
-    if (!rows.length) {
+    const exports = await this.importedExportRows(tenantId);
+    if (!rows.length && !exports.length) {
       return {
         available: false,
-        notice: '还没有回填的平台数据。请先在发布记录里填写作品链接，再录入或导入阅读、点赞等真实指标。',
+        notice: '还没有回填或导入的平台数据。请上传各平台后台导出的表格，或在发布记录里填写真实阅读、点赞等指标。',
         platforms: [],
         ranking: [],
         hours: [],
@@ -463,6 +611,16 @@ export class AnalyticsService {
     const uniqueRows = [...latestByTask.values()];
     const byPlatform = new Map<string, { platform: string; platformName: string; views: number; likes: number; comments: number; saves: number; shares: number; followers: number; posts: number; engagementRate: number }>();
     const byContent = new Map<string, { contentId: string; title: string; views: number; likes: number; platforms: string[]; platformNames: string[] }>();
+    const rememberContent = (contentId: string, title: string, platform: string, views: number, likes: number) => {
+      const content = byContent.get(contentId) ?? { contentId, title, views: 0, likes: 0, platforms: [] as string[], platformNames: [] as string[] };
+      content.views += views;
+      content.likes += likes;
+      if (!content.platforms.includes(platform)) {
+        content.platforms.push(platform);
+        content.platformNames.push(platformLabelZh(platform));
+      }
+      byContent.set(contentId, content);
+    };
     const hours = new Map<number, { hour: number; views: number; posts: number }>();
     for (const row of uniqueRows) {
       const platform = canonicalPlatform(row.publish_task.platform_content?.platform) || row.publish_task.platform_content?.platform || '未标明平台';
@@ -475,21 +633,32 @@ export class AnalyticsService {
       current.followers += row.followers_gained;
       current.posts += 1;
       byPlatform.set(platform, current);
-      const contentId = row.publish_task.content.id;
-      const content = byContent.get(contentId) ?? { contentId, title: row.publish_task.content.title || '未命名内容', views: 0, likes: 0, platforms: [], platformNames: [] };
-      content.views += row.views;
-      content.likes += row.likes;
-      if (!content.platforms.includes(platform)) {
-        content.platforms.push(platform);
-        content.platformNames.push(platformLabelZh(platform));
-      }
-      byContent.set(contentId, content);
+      rememberContent(row.publish_task.content.id, row.publish_task.content.title || '未命名内容', platform, row.views, row.likes);
       const stamp = row.recorded_at || row.publish_task.completed_at || row.stat_time;
       const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' }).format(stamp));
       const bucket = hours.get(hour) ?? { hour, views: 0, posts: 0 };
       bucket.views += row.views;
       bucket.posts += 1;
       hours.set(hour, bucket);
+    }
+    for (const row of exports) {
+      const platform = canonicalPlatform(row.platform) || row.platform || '未标明平台';
+      const current = byPlatform.get(platform) ?? { platform, platformName: platformLabelZh(platform), views: 0, likes: 0, comments: 0, saves: 0, shares: 0, followers: 0, posts: 0, engagementRate: 0 };
+      current.views += row.views;
+      current.likes += row.likes;
+      current.comments += row.comments;
+      current.saves += row.saves;
+      current.shares += row.shares;
+      current.posts += 1;
+      byPlatform.set(platform, current);
+      rememberContent(`export:${row.id}`, row.title || '未命名内容', platform, row.views, row.likes);
+      if (row.published_at) {
+        const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', hour: 'numeric', hourCycle: 'h23' }).format(row.published_at));
+        const bucket = hours.get(hour) ?? { hour, views: 0, posts: 0 };
+        bucket.views += row.views;
+        bucket.posts += 1;
+        hours.set(hour, bucket);
+      }
     }
     const platforms = [...byPlatform.values()]
       .map((row) => ({
@@ -508,21 +677,31 @@ export class AnalyticsService {
   }
 
   async nextTopics(tenantId: string) {
-    const board = await this.roiBoard(tenantId);
-    if (!board.available) {
-      return { available: false, notice: board.notice, topics: [] as Array<{ title: string; reason: string }> };
+    const review = await this.reviewLoop(tenantId);
+    if (!review.available) {
+      return { available: false, notice: review.notice, topics: [] as Array<{ title: string; reason: string }>, engine: 'data' };
     }
-    const fallback = board.ranking.slice(0, 3).map((item, index) => ({
-      title: `${item.title}的后续选题 ${index + 1}`,
-      reason: `根据已回填数据，这篇在 ${(item.platformNames || item.platforms.map(platformLabelZh)).join('、') || '已发布平台'} 的阅读或播放合计 ${item.views}，可围绕同一问题做下一篇。`,
-    }));
+    return {
+      available: true,
+      notice: '选题建议只根据已导入或已回填的真实数据整理，打开页面不会调用模型。',
+      topics: review.topics,
+      engine: 'data',
+      review,
+    };
+  }
+
+  async nextTopicsDeep(tenantId: string) {
+    const review = await this.reviewLoop(tenantId);
+    if (!review.available) {
+      return { available: false, notice: review.notice, topics: [] as Array<{ title: string; reason: string }> };
+    }
     if (this.ai && textRewriteConfigured(process.env)) {
       try {
         const generated = await this.ai.generateText({
           prompt: [
             '根据下面真实回流数据，给出 3 条具体可执行的中文下一篇选题建议。',
             '不要编造播放、涨粉或未出现的平台。只输出 JSON：{"topics":[{"title":"...","reason":"..."}]}',
-            JSON.stringify({ platforms: board.platforms, ranking: board.ranking.slice(0, 8) }),
+            JSON.stringify({ topTopics: review.topTopics, weakPatterns: review.weakPatterns }),
           ].join('\n'),
           maxTokens: 800,
           temperature: 0.4,
@@ -537,12 +716,12 @@ export class AnalyticsService {
           ? parsed.topics.map((item: any) => ({ title: String(item?.title ?? '').trim(), reason: String(item?.reason ?? '').trim() })).filter((item: { title: string; reason: string }) => item.title && item.reason).slice(0, 3)
           : [];
         if (topics.length) {
-          return { available: true, notice: '选题建议根据已回填的真实数据由模型整理，不会编造播放或涨粉。', topics, engine: 'deepseek' };
+          return { available: true, notice: '深度策略根据已导入的真实数据由模型整理，不会编造播放或涨粉。', topics, engine: 'deepseek' };
         }
       } catch {
         /* 模型不可用时回退到规则建议 */
       }
     }
-    return { available: true, notice: '选题建议只根据已回填的真实数据整理，不会编造播放或涨粉。', topics: fallback, engine: 'fallback' };
+    return { available: true, notice: '深度策略暂时不可用，下面仍是根据真实数据整理的选题。', topics: review.topics, engine: 'data' };
   }
 }

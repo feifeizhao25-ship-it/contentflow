@@ -8,6 +8,8 @@ import { safeErrorText } from '@/lib/api-error';
 import { parseAnalyticsOverview, type AnalyticsOverview } from '@/lib/page-data';
 import { AiUsage, EngagementPlaceholder, FailureReasons, PublishStats, UserEngagement } from '@/components/analytics/OwnDataOverview';
 import { RoiBoard } from '@/components/analytics/RoiBoard';
+import { PlatformExportUpload } from '@/components/analytics/PlatformExportUpload';
+import { ReviewLoopBoard } from '@/components/analytics/ReviewLoopBoard';
 
 /**
  * 数据分析：只用自有数据（发布任务、内容、AI 生成记录），时间按北京时间。
@@ -58,6 +60,7 @@ export default function AnalyticsPage() {
     const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
     const [range, setRange] = useState<'week' | 'month'>('week');
     const [downloadError, setDownloadError] = useState('');
+    const [importTick, setImportTick] = useState(0);
 
     const saveReport = async (event: React.MouseEvent<HTMLAnchorElement>, path: string, filename: string) => {
         event.preventDefault();
@@ -184,6 +187,8 @@ export default function AnalyticsPage() {
                     </div>
                     <EngagementPlaceholder engagement={overview.engagement} />
                     <UserEngagement data={overview.userEngagement} />
+                    <PlatformExportUpload onImported={() => setImportTick((value) => value + 1)} />
+                    <ReviewLoopBoard refreshKey={importTick} />
                     <RoiBoard />
                     <GrowthGoalForm />
                     <PublishTimeHint />
