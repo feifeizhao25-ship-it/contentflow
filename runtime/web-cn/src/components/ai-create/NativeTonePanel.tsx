@@ -106,8 +106,8 @@ export function NativeTonePanel({
             label: item.platformName,
             children: (
               <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium">{item.title}</p>
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <p className="min-w-0 flex-1 break-words font-medium">{item.title}</p>
                   <SpeakButton compact text={`${item.title}\n${item.body}`} />
                 </div>
                 <pre className="whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 text-sm">{item.body}</pre>

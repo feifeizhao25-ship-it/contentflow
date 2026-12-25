@@ -73,5 +73,20 @@ check('发布中心筛选栏：手机上分行（搜索、日期整行，平台 
   assert.equal((bar.match(/className="w-full sm:w-auto"/g) || []).length, 2, '两个操作按钮手机上各占一半');
 });
 
+check('朗读按钮：紧凑标签单行不换行，卡片标题可收缩以免 390 宽横向溢出', () => {
+  const voice = read('components/voice/VoiceControls.tsx');
+  assert.match(voice, /whitespace-nowrap rounded-full border px-2\.5/, '紧凑朗读按钮必须 nowrap 且按内容定宽');
+  assert.match(voice, /w-auto min-w-9 shrink-0/);
+  assert.match(voice, /inline-flex max-w-full shrink-0 flex-col items-end/);
+  assert.match(voice, /<span className="whitespace-nowrap text-xs font-medium leading-none">\{playing \? '停止' : '朗读'\}<\/span>/);
+  assert.doesNotMatch(voice, /compact \? 'h-9 w-auto min-w-9 gap-1 px-2 md:h-8'/, '紧凑按钮不能再叠在 w-12 / md:w-8 方块尺寸上');
+  const tone = read('components/ai-create/NativeTonePanel.tsx');
+  assert.match(tone, /flex min-w-0 items-start justify-between gap-2/);
+  assert.match(tone, /min-w-0 flex-1 break-words font-medium/);
+  assert.match(read('components/ai-create/VariantBoard.tsx'), /min-w-0 flex-1 break-words text-sm font-bold/);
+  assert.match(read('app/(main)/studio/page.tsx'), /mb-2 flex min-w-0 items-center justify-between gap-2/);
+  assert.match(read('app/(main)/contents/page.tsx'), /min-w-0 flex-1 line-clamp-2 break-words/);
+});
+
 if (failures) { console.error(`\n${failures} 项失败`); process.exit(1); }
 console.log('All mobile layout tests passed');

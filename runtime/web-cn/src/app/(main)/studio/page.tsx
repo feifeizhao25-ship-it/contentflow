@@ -777,8 +777,8 @@ function StudioContent() {
                 </div>
               </div>
               <div className="max-md:rounded-2xl max-md:border max-md:border-zinc-200 max-md:bg-zinc-50 max-md:p-3">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-xs text-zinc-500">正文脚本</div>
+                <div className="mb-2 flex min-w-0 items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1 text-xs text-zinc-500">正文脚本</div>
                   <SpeakButton compact text={script} />
                 </div>
                 <VoiceField mic={<VoiceMicButton onFinal={(spoken) => setScript((current) => appendVoice(current, spoken))} />}>

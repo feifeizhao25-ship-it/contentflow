@@ -462,7 +462,7 @@ function ContentsContent() {
             width: 220,
             render: (text, record: any) => (
                 <div className="flex min-w-0 items-start justify-between gap-2">
-                    <Text strong className="line-clamp-2 break-words">{text || '未命名内容'}</Text>
+                    <Text strong className="min-w-0 flex-1 line-clamp-2 break-words">{text || '未命名内容'}</Text>
                     {record.body ? <SpeakButton compact text={readableMarkdown(String(record.body))} /> : null}
                 </div>
             ),
