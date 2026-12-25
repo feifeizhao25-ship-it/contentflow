@@ -4,6 +4,9 @@ name: Play probe (ContentFlow)
 # 'sh -c' invocation, so no variable or shell option survives from one
 # line to the next. The emulator script below is therefore a single line
 # (bash probe.sh); probe.sh and probe.py are written by a normal run step.
+# Input rule learned in probe round 2: adb input text only needs spaces
+# as %s; do NOT percent-encode + @ !. Dismiss the soft keyboard (Back)
+# before tapping the next field, or the field is covered by the keyboard.
 
 on:
   workflow_dispatch:
@@ -70,7 +73,7 @@ jobs:
           def tap(x, y):
               run("adb", "shell", "input", "tap", str(x), str(y)); time.sleep(2)
           def typ(s):
-              esc = s.replace('%', '%25').replace(' ', '%s').replace('@', '%40').replace('+', '%2B').replace('!', '%21')
+              esc = s.replace('%', '%25').replace(' ', '%s')
               run("adb", "shell", "input", "text", esc); time.sleep(1)
           def back():
               run("adb", "shell", "input", "keyevent", "4"); time.sleep(2)
@@ -78,8 +81,8 @@ jobs:
               run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300"); time.sleep(2)
           shot("01-launch")
           tap(540, 1064); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
-          tap(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
-          tap(540, 1594); time.sleep(6); shot("04-after-signin")
+          back(); tap(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
+          back(); tap(540, 1594); time.sleep(6); shot("04-after-signin")
           for j, x in enumerate([108, 324, 540, 756, 972]):
               tap(x, 1810); shot(f"05-nav-{j+1}")
           tap(540, 900); shot("06-card-tap")
@@ -88,7 +91,7 @@ jobs:
           tap(945, 300); shot("09-top-right")
           tap(540, 1650); shot("10-fab")
           tap(540, 700); typ("Winter wellness tips"); shot("11-topic-typed")
-          tap(540, 1500); time.sleep(5); shot("12-after-generate")
+          back(); tap(540, 1500); time.sleep(8); shot("12-after-generate")
           PYEOF
           chmod +x probe.sh
           ls -l probe.sh probe.py
