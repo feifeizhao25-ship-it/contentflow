@@ -166,4 +166,27 @@ describe('朗读按钮按套餐分流', () => {
     const urls = fetchMock.mock.calls.map((call) => String(call[0]));
     expect(urls.some((url) => url.includes('/ai/tts'))).toBe(false);
   });
+
+  it('紧凑朗读按钮的朗读和停止标签保持单行且不使用固定方块宽度', async () => {
+    mockPlan('free');
+    render(<SpeakButton compact text="单行标签" />);
+    const idle = screen.getByRole('button', { name: '朗读' });
+    expect(idle.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(idle.className).toMatch(/\bw-auto\b/);
+    expect(idle.className).toMatch(/\bshrink-0\b/);
+    expect(idle.className).not.toMatch(/(?:^|\s)w-12(?:\s|$)/);
+    expect(idle.className).not.toMatch(/\bmd:w-8\b/);
+    const idleLabel = idle.querySelector('span');
+    expect(idleLabel).toHaveTextContent('朗读');
+    expect(idleLabel).toHaveClass('whitespace-nowrap');
+
+    fireEvent.click(idle);
+    await waitFor(() => expect(screen.getByRole('button', { name: '停止朗读' })).toBeInTheDocument());
+    const stop = screen.getByRole('button', { name: '停止朗读' });
+    expect(stop.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(stop.className).toMatch(/\bw-auto\b/);
+    const stopLabel = stop.querySelector('span');
+    expect(stopLabel).toHaveTextContent('停止');
+    expect(stopLabel).toHaveClass('whitespace-nowrap');
+  });
 });

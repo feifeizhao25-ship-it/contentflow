@@ -72,10 +72,15 @@ function SpeakerIcon({ stop }: { stop: boolean }) {
   );
 }
 
-function buttonClass(pressed: boolean, kind: 'mic' | 'speak') {
-  const size = kind === 'mic' ? 'h-14 w-14 md:h-10 md:w-10' : 'h-12 w-12 md:h-8 md:w-8';
+function buttonClass(pressed: boolean, kind: 'mic' | 'speak', compact = false) {
   const tone = pressed ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-zinc-300 bg-white text-zinc-800';
-  return `inline-flex shrink-0 items-center justify-center rounded-full border ${size} ${tone}`;
+  if (kind === 'mic') {
+    return `inline-flex shrink-0 items-center justify-center rounded-full border h-14 w-14 md:h-10 md:w-10 ${tone}`;
+  }
+  if (compact) {
+    return `inline-flex shrink-0 items-center justify-center rounded-full border h-9 w-auto min-w-9 gap-1 whitespace-nowrap px-2.5 md:h-8 md:px-2 ${tone}`;
+  }
+  return `inline-flex shrink-0 items-center justify-center rounded-full border h-12 w-12 md:h-8 md:w-8 ${tone}`;
 }
 
 export function VoiceField({ children, mic }: { children: ReactNode; mic: ReactNode }) {
@@ -316,7 +321,7 @@ export function SpeakButton({ text, compact = false }: { text: string; compact?:
   }
 
   return (
-    <div className="flex max-w-full flex-col items-end gap-1">
+    <div className="inline-flex max-w-full shrink-0 flex-col items-end gap-1">
       {compact ? null : (
         <label className="text-xs text-zinc-600">
           音色
@@ -327,7 +332,7 @@ export function SpeakButton({ text, compact = false }: { text: string; compact?:
       )}
       <button
         type="button"
-        className={`${buttonClass(playing, 'speak')} ${compact ? 'h-9 w-auto min-w-9 gap-1 px-2 md:h-8' : ''}`}
+        className={buttonClass(playing, 'speak', compact)}
         aria-pressed={playing}
         aria-label={label}
         title={label}
@@ -335,7 +340,7 @@ export function SpeakButton({ text, compact = false }: { text: string; compact?:
         onClick={() => void toggle()}
       >
         <SpeakerIcon stop={playing} />
-        {compact ? <span className="text-xs font-medium">{playing ? '停止' : '朗读'}</span> : null}
+        {compact ? <span className="whitespace-nowrap text-xs font-medium leading-none">{playing ? '停止' : '朗读'}</span> : null}
       </button>
       {note ? <p role="status" className={`max-w-64 text-right text-xs ${note === voiceLabelsZh.browserFallback ? 'text-zinc-600' : 'text-red-600'}`}>{note}</p> : null}
     </div>

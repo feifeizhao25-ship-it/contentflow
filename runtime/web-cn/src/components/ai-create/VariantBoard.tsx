@@ -137,8 +137,8 @@ export function VariantBoard({ topic, platforms, script, title = '', personaId, 
             const titleOver = titleLimit > 0 && titleCount > titleLimit;
             return (
               <article key={card.platform} className="w-72 shrink-0 rounded-2xl border border-zinc-200 bg-white p-3" data-testid={`variant-card-${card.platform}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="m-0 text-sm font-bold">{PLATFORM_NAME[card.platform] || '平台'}</h4>
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <h4 className="m-0 min-w-0 flex-1 break-words text-sm font-bold">{PLATFORM_NAME[card.platform] || '平台'}</h4>
                   <SpeakButton compact text={`${card.title}\n${card.body}`} />
                 </div>
                 {card.coverImage ? (
