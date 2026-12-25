@@ -4,12 +4,17 @@ name: Play probe (ContentFlow)
 # 'sh -c' invocation, so no variable or shell option survives from one
 # line to the next. The emulator script below is therefore a single line
 # (bash probe.sh); probe.sh and probe.py are written by a normal run step.
-# Lessons: Pixel Launcher ANR recurred on a FRESH AVD in probe round 6,
-# so the launcher itself is the problem, not a stale AVD. This round
-# disables the launcher package right after install (UI automation does
-# not need a home screen). NEVER use Back to dismiss the keyboard on a
-# root page (Back exits the app); use the Gboard hide key (112,1860).
-# Fields are double-tapped before typing so focus is certain.
+# Lessons: Pixel Launcher ANR is gone (launcher disabled after install).
+# Probe round 7 failed login because of DOUBLE-tap: the first tap
+# focused Email and raised the keyboard, the page shifted up, and the
+# second tap landed on the shifted Password field, so the whole email
+# went into the password box. This round: SINGLE tap only per field,
+# wait for the keyboard to open, type, verify with a shot, then dismiss
+# the keyboard with the Gboard hide key (112,1860) before tapping the
+# next field at its keyboard-closed position. NEVER use Back to dismiss
+# the keyboard on a root page (Back exits the app). Keyboard-open
+# coordinates on the login page (if ever needed): Email (540,783),
+# Password (540,958).
 
 on:
   workflow_dispatch:
@@ -83,8 +88,6 @@ jobs:
               print("shot", name, flush=True)
           def tap(x, y):
               run("adb", "shell", "input", "tap", str(x), str(y)); time.sleep(2)
-          def tap2(x, y):
-              tap(x, y); time.sleep(1); tap(x, y)
           def typ(s):
               esc = s.replace('%', '%25').replace(' ', '%s')
               run("adb", "shell", "input", "text", esc); time.sleep(1)
@@ -111,9 +114,9 @@ jobs:
                   anr_check()
           shot("01-launch"); time.sleep(3); shot("01b-loaded")
           ensure_app()
-          tap2(540, 1064); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
+          tap(540, 1064); time.sleep(3); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
           dismiss_kb(); ensure_app()
-          tap2(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
+          tap(540, 1242); time.sleep(2); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
           dismiss_kb(); ensure_app()
           tap(540, 1594); time.sleep(8); shot("04-after-signin")
           tap(540, 1594); time.sleep(6); shot("04b-retry-signin")
