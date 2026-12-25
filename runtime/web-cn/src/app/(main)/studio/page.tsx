@@ -53,6 +53,7 @@ const PLATFORMS = [
   { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '🎓' },
   { id: 'toutiao', name: '头条号', color: '#f04142', icon: '📰' },
   { id: 'baijiahao', name: '百家号', color: '#2932e1', icon: '📘' },
+  { id: 'kuaishou', name: '快手', color: '#ff6600', icon: '⚡' },
 ];
 
 function StudioContent() {

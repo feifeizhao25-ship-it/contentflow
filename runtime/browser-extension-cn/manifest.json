@@ -1,20 +1,46 @@
 {
   "manifest_version": 3,
   "name": "分发侠一键填单浏览器助手",
-  "version": "1.0.0",
-  "description": "在已登录的国内内容平台发布页填入标题、正文、话题和封面提示。最终发布由你亲自点击。",
-  "action": { "default_popup": "popup.html", "default_title": "分发侠填单助手" },
+  "version": "1.1.0",
+  "description": "在已登录的国内内容平台发布页填入标题、正文、话题，并协助上传封面、配图和视频。最终发布由你亲自点击。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "分发侠填单助手",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": { "service_worker": "background.js" },
   "permissions": ["activeTab", "storage", "scripting"],
   "host_permissions": [
     "https://mp.weixin.qq.com/*",
     "https://creator.xiaohongshu.com/*",
     "https://creator.douyin.com/*",
     "https://member.bilibili.com/*",
+    "https://channels.weixin.qq.com/*",
     "https://zhuanlan.zhihu.com/*",
     "https://www.zhihu.com/*",
     "https://mp.toutiao.com/*",
     "https://baijiahao.baidu.com/*",
-    "https://weibo.com/*"
+    "https://weibo.com/*",
+    "https://cp.kuaishou.com/*",
+    "https://fenfa.ai/*",
+    "https://*.fenfa.ai/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://*.aliyuncs.com/*",
+    "https://*.myqcloud.com/*",
+    "https://*.byteimg.com/*",
+    "https://*.douyinpic.com/*",
+    "https://*.xhscdn.com/*",
+    "https://*.hdslb.com/*"
   ],
   "content_scripts": [
     {
@@ -23,13 +49,25 @@
         "https://creator.xiaohongshu.com/*",
         "https://creator.douyin.com/*",
         "https://member.bilibili.com/*",
+        "https://channels.weixin.qq.com/*",
         "https://zhuanlan.zhihu.com/*",
         "https://www.zhihu.com/*",
         "https://mp.toutiao.com/*",
         "https://baijiahao.baidu.com/*",
-        "https://weibo.com/*"
+        "https://weibo.com/*",
+        "https://cp.kuaishou.com/*"
       ],
-      "js": ["content.js"],
+      "js": ["lib/payload.js", "lib/upload.js", "lib/adapters.js", "lib/fill.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://fenfa.ai/*",
+        "https://*.fenfa.ai/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["bridge.js"],
       "run_at": "document_idle"
     }
   ]

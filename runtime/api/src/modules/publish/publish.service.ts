@@ -357,7 +357,7 @@ export class PublishService {
     const platforms = [...new Set((data.platforms || []).map((item) => canonicalPlatform(item) || item))];
     if (!platforms.length) throw new BadRequestException('请至少选择一个平台');
     const unsupported = platforms.filter((p) => !isManualPlatform(p));
-    if (unsupported.length) throw new BadRequestException('人工确认发布支持抖音、小红书、B站、视频号、微博、知乎、公众号、头条号、百家号。这里只创建人工确认任务，不会一键自动发布');
+    if (unsupported.length) throw new BadRequestException('人工确认发布支持抖音、小红书、B站、视频号、微博、知乎、公众号、头条号、百家号、快手。这里只创建人工确认任务，不会一键自动发布');
     let scheduledAt: Date | null = null;
     if (data.scheduledAt) {
       scheduledAt = new Date(data.scheduledAt);

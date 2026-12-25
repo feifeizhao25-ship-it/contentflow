@@ -21,7 +21,7 @@ describe('各平台配图', () => {
     process.env = { ...previous };
   });
 
-  it('七个国内平台各有固定比例', () => {
+  it('国内平台各有固定比例', () => {
     expect(specForPlatform('xhs')?.aspectRatio).toBe('3:4');
     expect(specForPlatform('xiaohongshu')?.aspectRatio).toBe('3:4');
     expect(specForPlatform('douyin')?.aspectRatio).toBe('9:16');
@@ -33,7 +33,8 @@ describe('各平台配图', () => {
     expect(specForPlatform('bilibili')?.aspectRatio).toBe('16:9');
     expect(specForPlatform('weibo')?.aspectRatio).toBe('1:1');
     expect(specForPlatform('zhihu')?.aspectRatio).toBe('16:9');
-    expect(PLATFORM_IMAGE_SPECS).toHaveLength(9);
+    expect(specForPlatform('kuaishou')?.aspectRatio).toBe('9:16');
+    expect(PLATFORM_IMAGE_SPECS).toHaveLength(10);
   });
 
   it('没有密钥或打开桩时返回可显示的本地封面，不请求网络', async () => {
