@@ -4,10 +4,12 @@ name: Play probe (ContentFlow)
 # 'sh -c' invocation, so no variable or shell option survives from one
 # line to the next. The emulator script below is therefore a single line
 # (bash probe.sh); probe.sh and probe.py are written by a normal run step.
-# Lessons from probe round 3 (run #5): Pixel Launcher ANR blocked the
-# whole run; NEVER use Back to dismiss the keyboard on a root page
-# (Back exits the app). Use the Gboard hide key (112,1860) instead and
-# verify the foreground app before every critical step.
+# Lessons: Pixel Launcher ANR recurred on a FRESH AVD in probe round 6,
+# so the launcher itself is the problem, not a stale AVD. This round
+# disables the launcher package right after install (UI automation does
+# not need a home screen). NEVER use Back to dismiss the keyboard on a
+# root page (Back exits the app); use the Gboard hide key (112,1860).
+# Fields are double-tapped before typing so focus is certain.
 
 on:
   workflow_dispatch:
@@ -58,6 +60,8 @@ jobs:
           sleep 2
           adb shell wm size || true
           mkdir -p probe
+          adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
+          adb shell pm disable-user --user 0 com.android.launcher3 || true
           adb shell monkey -p com.contentflow.global.contentflow_mobile -c android.intent.category.LAUNCHER 1 || true
           sleep 12
           python3 probe.py || true
@@ -79,6 +83,8 @@ jobs:
               print("shot", name, flush=True)
           def tap(x, y):
               run("adb", "shell", "input", "tap", str(x), str(y)); time.sleep(2)
+          def tap2(x, y):
+              tap(x, y); time.sleep(1); tap(x, y)
           def typ(s):
               esc = s.replace('%', '%25').replace(' ', '%s')
               run("adb", "shell", "input", "text", esc); time.sleep(1)
@@ -105,9 +111,9 @@ jobs:
                   anr_check()
           shot("01-launch"); time.sleep(3); shot("01b-loaded")
           ensure_app()
-          tap(540, 1064); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
+          tap2(540, 1064); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
           dismiss_kb(); ensure_app()
-          tap(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
+          tap2(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
           dismiss_kb(); ensure_app()
           tap(540, 1594); time.sleep(8); shot("04-after-signin")
           tap(540, 1594); time.sleep(6); shot("04b-retry-signin")
