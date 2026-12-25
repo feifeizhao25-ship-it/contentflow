@@ -12,7 +12,7 @@ import { Button, Card, Tabs, Tag, Alert } from 'antd';
 import { Layers } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
-import { SpeakButton } from '@/components/voice/VoiceControls';
+import { SpeakButton, stopSpeech } from '@/components/voice/VoiceControls';
 
 import { parsePlatformVariants, platformNameZh, type PlatformVariantView } from '@/lib/platform-variants';
 import { titleLimitNote } from '@/lib/title-limit';
@@ -58,6 +58,7 @@ export function PlatformVariantsCard({ topic, platforms, disabled }: { topic: st
           )}
           <Tabs
             className="mt-4"
+            onChange={() => stopSpeech()}
             items={result.variants.map((v) => ({
               key: v.platform,
               label: platformNameZh(v.platform),

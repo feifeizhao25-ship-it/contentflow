@@ -2,7 +2,9 @@
  * 语音控件测试说明
  *
  * 国内网页不再请求 /api/ai/tts/openai、azure、elevenlabs。
- * 没接境内语音时说明「朗读服务未开通」，不说成设备没有中文语音。
+ * 免费版不请求 /api/v1/ai/tts，改用浏览器中文语音。
+ * 有云端朗读权益时先走境内接口，失败后再落到浏览器语音。
+ * 没接境内语音且浏览器也不能朗读时说明「朗读服务未开通」，不说成设备没有中文语音。
  * 麦克风只走浏览器语音识别。日历和排期表不是 AI 正文，不放语音按钮。
  * 窄屏用卡片（max-md / md:hidden），宽屏编辑器把卡片边框收掉（md:border-0）。
  *
@@ -15,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-const { joinVoiceText, resolveSpeechSource, CN_TTS_ROUTES, prepareSpeechText, stripExplicitAiLabel, hasChineseVoice, micRestrictionMessage, voiceLabelsZh } = await import('../src/lib/voice-speech.ts');
+const { joinVoiceText, resolveSpeechSource, CN_TTS_ROUTES, prepareSpeechText, stripExplicitAiLabel, hasChineseVoice, micRestrictionMessage, voiceLabelsZh, hasCloudTtsEntitlement, lookupCloudTtsEntitlement, resetCloudTtsEntitlementCache } = await import('../src/lib/voice-speech.ts');
 
 let failures = 0;
 async function check(name, fn) {
@@ -199,6 +201,110 @@ await check('云端朗读失败时可以落到浏览器语音', async () => {
     browserAvailable: true,
   });
   assert.equal(plan.source, 'browser');
+  assert.equal(plan.notice, voiceLabelsZh.browserFallback);
+});
+
+await check('免费版无云端朗读权益时不请求朗读接口', async () => {
+  assert.equal(hasCloudTtsEntitlement({ plan: 'free', limits: { max_tts_chars_monthly: 0 } }), false);
+  assert.equal(hasCloudTtsEntitlement({ success: true, data: { plan: 'creator', limits: { max_tts_chars_monthly: 30000 } } }), true);
+  assert.equal(hasCloudTtsEntitlement({ plan: 'free', trial: true, limits: { max_tts_chars_monthly: 30000 } }), true);
+  assert.equal(hasCloudTtsEntitlement({ plan: 'pro' }), true);
+  const client = fakeFetch({});
+  const plan = await resolveSpeechSource({
+    text: '台灯教程',
+    language: 'zh-CN',
+    routes: CN_TTS_ROUTES,
+    fetchImpl: client.fetchImpl,
+    browserAvailable: true,
+    cloudTts: false,
+  });
+  assert.equal(plan.source, 'browser');
+  assert.equal(plan.notice, undefined);
+  assert.deepEqual(client.calls, []);
+  const blocked = await resolveSpeechSource({
+    text: '台灯教程',
+    language: 'zh-CN',
+    routes: CN_TTS_ROUTES,
+    fetchImpl: client.fetchImpl,
+    browserAvailable: false,
+    cloudTts: false,
+  });
+  assert.equal(blocked.source, 'unavailable');
+  assert.match(blocked.message, /不支持朗读/);
+});
+
+await check('订阅接口按朗读字数判断云端权益，失败时不误判为可走云端', async () => {
+  resetCloudTtsEntitlementCache();
+  const entitled = await lookupCloudTtsEntitlement(async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    arrayBuffer: async () => new ArrayBuffer(0),
+    json: async () => ({ plan: 'pro', limits: { max_tts_chars_monthly: 60000 } }),
+  }));
+  assert.equal(entitled, true);
+  resetCloudTtsEntitlementCache();
+  const free = await lookupCloudTtsEntitlement(async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    arrayBuffer: async () => new ArrayBuffer(0),
+    json: async () => ({ success: true, data: { plan: 'free', limits: { max_tts_chars_monthly: 0 } } }),
+  }));
+  assert.equal(free, false);
+  resetCloudTtsEntitlementCache();
+  const failed = await lookupCloudTtsEntitlement(async () => {
+    throw new Error('network');
+  });
+  assert.equal(failed, false);
+  resetCloudTtsEntitlementCache();
+});
+
+await check('云端超时或额度用完时，有浏览器语音就降级朗读', async () => {
+  const quota = '本月朗读字数额度已用完，可升级套餐，或等下月恢复';
+  const quotaPlan = await resolveSpeechSource({
+    text: '台灯教程',
+    language: 'zh-CN',
+    routes: ['/api/v1/ai/tts'],
+    browserAvailable: true,
+    cloudTts: true,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      headers: { get: () => 'application/json' },
+      arrayBuffer: async () => new ArrayBuffer(0),
+      text: async () => JSON.stringify({ error: { message: quota } }),
+    }),
+  });
+  assert.equal(quotaPlan.source, 'browser');
+  assert.equal(quotaPlan.notice, voiceLabelsZh.browserFallback);
+
+  const timeoutPlan = await resolveSpeechSource({
+    text: '台灯教程',
+    language: 'zh-CN',
+    routes: ['/api/v1/ai/tts'],
+    browserAvailable: true,
+    cloudTts: true,
+    timeoutMs: 20,
+    fetchImpl: (_url, init) => new Promise((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }),
+  });
+  assert.equal(timeoutPlan.source, 'browser');
+  assert.equal(timeoutPlan.notice, voiceLabelsZh.browserFallback);
+});
+
+await check('朗读按钮按套餐分流，卸载时停止播放', () => {
+  const voice = read('src/components/voice/VoiceControls.tsx');
+  assert.match(voice, /lookupCloudTtsEntitlement/);
+  assert.match(voice, /cloudTts/);
+  assert.match(voice, /utterance\.lang = 'zh-CN'/);
+  assert.match(voice, /utterance\.rate = 1/);
+  assert.match(voice, /speechSynthesis\.cancel\(\)/);
+  assert.match(voice, /if \(activeId === id\) stopSpeech\(\)/);
+  assert.match(read('src/components/layout/MainLayout.tsx'), /stopSpeech\(\)/);
+  assert.match(read('src/components/ai-create/NativeTonePanel.tsx'), /SpeakButton compact/);
+  assert.match(read('src/app/(main)/contents/page.tsx'), /stopSpeech\(\)/);
 });
 
 await check('麦克风在不支持或国内网络错误时停用并说明', () => {

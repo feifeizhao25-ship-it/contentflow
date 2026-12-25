@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Button, Tabs } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
+import { SpeakButton, stopSpeech } from '@/components/voice/VoiceControls';
 
 interface NativeToneScore {
   platformName: string;
@@ -99,12 +100,16 @@ export function NativeTonePanel({
       {variants.length ? (
         <Tabs
           className="mt-3"
+          onChange={() => stopSpeech()}
           items={variants.map((item) => ({
             key: item.platform,
             label: item.platformName,
             children: (
               <div className="space-y-2">
-                <p className="font-medium">{item.title}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">{item.title}</p>
+                  <SpeakButton compact text={`${item.title}\n${item.body}`} />
+                </div>
                 <pre className="whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 text-sm">{item.body}</pre>
                 <p>重写后评分：{item.score.total} / 100</p>
                 {onApply ? <Button size="small" onClick={() => onApply(item.body)}>用这一版替换当前正文</Button> : null}

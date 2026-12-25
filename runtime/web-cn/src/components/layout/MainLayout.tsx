@@ -32,6 +32,7 @@ import { isWorkspaceAdmin } from '@/lib/catalog-review';
 import { PRIMARY_NAV } from './primary-nav';
 import { FilingFooter } from './FilingFooter';
 import { CommandPalette } from './CommandPalette';
+import { stopSpeech } from '@/components/voice/VoiceControls';
 
 const { Content } = Layout;
 
@@ -94,6 +95,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     // 手机抽屉盖在页面上。点导航或路由变化后必须收起，否则点「内容」后菜单一直挡着正文。
     useEffect(() => {
         setMobileMenuOpen(false);
+        stopSpeech();
     }, [pathname]);
 
     // 登录身份与套餐卡：工作台进入时读 /auth/profile 与 /billing/subscription。
