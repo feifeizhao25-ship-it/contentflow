@@ -54,6 +54,7 @@ model Tenant {
   compliance_setting TenantComplianceSetting?
   sensitive_words    TenantSensitiveWord[]
   video_storyboards  VideoStoryboard[]
+  platform_export_records PlatformExportRecord[]
 
   @@index([slug])
   @@index([plan])
@@ -468,6 +469,37 @@ model ContentStats {
 
   @@index([publish_task_id])
   @@index([stat_time])
+}
+
+/// 用户从各平台创作后台导出的原始表格。只保存用户上传的真实指标，不抓取 Cookie，也不编造数字。
+model PlatformExportRecord {
+  id                 String    @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  imported_by        String?
+  platform           String
+  external_id        String?
+  title              String
+  title_normalized   String
+  published_at       DateTime?
+  published_day      String?
+  views              Int       @default(0)
+  likes              Int       @default(0)
+  comments           Int       @default(0)
+  shares             Int       @default(0)
+  saves              Int       @default(0)
+  completion_rate    Float?
+  avg_play_seconds   Float?
+  extra_metrics      Json      @default("{}")
+  source_filename    String?
+  dedupe_key         String
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  @@unique([tenant_id, platform, dedupe_key])
+  @@index([tenant_id, platform])
+  @@index([tenant_id, published_at])
+  @@map("platform_export_records")
 }
 
 model DailyReport {

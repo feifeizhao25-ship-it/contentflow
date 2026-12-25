@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TeamService } from './team.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -21,6 +22,22 @@ export class TeamController {
       kind: body?.kind === 'approval' ? 'approval' : 'weekly',
       to: String(body?.to ?? ''),
     }, Boolean(body?.optedOut));
+  }
+
+  @Get('ops-dashboard')
+  @ApiOperation({ summary: '团队 / MCN 运营看板，只汇总本工作区真实产出' })
+  async opsDashboard(@Request() req: any) {
+    return this.teamService.opsDashboard(req.user.tenantId);
+  }
+
+  @Get('ops-dashboard.csv')
+  @ApiOperation({ summary: '导出团队运营看板表格' })
+  async opsDashboardCsv(@Request() req: any, @Res() res: Response) {
+    const report = await this.teamService.opsDashboardCsv(req.user.tenantId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="team-ops.csv"; filename*=UTF-8\'\'%E5%9B%A2%E9%98%9F%E8%BF%90%E8%90%A5%E7%9C%8B%E6%9D%BF.csv');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(report.body);
   }
 
   @Get('members')

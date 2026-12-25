@@ -40,7 +40,10 @@ describe('下一篇选题 DeepSeek 调用写入 cost_ledger', () => {
       }),
     };
     const service = new AnalyticsService(prisma as never, ai as never);
-    const result = await service.nextTopics('t1');
+    const preview = await service.nextTopics('t1');
+    expect(preview.engine).toBe('data');
+    expect(ai.generateText).not.toHaveBeenCalled();
+    const result = await service.nextTopicsDeep('t1');
     expect(result.engine).toBe('deepseek');
     expect(prisma.costLedger.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ tenant_id: 't1', source: 'next_topics', tokens_used: 50, model_name: 'deepseek-flash' }),

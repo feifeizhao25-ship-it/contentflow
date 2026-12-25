@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { publicEmail } from '../auth/phone-account';
 import { seatLimit } from './seat-limit';
 import { RecordingTeamInviteMailer, TEAM_INVITE_MAILER, type TeamInviteMailer } from './team-invite.mailer';
+import { buildTeamOpsDashboard, teamOpsCsv } from './team-ops';
 
 /** 文档没有写过期时长。24 小时是待决定前的保守值。邀请只能使用一次。 */
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -18,6 +19,64 @@ export class TeamService {
     @Inject(TEAM_INVITE_MAILER)
     private readonly mailer: TeamInviteMailer = new RecordingTeamInviteMailer(),
   ) {}
+
+  async opsDashboard(tenantId: string) {
+    const members = await this.prisma.user.findMany({
+      where: { tenant_id: tenantId, status: 'active' },
+      select: { id: true, email: true, name: true, role: true },
+    });
+    const contents = await this.prisma.content.findMany({
+      where: { tenant_id: tenantId, status: { not: 'deleted' } },
+      select: { id: true, title: true, status: true, created_by: true },
+      take: 2000,
+    });
+    const tasks = await this.prisma.publishTask.findMany({
+      where: { tenant_id: tenantId },
+      select: {
+        content_id: true,
+        status: true,
+        created_by: true,
+        platform_content: { select: { platform: true } },
+        platform_account: { select: { platform: true } },
+      },
+      take: 2000,
+    });
+    const contentIds = contents.map((row) => row.id);
+    const reviews = contentIds.length
+      ? await this.prisma.reviewLog.findMany({
+          where: { content_id: { in: contentIds } },
+          select: { content_id: true, action: true, created_at: true },
+          take: 5000,
+        })
+      : [];
+    let exports: Array<{ title: string; platform: string; views: number; likes: number; comments: number; saves: number; shares: number }> = [];
+    try {
+      exports = await (this.prisma as any).platformExportRecord.findMany({
+        where: { tenant_id: tenantId },
+        select: { title: true, platform: true, views: true, likes: true, comments: true, saves: true, shares: true },
+        take: 2000,
+      });
+    } catch {
+      exports = [];
+    }
+    return buildTeamOpsDashboard({
+      members: members.map((row) => ({ ...row, email: publicEmail(row.email) })),
+      contents,
+      tasks: tasks.map((row) => ({
+        content_id: row.content_id,
+        status: row.status,
+        created_by: row.created_by,
+        platform: row.platform_content?.platform ?? row.platform_account?.platform ?? null,
+      })),
+      reviews,
+      exports: exports ?? [],
+    });
+  }
+
+  async opsDashboardCsv(tenantId: string) {
+    const dashboard = await this.opsDashboard(tenantId);
+    return { filename: '团队运营看板.csv', body: teamOpsCsv(dashboard) };
+  }
 
   async getMembers(tenantId: string) {
     const members = await this.prisma.user.findMany({

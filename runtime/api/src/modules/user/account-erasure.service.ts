@@ -96,6 +96,7 @@ export const TENANT_OWNED_TABLES: ReadonlyArray<string> = [
   'video_storyboards',
   'tenant_sensitive_words',
   'tenant_compliance_settings',
+  'platform_export_records',
 ];
 
 /**
@@ -172,6 +173,7 @@ export const TABLE_CLASSIFICATION: Readonly<Record<string, { kind: 'user' | 'ten
   video_storyboards: { kind: 'tenant', note: '多镜头分镜脚本与已生成任务编号，工作区注销时删除' },
   tenant_sensitive_words: { kind: 'tenant', note: '工作区自定义敏感词，工作区注销时删除' },
   tenant_compliance_settings: { kind: 'tenant', note: '工作区当前行业合规规则包，工作区注销时删除' },
+  platform_export_records: { kind: 'tenant', note: '用户上传的平台后台导出指标，工作区注销时删除' },
   GrowthEvent: { kind: 'user', note: '已登录用户的漏斗事件按 user_id 删除；匿名访客事件不含个人身份。工作区唯一成员注销时再按 tenant_id 删除' },
   GrowthSignupSource: { kind: 'cascade', note: 'GrowthEvent；只存注册来源枚举代码，不含身份列' },
   GrowthAuditEntry: { kind: 'global', note: '自改进审计，只追加，不含用户个人数据列' },
