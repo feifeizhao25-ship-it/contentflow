@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { CN_TTS_ROUTES, hasChineseVoice, joinVoiceText, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, TTS_VOICE_OPTIONS, voiceLabelsZh, type TtsVoiceId } from '@/lib/voice-speech';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { CN_TTS_ROUTES, hasChineseVoice, joinVoiceText, lookupCloudTtsEntitlement, micRestrictionMessage, prepareSpeechText, resolveSpeechSource, TTS_VOICE_OPTIONS, voiceLabelsZh, type TtsVoiceId } from '@/lib/voice-speech';
 
 /**
  * 网页自己的语音控件，不照搬手机卡片。
@@ -193,6 +193,66 @@ export function SpeakButton({ text, compact = false }: { text: string; compact?:
   const spoken = prepareSpeechText(text);
   const label = playing ? voiceLabelsZh.stop : voiceLabelsZh.speak;
   const empty = !text.trim();
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (activeId === id) stopSpeech();
+    };
+  }, [id]);
+
+  async function loadBrowserVoices(): Promise<SpeechSynthesisVoice[]> {
+    const synth = window.speechSynthesis;
+    const current = synth.getVoices();
+    if (current.length) return current;
+    return await new Promise((resolve) => {
+      const timer = window.setTimeout(() => resolve(synth.getVoices()), 400);
+      const done = () => {
+        window.clearTimeout(timer);
+        resolve(synth.getVoices());
+      };
+      synth.addEventListener('voiceschanged', done, { once: true });
+    });
+  }
+
+  async function speakInBrowser(notice?: string) {
+    if (!alive.current) return;
+    if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') {
+      setNote(voiceLabelsZh.browserUnsupported);
+      return;
+    }
+    const voices = await loadBrowserVoices();
+    if (!alive.current) return;
+    if (!voices.length) {
+      setNote(voiceLabelsZh.noBrowserVoice);
+      return;
+    }
+    if (!hasChineseVoice(voices)) {
+      setNote(voiceLabelsZh.noChineseVoice);
+      return;
+    }
+    try {
+      const utterance = new SpeechSynthesisUtterance(spoken);
+      utterance.lang = 'zh-CN';
+      utterance.rate = 1;
+      utterance.pitch = 1;
+      const chinese = voices.find((item) => hasChineseVoice([item]));
+      if (chinese) utterance.voice = chinese;
+      utterance.onend = () => stopSpeech();
+      utterance.onerror = () => {
+        stopSpeech();
+        if (alive.current) setNote(voiceLabelsZh.browserUnsupported);
+      };
+      setActive(id);
+      if (notice) setNote(notice);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      stopSpeech();
+      if (alive.current) setNote(voiceLabelsZh.browserUnsupported);
+    }
+  }
 
   async function toggle() {
     if (playing) {
@@ -206,48 +266,53 @@ export function SpeakButton({ text, compact = false }: { text: string; compact?:
       return;
     }
     const browserAvailable = typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined';
-    const plan = await resolveSpeechSource({
-      text: spoken,
-      language: 'zh-CN',
-      routes: CN_TTS_ROUTES,
-      fetchImpl: (url, init) => fetch(url, init),
-      browserAvailable,
-      voice,
-    });
-    if (plan.source === 'tts-route') {
-      stopAudio();
-      audioUrl = URL.createObjectURL(new Blob([plan.audio], { type: plan.contentType || 'audio/mpeg' }));
-      audio = new Audio(audioUrl);
-      audio.onended = () => stopSpeech();
-      setActive(id);
-      try {
-        await audio.play();
-      } catch {
+    try {
+      const cloudTts = await lookupCloudTtsEntitlement((url, init) => fetch(url, init));
+      if (!alive.current) return;
+      const plan = await resolveSpeechSource({
+        text: spoken,
+        language: 'zh-CN',
+        routes: CN_TTS_ROUTES,
+        fetchImpl: (url, init) => fetch(url, init),
+        browserAvailable,
+        voice,
+        cloudTts,
+      });
+      if (!alive.current) {
         stopSpeech();
-        setNote(voiceLabelsZh.unsupported);
-      }
-      return;
-    }
-    if (plan.source === 'browser' && window.speechSynthesis) {
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length && !hasChineseVoice(voices)) {
-        setNote(voiceLabelsZh.noChineseVoice);
         return;
       }
-      const utterance = new SpeechSynthesisUtterance(spoken);
-      utterance.lang = 'zh-CN';
-      const chinese = voices.find((item) => hasChineseVoice([item]));
-      if (chinese) utterance.voice = chinese;
-      utterance.onend = () => stopSpeech();
-      utterance.onerror = () => {
-        stopSpeech();
-        setNote(voiceLabelsZh.unsupported);
-      };
-      setActive(id);
-      window.speechSynthesis.speak(utterance);
-      return;
+      if (plan.source === 'tts-route') {
+        stopAudio();
+        audioUrl = URL.createObjectURL(new Blob([plan.audio], { type: plan.contentType || 'audio/mpeg' }));
+        audio = new Audio(audioUrl);
+        audio.onended = () => stopSpeech();
+        audio.onerror = () => {
+          stopSpeech();
+          void speakInBrowser(voiceLabelsZh.browserFallback);
+        };
+        setActive(id);
+        try {
+          await audio.play();
+        } catch {
+          stopSpeech();
+          await speakInBrowser(voiceLabelsZh.browserFallback);
+        }
+        return;
+      }
+      if (plan.source === 'browser') {
+        await speakInBrowser(plan.notice);
+        return;
+      }
+      setNote(plan.source === 'unavailable' && plan.message ? plan.message : (browserAvailable ? voiceLabelsZh.notOpened : voiceLabelsZh.browserUnsupported));
+    } catch {
+      if (!alive.current) return;
+      if (browserAvailable) {
+        await speakInBrowser(voiceLabelsZh.browserFallback);
+        return;
+      }
+      setNote(voiceLabelsZh.browserUnsupported);
     }
-    setNote(plan.source === 'unavailable' && plan.message ? plan.message : voiceLabelsZh.notOpened);
   }
 
   return (
@@ -272,7 +337,7 @@ export function SpeakButton({ text, compact = false }: { text: string; compact?:
         <SpeakerIcon stop={playing} />
         {compact ? <span className="text-xs font-medium">{playing ? '停止' : '朗读'}</span> : null}
       </button>
-      {note ? <p role="status" className="max-w-64 text-right text-xs text-red-600">{note}</p> : null}
+      {note ? <p role="status" className={`max-w-64 text-right text-xs ${note === voiceLabelsZh.browserFallback ? 'text-zinc-600' : 'text-red-600'}`}>{note}</p> : null}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, Table, Button, Space, Tag, Input, Select, Modal, Typography, Checkbox, Alert, Collapse } from 'antd';
 import { message, modal } from '@/lib/antd-app';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -30,7 +30,7 @@ import { contentReviewState, parseReviewPolicy, reviewNote, validateRejectReason
 import { PRE_PUBLISH_CHECKLIST } from '@/lib/pre-publish-checklist';
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 import { batchDeleteSummary, continueCreatingHref } from '@/lib/content-continue';
-import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
+import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice, stopSpeech } from '@/components/voice/VoiceControls';
 import { readableMarkdown } from '@/lib/plain-markdown';
 import { copyTextOrThrow } from '@/lib/copy-text';
 
@@ -62,6 +62,9 @@ function ContentsContent() {
     const [keyword, setKeyword] = useState('');
     // 预览：原来「预览」打开的是封面地址，没有封面时打开一张示例图；现在在弹窗里看标题、正文与封面
     const [previewFor, setPreviewFor] = useState<any>(null);
+    useEffect(() => {
+        if (!previewFor) stopSpeech();
+    }, [previewFor]);
 
     const keywordRef = React.useRef(keyword);
     React.useEffect(() => { keywordRef.current = keyword; }, [keyword]);
@@ -902,7 +905,8 @@ function ContentsContent() {
                 open={previewFor !== null}
                 title={previewFor?.title || '未命名内容'}
                 footer={null}
-                onCancel={() => setPreviewFor(null)}
+                onCancel={() => { stopSpeech(); setPreviewFor(null); }}
+                destroyOnClose
                 width={720}
                 style={{ maxWidth: 'calc(100vw - 32px)' }}
             >

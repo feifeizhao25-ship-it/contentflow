@@ -54,7 +54,7 @@ check('主布局：手机内容区 16px 边距', () => {
 
 check('手机侧栏：点导航项或路由变化后关闭抽屉，不再盖住页面', () => {
   const src = read('components/layout/MainLayout.tsx');
-  assert.match(src, /useEffect\(\(\) => \{\s*setMobileMenuOpen\(false\);\s*\}, \[pathname\]\);/);
+  assert.match(src, /useEffect\(\(\) => \{\s*setMobileMenuOpen\(false\);\s*stopSpeech\(\);\s*\}, \[pathname\]\);/);
   assert.match(src, /<Menu[\s\S]*?onClick=\{\(\) => setMobileMenuOpen\(false\)\}/);
   assert.match(src, /href="\/rules"[\s\S]*?onClick=\{\(\) => setMobileMenuOpen\(false\)\}/);
 });
