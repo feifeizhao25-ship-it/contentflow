@@ -77,19 +77,18 @@ jobs:
           def swipe():
               run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300"); time.sleep(2)
           shot("01-launch")
-          tap(540, 650); typ(os.environ.get("PROBE_EMAIL", ""))
-          tap(540, 820); typ(os.environ.get("PROBE_PASSWORD", ""))
-          run("adb", "shell", "input", "keyevent", "66"); time.sleep(3)
-          shot("02-after-login-attempt")
-          tap(540, 1150); shot("03-after-submit-tap")
-          tap(540, 1700); shot("04-after-bottom-cta")
-          for j, x in enumerate([135, 405, 675, 945]):
+          tap(540, 1064); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
+          tap(540, 1242); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
+          tap(540, 1594); time.sleep(6); shot("04-after-signin")
+          for j, x in enumerate([108, 324, 540, 756, 972]):
               tap(x, 1810); shot(f"05-nav-{j+1}")
-          tap(540, 1650); shot("06-fab-or-create")
-          tap(540, 900); shot("07-card-tap")
-          back(); shot("08-after-back")
-          swipe(); shot("09-scrolled")
-          tap(945, 300); shot("10-top-right")
+          tap(540, 900); shot("06-card-tap")
+          back(); shot("07-after-back")
+          swipe(); shot("08-scrolled")
+          tap(945, 300); shot("09-top-right")
+          tap(540, 1650); shot("10-fab")
+          tap(540, 700); typ("Winter wellness tips"); shot("11-topic-typed")
+          tap(540, 1500); time.sleep(5); shot("12-after-generate")
           PYEOF
           chmod +x probe.sh
           ls -l probe.sh probe.py
