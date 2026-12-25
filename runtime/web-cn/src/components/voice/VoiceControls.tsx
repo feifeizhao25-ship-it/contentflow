@@ -75,12 +75,12 @@ function SpeakerIcon({ stop }: { stop: boolean }) {
 function buttonClass(pressed: boolean, kind: 'mic' | 'speak', compact = false) {
   const tone = pressed ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-zinc-300 bg-white text-zinc-800';
   if (kind === 'mic') {
-    return `inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border md:h-10 md:w-10 ${tone}`;
+    return `inline-flex shrink-0 items-center justify-center rounded-full border h-14 w-14 md:h-10 md:w-10 ${tone}`;
   }
   if (compact) {
-    return `inline-flex h-9 w-auto min-w-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2.5 md:h-8 md:px-2 ${tone}`;
+    return `inline-flex shrink-0 items-center justify-center rounded-full border h-9 w-auto min-w-9 gap-1 whitespace-nowrap px-2.5 md:h-8 md:px-2 ${tone}`;
   }
-  return `inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border md:h-8 md:w-8 ${tone}`;
+  return `inline-flex shrink-0 items-center justify-center rounded-full border h-12 w-12 md:h-8 md:w-8 ${tone}`;
 }
 
 export function VoiceField({ children, mic }: { children: ReactNode; mic: ReactNode }) {
