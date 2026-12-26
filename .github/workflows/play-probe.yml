@@ -36,6 +36,12 @@
 # verified 200 with token), so the build uses the production web
 # API base URL again instead of the direct cf-api workaround.
 #
+# (Round 10, attempt 4) diagnose install/launch: attempt 3 proved the
+# app never reaches the foreground (gate fired after 200s of polling)
+# but the install/monkey outputs were swallowed by run(). Now log the
+# install result, verify the package is present via pm list, log the
+# monkey result, and retry the launch once before giving up.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -145,14 +151,23 @@ jobs:
               password = os.environ["PROBE_PASSWORD"]
               os.makedirs("shots", exist_ok=True)
               wait_boot()
-              run("adb", "install", "-r", "android-global/build/app/outputs/flutter-apk/app-debug.apk")
+              install_out = run("adb", "install", "-r", "android-global/build/app/outputs/flutter-apk/app-debug.apk")
+              log(f"install result: {install_out.strip()}")
+              pkgs = run("adb", "shell", "pm", "list", "packages", pkg)
+              log(f"installed packages: {pkgs.strip()}")
+              if pkg not in pkgs:
+                  raise SystemExit("APK install failed: package not present after adb install")
               run("adb", "shell", "wm", "size", "1080x1920")
               run("adb", "shell", "wm", "density", "400")
               run("adb", "shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
               run("adb", "shell", "pm", "disable-user", "--user", "0", "com.android.launcher3")
-              run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+              monkey_out = run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+              log(f"monkey result: {monkey_out.strip()}")
               if not wait_for_app(pkg):
-                  raise SystemExit("app did not reach foreground after launch")
+                  log("app not in foreground, retrying launch")
+                  run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+                  if not wait_for_app(pkg):
+                      raise SystemExit("app did not reach foreground after launch")
               time.sleep(3)
               shot("01-login")
               # --- login: tap-only, one field at a time ----------------
