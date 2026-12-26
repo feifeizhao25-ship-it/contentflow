@@ -42,6 +42,12 @@
 # install result, verify the package is present via pm list, log the
 # monkey result, and retry the launch once before giving up.
 #
+# (Round 10, attempt 5) package name: commit 227eac3 (2026-12-26 10:21)
+# changed applicationId from com.contentflow.global.contentflow_mobile
+# to com.contentflow.global.contentflow_global. Attempt 4 proved the
+# install succeeds but pm list found no such (old) package, so monkey
+# could never launch the app. All package references now use the new ID.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -134,7 +140,7 @@ jobs:
                       if "contentflow" in line.lower():
                           return
                       log(f"foreground is not the app: {line.strip()}")
-                      run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_mobile", "-c", "android.intent.category.LAUNCHER", "1")
+                      run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_global", "-c", "android.intent.category.LAUNCHER", "1")
                       time.sleep(5)
                       return
           def wait_boot(tries=60):
@@ -146,7 +152,7 @@ jobs:
                   time.sleep(5)
               raise SystemExit("emulator did not boot")
           def main():
-              pkg = "com.contentflow.global.contentflow_mobile"
+              pkg = "com.contentflow.global.contentflow_global"
               email = os.environ["PROBE_EMAIL"]
               password = os.environ["PROBE_PASSWORD"]
               os.makedirs("shots", exist_ok=True)
