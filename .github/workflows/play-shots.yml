@@ -25,6 +25,15 @@
 # scrolled to the bottom first). Topic field is (460,790) per the
 # shoot #1 frame measurement. Generation takes ~25-55s; wait 60s.
 #
+# (Shoot v3) shoot #2 never left the login page: a retry appended to
+# a half-typed email ("cfp0-1225" + full address) and the password box
+# collected ~55 dots. Now every field is cleared before typing
+# (clear_field: focus, MOVE_END, delete 80x), and content gates verify
+# the real page: require_logged_in() after login (bottom nav must be in
+# the UI dump) and require_anchor() before each walk step. A failed gate
+# stops the run immediately instead of blind-tapping the walk. The
+# artifact upload runs with if: always() so the frames survive a stop.
+#
 # NOTE: keep shots.sh/shots.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Play shots (ContentFlow)
@@ -195,6 +204,73 @@ jobs:
                       return True
                   log(f"{name} field not focused after tap {attempt}, retrying")
               return False
+          def clear_field(x, y, name):
+              # Tap the field, move the cursor to the end, and delete
+              # everything, so a retry never appends to a half-typed
+              # value. Returns True when the field took focus.
+              focused = tap_field(x, y, name)
+              if focused:
+                  run("adb", "shell", "input", "keyevent", "123")
+                  time.sleep(1)
+                  nums = " ".join(str(i) for i in range(1, 81))
+                  run("adb", "shell", f"for i in {nums}; do input keyevent 67; done")
+                  time.sleep(1)
+              return focused
+          def dump_text():
+              # All text/content-desc from the UI dump, lowercased. An
+              # empty result means the dump carries no text (blind).
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              out = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              try:
+                  root = ET.fromstring(out)
+              except Exception:
+                  return ""
+              parts = []
+              for node in root.iter("node"):
+                  for attr in ("text", "content-desc"):
+                      v = node.get(attr)
+                      if v:
+                          parts.append(v)
+              return " ".join(parts).lower()
+          def require_logged_in():
+              # Hard gate after login: the bottom nav must be present in
+              # the UI dump. If the dump still shows the login page, stop
+              # the run now instead of blind-tapping the walk. If the dump
+              # carries no text, fall back to the tap check.
+              text = dump_text()
+              nav = ["today", "create", "assets", "insights", "account"]
+              hits = sum(1 for n in nav if n in text)
+              if hits >= 3:
+                  log(f"login confirmed: bottom nav present ({hits}/5 labels)")
+                  return True
+              if "sign in" in text:
+                  raise SystemExit("login failed: still on the login page (dump shows Sign in, no bottom nav)")
+              if not text.strip():
+                  log("UI dump carries no text; falling back to the tap check")
+                  tap(540, 1060)
+                  time.sleep(2)
+                  if kb_visible():
+                      dismiss_kb()
+                      raise SystemExit("login failed: still on the login page (Email field focuses)")
+                  tap(116, 1765)
+                  time.sleep(2)
+                  log("login assumed (tap check: past the login page)")
+                  return True
+              raise SystemExit(f"login failed: bottom nav not in dump ({hits}/5 labels)")
+          def require_anchor(keyword, label):
+              # Anchor gate for a walk step: the page must show its title
+              # text in the UI dump. If the dump shows the login page
+              # instead, stop. If the dump is blind, log and continue.
+              text = dump_text()
+              if keyword.lower() in text:
+                  log(f"anchor ok: {label} page shows {keyword!r}")
+                  return True
+              if "sign in" in text:
+                  raise SystemExit(f"wrong page for {label}: still on the login page")
+              if not text.strip():
+                  log(f"anchor blind (no text in dump); continuing to {label} on faith")
+                  return True
+              raise SystemExit(f"wrong page for {label}: anchor {keyword!r} not in dump")
           def app_resumed():
               out = run("adb", "shell", "dumpsys", "activity", "activities")
               for line in out.splitlines():
@@ -202,12 +278,13 @@ jobs:
                       return "com.contentflow.global.contentflow_global" in line
               return False
           def do_login(email, password, tag="", require_focus=False):
-              # Type the probe credentials and tap Sign in. When
-              # require_focus is set (re-login after the app was
-              # relaunched), bail out if the Email field never takes
+              # Type the probe credentials and tap Sign in. Fields are
+              # cleared first so a retry never appends to a half-typed
+              # value. When require_focus is set (re-login after the app
+              # was relaunched), bail out if the Email field never takes
               # focus: we are probably already signed in and not on the
               # login page, so typing would land on the wrong screen.
-              if not tap_field(540, 1060, "Email"):
+              if not clear_field(540, 1060, "Email"):
                   if require_focus:
                       log("Email field did not focus; not on the login page, skipping re-login")
                       return False
@@ -217,7 +294,7 @@ jobs:
               dismiss_kb()
               ensure_app()
               handle_anr()
-              tap_field(540, 1242, "Password")
+              clear_field(540, 1242, "Password")
               typ(password)
               shot(tag + "03-password-typed")
               dismiss_kb()
@@ -354,11 +431,13 @@ jobs:
               do_login(email, password)
               confirm_login(email, password)
               ensure_logged_in(email, password)
+              require_logged_in()
               shot("04-home")
               # --- Create: topic form, generate a draft ----------------
               tap(312, 1765)          # Create tab
               shot("05-create")
-              tap_field(460, 790, "Topic")
+              require_anchor("quick create", "Create")
+              clear_field(460, 790, "Topic")
               typ("Winter wellness tips")
               shot("06-topic-typed")
               ensure_kb_closed()
@@ -378,14 +457,17 @@ jobs:
               ensure_kb_closed()
               tap(506, 1765)          # Assets tab
               shot("08-assets")
+              require_anchor("assets", "Assets")
               # --- Insights -----------------------------------------------
               ensure_kb_closed()
               tap(701, 1765)          # Insights tab
               shot("09-insights")
+              require_anchor("insights", "Insights")
               # --- Account (pricing / settings live here) -----------------
               ensure_kb_closed()
               tap(897, 1765)          # Account tab
               shot("10-account")
+              require_anchor("account", "Account")
               run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300")
               time.sleep(1)
               shot("11-account-scrolled")
@@ -408,6 +490,7 @@ jobs:
           PROBE_EMAIL: ${{ inputs.probe_email }}
           PROBE_PASSWORD: ${{ inputs.probe_password }}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: play-shots-contentflow
           path: shots/
