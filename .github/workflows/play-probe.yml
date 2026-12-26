@@ -48,6 +48,11 @@
 # install succeeds but pm list found no such (old) package, so monkey
 # could never launch the app. All package references now use the new ID.
 #
+# (Round 10, attempt 6) attempt 5 proved monkey injects the launch event
+# (Events injected: 1) yet the app never reaches the foreground. Before
+# giving up, dump diagnostics: is the app process alive (pidof), any
+# AndroidRuntime crash in logcat, and which activity is actually on top.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -173,6 +178,16 @@ jobs:
                   log("app not in foreground, retrying launch")
                   run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
                   if not wait_for_app(pkg):
+                      pid = run("adb", "shell", "pidof", pkg)
+                      log(f"app pid: {pid.strip() or 'not running'}")
+                      crash = run("adb", "logcat", "-d", "-s", "AndroidRuntime")
+                      for line in crash.splitlines():
+                          if line.strip():
+                              log(f"AndroidRuntime: {line.strip()}")
+                      top = run("adb", "shell", "dumpsys", "activity", "activities")
+                      for line in top.splitlines():
+                          if "ResumedActivity" in line:
+                              log(f"top activity: {line.strip()}")
                       raise SystemExit("app did not reach foreground after launch")
               time.sleep(3)
               shot("01-login")
