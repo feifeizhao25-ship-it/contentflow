@@ -17,6 +17,14 @@
 # Create 312, Assets 506, Insights 701, Account 897. Pricing/settings
 # live inside Account (to be confirmed from the frames).
 #
+# (Shoot v2) shoot #1 failed after Create: the keyboard was never
+# closed after typing the topic, so the generate tap and every nav tap
+# landed on the keyboard. Now every typing step is followed by
+# ensure_kb_closed() (dumpsys-confirmed), and the generate button is
+# found via uiautomator dump (it sits below the fold; the form must be
+# scrolled to the bottom first). Topic field is (460,790) per the
+# shoot #1 frame measurement. Generation takes ~25-55s; wait 60s.
+#
 # NOTE: keep shots.sh/shots.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Play shots (ContentFlow)
@@ -76,7 +84,8 @@ jobs:
           EOS
           chmod +x shots.sh
           cat > shots.py << 'PYEOF'
-          import os, subprocess, sys, time
+          import os, re, subprocess, sys, time
+          import xml.etree.ElementTree as ET
           def log(msg):
               print(f"[shots] {msg}", flush=True)
           def run(*args):
@@ -116,6 +125,64 @@ jobs:
               # Fallback: an InputMethod window in the window list.
               out = run("adb", "shell", "dumpsys", "window", "windows")
               return "InputMethod" in out
+          def ensure_kb_closed(max_tries=3):
+              # Close the soft keyboard and confirm it is gone via dumpsys.
+              # Only taps the collapse key while the keyboard is actually
+              # up (tapping it while closed would hit the app UI). Returns
+              # True when the keyboard is confirmed closed.
+              for _ in range(max_tries):
+                  if not kb_visible():
+                      return True
+                  dismiss_kb()
+                  time.sleep(2)
+              closed = not kb_visible()
+              log(f"keyboard closed: {closed}")
+              return closed
+          def find_generate_button():
+              # Read the generate button's real bounds from the UI dump
+              # (the button sits below the fold; the form must already be
+              # scrolled to the bottom). Returns (x, y) or None.
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              out = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              try:
+                  root = ET.fromstring(out)
+              except Exception as e:
+                  log(f"ui dump parse failed: {e}")
+                  return None
+              def center(bounds):
+                  m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds or "")
+                  if not m:
+                      return None
+                  x1, y1, x2, y2 = map(int, m.groups())
+                  return ((x1 + x2) // 2, (y1 + y2) // 2, x2 - x1, y2 - y1)
+              # Prefer a node whose text mentions generate.
+              best = None
+              for node in root.iter("node"):
+                  text = ((node.get("text") or "") + " " + (node.get("content-desc") or "")).lower()
+                  if "generat" in text:
+                      c = center(node.get("bounds"))
+                      if c and (best is None or c[1] > best[1]):
+                          best = (c[0], c[1], text.strip())
+              if best:
+                  log(f"generate button by text: {best}")
+                  return (best[0], best[1])
+              # Fallback: the lowest wide clickable node in the content
+              # area (above the bottom nav at y~1765).
+              for node in root.iter("node"):
+                  if node.get("clickable") != "true":
+                      continue
+                  c = center(node.get("bounds"))
+                  if not c:
+                      continue
+                  cx, cy, w, h = c
+                  if 800 <= cy < 1700 and w >= 300 and h >= 80:
+                      if best is None or cy > best[1]:
+                          best = (cx, cy, (node.get("text") or "") + "|" + (node.get("class") or ""))
+              if best:
+                  log(f"generate button by fallback (lowest wide clickable): {best}")
+                  return (best[0], best[1])
+              log("generate button not found in UI dump")
+              return None
           def tap_field(x, y, name, attempts=3):
               # Tap a text field and confirm it took focus (keyboard up).
               # Retry if the tap did not focus it. Returns True when the
@@ -291,20 +358,32 @@ jobs:
               # --- Create: topic form, generate a draft ----------------
               tap(312, 1765)          # Create tab
               shot("05-create")
-              tap(540, 700)           # topic field
+              tap_field(460, 790, "Topic")
               typ("Winter wellness tips")
               shot("06-topic-typed")
-              tap(540, 1500)          # generate button
-              time.sleep(20)
+              ensure_kb_closed()
+              run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300")
+              time.sleep(1)
+              shot("05b-create-bottom")
+              gen = find_generate_button()
+              if gen:
+                  tap(gen[0], gen[1])
+              else:
+                  log("generate button not found, tapping bottom-center fallback (540,1550)")
+                  tap(540, 1550)
+              time.sleep(60)
               shot("07-generated")
               # --- Assets -------------------------------------------------
               ensure_logged_in(email, password)
+              ensure_kb_closed()
               tap(506, 1765)          # Assets tab
               shot("08-assets")
               # --- Insights -----------------------------------------------
+              ensure_kb_closed()
               tap(701, 1765)          # Insights tab
               shot("09-insights")
               # --- Account (pricing / settings live here) -----------------
+              ensure_kb_closed()
               tap(897, 1765)          # Account tab
               shot("10-account")
               run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300")
