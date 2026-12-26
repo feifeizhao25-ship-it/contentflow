@@ -1,36 +1,57 @@
-name: Play probe (ContentFlow)
-
-# NOTE: android-emulator-runner executes each script line in its own
-# 'sh -c' invocation, so no variable or shell option survives from one
-# line to the next. The emulator script below is therefore a single line
-# (bash probe.sh); probe.sh and probe.py are written by a normal run step.
-# Lessons: Pixel Launcher ANR is gone (launcher disabled after install).
-# Input discipline (verified in probe round 8): SINGLE tap only per field,
-# wait for the keyboard to open, type, verify with a shot, then dismiss
-# the keyboard with the Gboard hide key (112,1860) before tapping the
-# next field at its keyboard-closed position. NEVER use Back to dismiss
-# the keyboard on a root page (Back exits the app). Double-tap breaks
-# focus because the page shifts up when the keyboard opens.
-# API_BASE_URL MUST be injected at build time (ios-store-build.yml):
-# without --dart-define the app throws "API_BASE_URL must be an explicit
+# Probe walk-through for Play-store phone screenshots (ContentFlow).
+# Single-file workflow: boots a Pixel emulator, signs in with the probe
+# account, then walks the main screens and saves 1080x1920 PNG frames.
+#
+# Probe account: feifeizhao25+cfp0-1225@gmail.com (password via input).
+# Login page: tap-only, never double-tap (round 7: double-tap on the
+# email field put the whole address into the password field). Tap a
+# field, wait for the keyboard to fully open, verify the floating
+# label shows the focused field, then type. Verify each typed field
+# with a screenshot before tapping Sign in.
+#
+# API_BASE_URL MUST be injected at build time (ios-store-build.yml)
+# also passes --dart-define=API_BASE_URL=<prod>/api/v1 at build time.
+# Do not call the API inside the emulator step; the emulator step
+# runs probe.py, which only drives adb. Login sends the probe email
+# to the "API_BASE_URL" injected at build time. If the login call
+# returned "API_BASE_URL is not configured" then API_BASE_URL was
+# not defined at build time — check that build step.
 # HTTPS URL ending in /api/v1" before any login request is sent.
+# (Round 9) build injects the public web API base URL
+# https://contentflow.solutions/api/v1 into the APK so the login
+# request actually leaves the app instead of failing with the
+# "API_BASE_URL is not configured" guard. Round 8 showed typed
+# credentials landing correctly; only the API base URL was missing.
+#
+# (Round 10) build injects the cf-api base URL directly:
+# https://cf-api-production-6ec151c3.up.railway.app/api/v1
+# The cf-web /api/v1 route returns 401 unconditionally (verified by
+# curl: it never forwards to cf-api), so the app must talk to cf-api
+# directly. No app code change; only the build-time base URL.
+#
+# NOTE: keep probe.sh/probe.py inline heredocs — do not move them
+# into files, so this workflow stays self-contained.
+name: Probe walk-through (ContentFlow)
 
 on:
   workflow_dispatch:
     inputs:
       probe_email:
-        description: 'Probe email'
+        description: Probe account email
         required: false
         default: 'feifeizhao25+cfp0-1225@gmail.com'
       probe_password:
-        description: 'Probe password'
-        required: false
+        description: Probe account password
+        required: true
         default: ''
+      probe_name:
+        description: Probe account display name
+        required: false
+        default: 'ContentFlow Probe'
 
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -39,104 +60,144 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
           flutter-version: '3.38.5'
-      - name: Build debug APK
-        run: |
-          cd android-global
-          flutter pub get
-          flutter build apk --debug --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
-      - name: Enable KVM for emulator
+          channel: stable
+      - name: Ensure KVM is usable
         run: |
           ls -l /dev/kvm || true
           sudo chmod 666 /dev/kvm || true
           ls -l /dev/kvm
           id
+      - name: Build debug APK
+        run: |
+          cd android-global
+          flutter pub get
+          flutter build apk --debug --dart-define=API_BASE_URL=https://cf-api-production-6ec151c3.up.railway.app/api/v1
       - name: Write probe files
         run: |
-          cat > probe.sh <<'SHEOF'
-          #!/bin/bash
-          set -e
-          ls -lh android-global/build/app/outputs/flutter-apk/app-debug.apk
-          adb install -r android-global/build/app/outputs/flutter-apk/app-debug.apk
-          adb shell wm size 1080x1920 || true
-          adb shell wm density 400 || true
-          sleep 2
-          adb shell wm size || true
-          mkdir -p probe
-          adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
-          adb shell pm disable-user --user 0 com.android.launcher3 || true
-          adb shell monkey -p com.contentflow.global.contentflow_mobile -c android.intent.category.LAUNCHER 1 || true
-          sleep 12
-          python3 probe.py || true
-          ls -l probe || true
-          SHEOF
-          cat > probe.py <<'PYEOF'
-          import subprocess, time, os
-          PKG = "com.contentflow.global.contentflow_mobile"
-          def run(*a):
-              subprocess.run(list(a), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-          def out(*a):
-              try:
-                  return subprocess.check_output(list(a), text=True, stderr=subprocess.DEVNULL)
-              except Exception:
-                  return ""
-          def shot(name):
-              with open(f"probe/{name}.png", "wb") as f:
-                  subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
-              print("shot", name, flush=True)
-          def tap(x, y):
-              run("adb", "shell", "input", "tap", str(x), str(y)); time.sleep(2)
-          def typ(s):
-              esc = s.replace('%', '%25').replace(' ', '%s')
-              run("adb", "shell", "input", "text", esc); time.sleep(1)
-          def dismiss_kb():
-              tap(112, 1860)
-          def focus():
-              f = out("adb", "shell", "dumpsys", "window", "windows")
-              for line in f.splitlines():
-                  if "mCurrentFocus" in line:
-                      print("focus:", line.strip(), flush=True); return line
-              print("focus: unknown", flush=True); return ""
-          def anr_check():
-              d = out("adb", "shell", "dumpsys", "window", "windows")
-              if "Not Responding" in d or "isn't responding" in d:
-                  print("ANR dialog detected, tapping Wait", flush=True)
-                  tap(540, 1105); time.sleep(5)
-          def ensure_app():
-              anr_check()
-              f = focus()
-              if PKG not in f:
-                  print("app not in foreground, relaunching", flush=True)
-                  run("adb", "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-                  time.sleep(8)
-                  anr_check()
-          shot("01-launch"); time.sleep(3); shot("01b-loaded")
-          ensure_app()
-          tap(540, 1064); time.sleep(3); typ(os.environ.get("PROBE_EMAIL", "")); shot("02-email-typed")
-          dismiss_kb(); ensure_app()
-          tap(540, 1242); time.sleep(2); typ(os.environ.get("PROBE_PASSWORD", "")); shot("03-password-typed")
-          dismiss_kb(); ensure_app()
-          tap(540, 1594); time.sleep(8); shot("04-after-signin")
-          tap(540, 1594); time.sleep(6); shot("04b-retry-signin")
-          ensure_app()
-          for j, x in enumerate([108, 324, 540, 756, 972]):
-              tap(x, 1810); shot(f"05-nav-{j+1}")
-          tap(540, 900); shot("06-card-tap")
-          tap(112, 1860); shot("07-after-back")
-          swipe = lambda: (run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300"), time.sleep(2))
-          swipe(); shot("08-scrolled")
-          tap(945, 300); shot("09-top-right")
-          tap(540, 1650); shot("10-fab")
-          tap(540, 700); typ("Winter wellness tips"); shot("11-topic-typed")
-          dismiss_kb(); tap(540, 1500); time.sleep(8); shot("12-after-generate")
-          PYEOF
+          cat > probe.sh << 'EOS'
+          #!/usr/bin/env bash
+          set -u
+          python3 probe.py
+          EOS
           chmod +x probe.sh
-          ls -l probe.sh probe.py
-      - name: Probe on emulator
-        env:
-          PROBE_EMAIL: ${{ inputs.probe_email }}
-          PROBE_PASSWORD: ${{ inputs.probe_password }}
+          cat > probe.py << 'PYEOF'
+          import os, subprocess, sys, time
+          def log(msg):
+              print(f"[probe] {msg}", flush=True)
+          def run(*args):
+              log(" ".join(args))
+              return subprocess.run(args, stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT, text=True, timeout=120).stdout
+          def shot(name):
+              run("adb", "exec-out", "screencap", "-p")
+              # screencap -p to stdout is binary; use a file instead
+              run("adb", "shell", "screencap", "-p", f"/sdcard/{name}.png")
+              run("adb", "pull", f"/sdcard/{name}.png", f"shots/{name}.png")
+              log(f"saved {name}.png")
+          def tap(x, y):
+              run("adb", "shell", "input", "tap", str(x), str(y))
+              time.sleep(2)
+          def typ(s):
+              run("adb", "shell", "input", "text", s.replace('%', '%25').replace(' ', '%s'))
+              time.sleep(1)
+          def wait_for_app(pkg, tries=40):
+              for i in range(tries):
+                  out = run("adb", "shell", "dumpsys", "window", "windows")
+                  if pkg in out and "mCurrentFocus" in out:
+                      for line in out.splitlines():
+                          if "mCurrentFocus" in line and pkg in line:
+                              log(f"app in foreground after {i+1} tries")
+                              return True
+                  time.sleep(5)
+              return False
+          def dismiss_kb():
+              # Close Gboard: tap its collapse key, bottom-left of the keyboard.
+              tap(112, 1860)
+              time.sleep(1)
+          def ensure_app():
+              out = run("adb", "shell", "dumpsys", "window", "windows")
+              for line in out.splitlines():
+                  if "mCurrentFocus" in line:
+                      if "contentflow" in line.lower():
+                          return
+                      log(f"foreground is not the app: {line.strip()}")
+                      run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_mobile", "-c", "android.intent.category.LAUNCHER", "1")
+                      time.sleep(5)
+                      return
+          def wait_boot(tries=60):
+              for i in range(tries):
+                  out = run("adb", "shell", "getprop", "sys.boot_completed")
+                  if out.strip() == "1":
+                      log("emulator booted")
+                      return
+                  time.sleep(5)
+              raise SystemExit("emulator did not boot")
+          def main():
+              pkg = "com.contentflow.global.contentflow_mobile"
+              email = os.environ["PROBE_EMAIL"]
+              password = os.environ["PROBE_PASSWORD"]
+              os.makedirs("shots", exist_ok=True)
+              wait_boot()
+              run("adb", "shell", "wm", "size", "1080x1920")
+              run("adb", "shell", "wm", "density", "400")
+              run("adb", "shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
+              run("adb", "shell", "pm", "disable-user", "--user", "0", "com.android.launcher3")
+              run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+              wait_for_app(pkg)
+              time.sleep(3)
+              shot("01-login")
+              # --- login: tap-only, one field at a time ----------------
+              tap(540, 1064)          # Email
+              typ(email)
+              shot("02-email-typed")
+              dismiss_kb()
+              ensure_app()
+              tap(540, 1242)          # Password
+              typ(password)
+              shot("03-password-typed")
+              dismiss_kb()
+              ensure_app()
+              tap(540, 1594)          # Sign in
+              shot("04-after-signin")
+              tap(540, 1594)          # retry in case the first tap missed
+              shot("04b-retry-signin")
+              # --- walk the main screens --------------------------------
+              tap(108, 1810)          # Home tab
+              shot("05-home")
+              tap(324, 1810)          # second tab
+              shot("06-tab2")
+              tap(540, 1810)          # third tab
+              shot("07-tab3")
+              tap(756, 1810)          # fourth tab
+              shot("08-tab4")
+              tap(972, 1810)          # fifth tab
+              shot("09-tab5")
+              tap(540, 900)           # first card on the landing screen
+              shot("10-card")
+              run("adb", "shell", "input", "keyevent", "4")
+              time.sleep(2)
+              shot("11-after-back")
+              swipe = lambda: (run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300"), time.sleep(1))
+              swipe()
+              shot("12-scrolled")
+              tap(945, 300)           # top-right action
+              shot("13-top-right")
+              run("adb", "shell", "input", "keyevent", "4")
+              time.sleep(2)
+              tap(540, 1650)          # FAB / create button
+              shot("14-create")
+              tap(540, 700)           # topic field
+              typ("Winter wellness tips")
+              shot("15-topic-typed")
+              tap(540, 1500)          # generate button
+              time.sleep(5)
+              shot("16-generated")
+              log("probe walk complete")
+          if __name__ == "__main__":
+              main()
+          PYEOF
+      - name: Run probe on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -144,13 +205,14 @@ jobs:
           arch: x86_64
           profile: pixel_6
           force-avd-creation: true
-          disable-linux-hw-accel: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: bash probe.sh
+        env:
+          PROBE_EMAIL: ${{ inputs.probe_email }}
+          PROBE_PASSWORD: ${{ inputs.probe_password }}
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: play-probe-contentflow
-          path: probe
+          path: shots/
           retention-days: 7
