@@ -53,6 +53,13 @@
 # giving up, dump diagnostics: is the app process alive (pidof), any
 # AndroidRuntime crash in logcat, and which activity is actually on top.
 #
+# (Round 10, attempt 7) attempt 6 proved the app IS alive (pid 3326) and
+# its activity IS the ResumedActivity, with no app crash in logcat — the
+# probe just could not see it: dumpsys window windows mCurrentFocus never
+# contains the package on this emulator. Detect the foreground app via
+# dumpsys activity activities ResumedActivity instead (both wait_for_app
+# and ensure_app).
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -126,12 +133,11 @@ jobs:
               time.sleep(1)
           def wait_for_app(pkg, tries=40):
               for i in range(tries):
-                  out = run("adb", "shell", "dumpsys", "window", "windows")
-                  if pkg in out and "mCurrentFocus" in out:
-                      for line in out.splitlines():
-                          if "mCurrentFocus" in line and pkg in line:
-                              log(f"app in foreground after {i+1} tries")
-                              return True
+                  out = run("adb", "shell", "dumpsys", "activity", "activities")
+                  for line in out.splitlines():
+                      if "ResumedActivity" in line and pkg in line:
+                          log(f"app in foreground after {i+1} tries")
+                          return True
                   time.sleep(5)
               return False
           def dismiss_kb():
@@ -139,9 +145,9 @@ jobs:
               tap(112, 1860)
               time.sleep(1)
           def ensure_app():
-              out = run("adb", "shell", "dumpsys", "window", "windows")
+              out = run("adb", "shell", "dumpsys", "activity", "activities")
               for line in out.splitlines():
-                  if "mCurrentFocus" in line:
+                  if "ResumedActivity" in line:
                       if "contentflow" in line.lower():
                           return
                       log(f"foreground is not the app: {line.strip()}")
