@@ -90,7 +90,6 @@ jobs:
               return subprocess.run(args, stdout=subprocess.PIPE,
                   stderr=subprocess.STDOUT, text=True, timeout=120).stdout
           def shot(name):
-              run("adb", "exec-out", "screencap", "-p")
               # screencap -p to stdout is binary; use a file instead
               run("adb", "shell", "screencap", "-p", f"/sdcard/{name}.png")
               run("adb", "pull", f"/sdcard/{name}.png", f"shots/{name}.png")
