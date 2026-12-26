@@ -92,7 +92,6 @@ class ApiClient {
         options: Options(receiveTimeout: kGenerateTimeout),
         data: {
           'topic': topic,
-          'count': titleCount,
           if (targetMarket != null && targetMarket.isNotEmpty)
             'targetMarket': targetMarket,
           if (material != null && material.trim().isNotEmpty)
