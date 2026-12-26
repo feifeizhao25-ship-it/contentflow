@@ -1,0 +1,335 @@
+# Formal Play-store phone screenshots (ContentFlow).
+# Boots a Pixel emulator, signs in with the probe account, captures the
+# phone screenshots at 1080x1920, and uploads them as an artifact.
+# The assemble workflow (play-assemble.yml) copies the verified frames
+# into store-assets/play/phone/ and commits them to main. This workflow
+# never commits by itself.
+#
+# Probe account: feifeizhao25+cfp0-1225@gmail.com (password via input).
+# Login: tap-only, focus gate (tap_field, 3 attempts), and a login
+# confirmation (confirm_login): after signing in, tap the Email
+# coordinate; if the keyboard opens we are still on the login page and
+# the whole login is re-run (require_focus, so a false positive cannot
+# type into the home page). ensure_logged_in() is the safety net for an
+# emulator restart (relaunch + re-login; the session persists across a
+# restart, so a re-login bails out when already signed in).
+# Bottom nav (y~1765, measured from the probe home page): Today 116,
+# Create 312, Assets 506, Insights 701, Account 897. Pricing/settings
+# live inside Account (to be confirmed from the frames).
+#
+# NOTE: keep shots.sh/shots.py inline heredocs — do not move them
+# into files, so this workflow stays self-contained.
+name: Play shots (ContentFlow)
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe_email:
+        description: Probe account email
+        required: false
+        default: 'feifeizhao25+cfp0-1225@gmail.com'
+      probe_password:
+        description: Probe account password
+        required: true
+        default: ''
+      probe_name:
+        description: Probe account display name
+        required: false
+        default: 'ContentFlow Probe'
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+      - name: Ensure KVM is usable
+        run: |
+          ls -l /dev/kvm || true
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm
+          id
+      - name: Install emulator dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpulse0 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1
+      - name: Build release APK
+        env:
+          ALLOW_DEBUG_RELEASE_SIGNING: 'true'
+        run: |
+          cd android-global
+          flutter pub get
+          flutter build apk --release --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
+      - name: Write shoot files
+        run: |
+          cat > shots.sh << 'EOS'
+          #!/usr/bin/env bash
+          set -u
+          python3 shots.py
+          EOS
+          chmod +x shots.sh
+          cat > shots.py << 'PYEOF'
+          import os, subprocess, sys, time
+          def log(msg):
+              print(f"[shots] {msg}", flush=True)
+          def run(*args):
+              log(" ".join(args))
+              return subprocess.run(args, stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT, text=True, timeout=120).stdout
+          def shot(name):
+              # screencap -p to stdout is binary; use a file instead
+              run("adb", "shell", "screencap", "-p", f"/sdcard/{name}.png")
+              run("adb", "pull", f"/sdcard/{name}.png", f"shots/{name}.png")
+              log(f"saved {name}.png")
+          def tap(x, y):
+              run("adb", "shell", "input", "tap", str(x), str(y))
+              time.sleep(2)
+          def typ(s):
+              run("adb", "shell", "input", "text", s.replace('%', '%25').replace(' ', '%s'))
+              time.sleep(1)
+          def wait_for_app(pkg, tries=40):
+              for i in range(tries):
+                  out = run("adb", "shell", "dumpsys", "activity", "activities")
+                  for line in out.splitlines():
+                      if "ResumedActivity" in line and pkg in line:
+                          log(f"app in foreground after {i+1} tries")
+                          return True
+                  time.sleep(5)
+              return False
+          def dismiss_kb():
+              # Close Gboard: tap its collapse key, bottom-left of the keyboard.
+              tap(112, 1860)
+              time.sleep(1)
+          def kb_visible():
+              # True when the soft keyboard is up (a text field has focus).
+              out = run("adb", "shell", "dumpsys", "input_method")
+              for line in out.splitlines():
+                  if "mInputMethodWindowVisible" in line:
+                      return "true" in line.lower()
+              # Fallback: an InputMethod window in the window list.
+              out = run("adb", "shell", "dumpsys", "window", "windows")
+              return "InputMethod" in out
+          def tap_field(x, y, name, attempts=3):
+              # Tap a text field and confirm it took focus (keyboard up).
+              # Retry if the tap did not focus it. Returns True when the
+              # keyboard is up after the tap.
+              for attempt in range(1, attempts + 1):
+                  tap(x, y)
+                  time.sleep(2)
+                  if kb_visible():
+                      log(f"{name} field focused (keyboard up) after tap {attempt}")
+                      return True
+                  log(f"{name} field not focused after tap {attempt}, retrying")
+              return False
+          def app_resumed():
+              out = run("adb", "shell", "dumpsys", "activity", "activities")
+              for line in out.splitlines():
+                  if "ResumedActivity" in line:
+                      return "com.contentflow.global.contentflow_global" in line
+              return False
+          def do_login(email, password, tag="", require_focus=False):
+              # Type the probe credentials and tap Sign in. When
+              # require_focus is set (re-login after the app was
+              # relaunched), bail out if the Email field never takes
+              # focus: we are probably already signed in and not on the
+              # login page, so typing would land on the wrong screen.
+              if not tap_field(540, 1060, "Email"):
+                  if require_focus:
+                      log("Email field did not focus; not on the login page, skipping re-login")
+                      return False
+                  log("Email field did not focus, typing anyway for evidence")
+              typ(email)
+              shot(tag + "02-email-typed")
+              dismiss_kb()
+              ensure_app()
+              handle_anr()
+              tap_field(540, 1242, "Password")
+              typ(password)
+              shot(tag + "03-password-typed")
+              dismiss_kb()
+              ensure_app()
+              handle_anr()
+              tap(540, 1630)          # Sign in
+              shot(tag + "04-after-signin")
+              tap(540, 1630)          # retry in case the first tap missed
+              shot(tag + "04b-retry-signin")
+              return True
+          def ensure_logged_in(email, password):
+              # Liveness gate: if the emulator rebooted or the app left
+              # the foreground, relaunch it and re-run the login steps
+              # before continuing. Returns True when the app is in the
+              # foreground.
+              boot = run("adb", "shell", "getprop", "sys.boot_completed").strip()
+              if boot != "1":
+                  log("emulator rebooting, waiting for boot")
+                  wait_boot()
+              if app_resumed():
+                  return True
+              log("app not in foreground, relaunching")
+              run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_global", "-c", "android.intent.category.LAUNCHER", "1")
+              if not wait_for_app("com.contentflow.global.contentflow_global"):
+                  return False
+              log("app relaunched, re-running login")
+              time.sleep(10)
+              handle_anr()
+              shot("r01-login")
+              handle_anr()
+              do_login(email, password, tag="r", require_focus=True)
+              return True
+          def confirm_login(email, password, max_rounds=2):
+              # After a login attempt, check whether we are still on the
+              # login page by tapping the Email coordinate: if the
+              # keyboard opens, the login page is still showing and the
+              # whole login is re-run (require_focus, so a false positive
+              # cannot type into the home page). If the keyboard stays
+              # down, we are past the login page. Reset to the Today tab
+              # afterwards in case the probe tap opened a card.
+              time.sleep(5)
+              for rnd in range(1, max_rounds + 1):
+                  tap(540, 1060)
+                  time.sleep(2)
+                  if kb_visible():
+                      log(f"still on login page (round {rnd}), re-running login")
+                      dismiss_kb()
+                      ensure_app()
+                      do_login(email, password, tag="c", require_focus=True)
+                      time.sleep(5)
+                      continue
+                  log("past the login page")
+                  tap(116, 1765)
+                  time.sleep(2)
+                  return True
+              log("login still not confirmed after retries")
+              return False
+          def anr_present():
+              # The ANR dialog is a system dialog, so uiautomator dump
+              # captures its text even though the Flutter UI exposes none.
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              out = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              return "responding" in out
+          def handle_anr(max_tries=3):
+              # Tap Wait on the ANR dialog ("<app> isn't responding") and
+              # give the app time to recover. Returns True if an ANR dialog
+              # is still present after the retries.
+              for _ in range(max_tries):
+                  if not anr_present():
+                      return False
+                  log("ANR dialog present, tapping Wait")
+                  tap(292, 1080)
+                  time.sleep(30)
+              return anr_present()
+          def ensure_app():
+              out = run("adb", "shell", "dumpsys", "activity", "activities")
+              for line in out.splitlines():
+                  if "ResumedActivity" in line:
+                      if "contentflow" in line.lower():
+                          return
+                      log(f"foreground is not the app: {line.strip()}")
+                      run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_global", "-c", "android.intent.category.LAUNCHER", "1")
+                      time.sleep(5)
+                      return
+          def wait_boot(tries=60):
+              for i in range(tries):
+                  out = run("adb", "shell", "getprop", "sys.boot_completed")
+                  if out.strip() == "1":
+                      log("emulator booted")
+                      return
+                  time.sleep(5)
+              raise SystemExit("emulator did not boot")
+          def main():
+              pkg = "com.contentflow.global.contentflow_global"
+              email = os.environ["PROBE_EMAIL"]
+              password = os.environ["PROBE_PASSWORD"]
+              os.makedirs("shots", exist_ok=True)
+              wait_boot()
+              install_out = run("adb", "install", "-r", "android-global/build/app/outputs/flutter-apk/app-release.apk")
+              log(f"install result: {install_out.strip()}")
+              pkgs = run("adb", "shell", "pm", "list", "packages", pkg)
+              log(f"installed packages: {pkgs.strip()}")
+              if pkg not in pkgs:
+                  raise SystemExit("APK install failed: package not present after adb install")
+              run("adb", "shell", "wm", "size", "1080x1920")
+              run("adb", "shell", "wm", "density", "400")
+              run("adb", "shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
+              run("adb", "shell", "pm", "disable-user", "--user", "0", "com.android.launcher3")
+              monkey_out = run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+              log(f"monkey result: {monkey_out.strip()}")
+              if not wait_for_app(pkg):
+                  log("app not in foreground, retrying launch")
+                  run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
+                  if not wait_for_app(pkg):
+                      pid = run("adb", "shell", "pidof", pkg)
+                      log(f"app pid: {pid.strip() or 'not running'}")
+                      crash = run("adb", "logcat", "-d", "-s", "AndroidRuntime")
+                      for line in crash.splitlines():
+                          if line.strip():
+                              log(f"AndroidRuntime: {line.strip()}")
+                      top = run("adb", "shell", "dumpsys", "activity", "activities")
+                      for line in top.splitlines():
+                          if "ResumedActivity" in line:
+                              log(f"top activity: {line.strip()}")
+                      raise SystemExit("app did not reach foreground after launch")
+              # App is in foreground. Cold start on this emulator is slow;
+              # give the Flutter engine time to draw the login form, and
+              # clear any ANR dialog before the first tap.
+              time.sleep(10)
+              handle_anr()
+              shot("01-login")
+              handle_anr()
+              # --- login: tap-only, one field at a time ----------------
+              do_login(email, password)
+              confirm_login(email, password)
+              ensure_logged_in(email, password)
+              shot("04-home")
+              # --- Create: topic form, generate a draft ----------------
+              tap(312, 1765)          # Create tab
+              shot("05-create")
+              tap(540, 700)           # topic field
+              typ("Winter wellness tips")
+              shot("06-topic-typed")
+              tap(540, 1500)          # generate button
+              time.sleep(20)
+              shot("07-generated")
+              # --- Assets -------------------------------------------------
+              ensure_logged_in(email, password)
+              tap(506, 1765)          # Assets tab
+              shot("08-assets")
+              # --- Insights -----------------------------------------------
+              tap(701, 1765)          # Insights tab
+              shot("09-insights")
+              # --- Account (pricing / settings live here) -----------------
+              tap(897, 1765)          # Account tab
+              shot("10-account")
+              run("adb", "shell", "input", "swipe", "540", "1400", "540", "700", "300")
+              time.sleep(1)
+              shot("11-account-scrolled")
+              log("shoot complete")
+          if __name__ == "__main__":
+              main()
+          PYEOF
+      - name: Run shoot on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash shots.sh
+        env:
+          PROBE_EMAIL: ${{ inputs.probe_email }}
+          PROBE_PASSWORD: ${{ inputs.probe_password }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-shots-contentflow
+          path: shots/
+          retention-days: 7
