@@ -60,6 +60,13 @@
 # dumpsys activity activities ResumedActivity instead (both wait_for_app
 # and ensure_app).
 #
+# (Round 10, attempt 8) attempt 7 reached the real login page but the app
+# ANR-froze there (debug build on a slow emulator). Switch to a release
+# build (ALLOW_DEBUG_RELEASE_SIGNING=true for the CI keystore), install
+# app-release.apk, wait 10s after foreground, and clear any ANR dialog
+# (tap Wait at 292,1080, wait 30s) before the first tap and before each
+# login field.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -99,11 +106,13 @@ jobs:
           sudo chmod 666 /dev/kvm || true
           ls -l /dev/kvm
           id
-      - name: Build debug APK
+      - name: Build release APK
+        env:
+          ALLOW_DEBUG_RELEASE_SIGNING: 'true'
         run: |
           cd android-global
           flutter pub get
-          flutter build apk --debug --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
+          flutter build apk --release --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
       - name: Write probe files
         run: |
           cat > probe.sh << 'EOS'
@@ -144,6 +153,23 @@ jobs:
               # Close Gboard: tap its collapse key, bottom-left of the keyboard.
               tap(112, 1860)
               time.sleep(1)
+          def anr_present():
+              # The ANR dialog is a system dialog, so uiautomator dump
+              # captures its text even though the Flutter UI exposes none.
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              out = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              return "responding" in out
+          def handle_anr(max_tries=3):
+              # Tap Wait on the ANR dialog ("<app> isn't responding") and
+              # give the app time to recover. Returns True if an ANR dialog
+              # is still present after the retries.
+              for _ in range(max_tries):
+                  if not anr_present():
+                      return False
+                  log("ANR dialog present, tapping Wait")
+                  tap(292, 1080)
+                  time.sleep(30)
+              return anr_present()
           def ensure_app():
               out = run("adb", "shell", "dumpsys", "activity", "activities")
               for line in out.splitlines():
@@ -168,7 +194,7 @@ jobs:
               password = os.environ["PROBE_PASSWORD"]
               os.makedirs("shots", exist_ok=True)
               wait_boot()
-              install_out = run("adb", "install", "-r", "android-global/build/app/outputs/flutter-apk/app-debug.apk")
+              install_out = run("adb", "install", "-r", "android-global/build/app/outputs/flutter-apk/app-release.apk")
               log(f"install result: {install_out.strip()}")
               pkgs = run("adb", "shell", "pm", "list", "packages", pkg)
               log(f"installed packages: {pkgs.strip()}")
@@ -195,19 +221,26 @@ jobs:
                           if "ResumedActivity" in line:
                               log(f"top activity: {line.strip()}")
                       raise SystemExit("app did not reach foreground after launch")
-              time.sleep(3)
+              # App is in foreground. Cold start on this emulator is slow;
+              # give the Flutter engine time to draw the login form, and
+              # clear any ANR dialog before the first tap.
+              time.sleep(10)
+              handle_anr()
               shot("01-login")
+              handle_anr()
               # --- login: tap-only, one field at a time ----------------
               tap(540, 1064)          # Email
               typ(email)
               shot("02-email-typed")
               dismiss_kb()
               ensure_app()
+              handle_anr()
               tap(540, 1242)          # Password
               typ(password)
               shot("03-password-typed")
               dismiss_kb()
               ensure_app()
+              handle_anr()
               tap(540, 1594)          # Sign in
               shot("04-after-signin")
               tap(540, 1594)          # retry in case the first tap missed
