@@ -67,6 +67,15 @@
 # (tap Wait at 292,1080, wait 30s) before the first tap and before each
 # login field.
 #
+# (Round 10, attempt 9) attempt 8 fixed the ANR (release build) and the
+# password input, but the Email tap never focused the field (02 shows an
+# empty Email, sign-in fails with "Email and password are required"). Add
+# a focus gate: tap a field, confirm the keyboard opened via dumpsys
+# input_method, retry once if not. Also check liveness (boot completed
+# and app resumed) before the walk and before /create: the emulator
+# rebooted mid-run in attempts 7 and 8, wasting the tail shots. Email
+# (540,1060) and Sign in (540,1630) re-measured from attempt 8 frames.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -153,6 +162,46 @@ jobs:
               # Close Gboard: tap its collapse key, bottom-left of the keyboard.
               tap(112, 1860)
               time.sleep(1)
+          def kb_visible():
+              # True when the soft keyboard is up (a text field has focus).
+              out = run("adb", "shell", "dumpsys", "input_method")
+              for line in out.splitlines():
+                  if "mInputMethodWindowVisible" in line:
+                      return "true" in line.lower()
+              # Fallback: an InputMethod window in the window list.
+              out = run("adb", "shell", "dumpsys", "window", "windows")
+              return "InputMethod" in out
+          def tap_field(x, y, name):
+              # Tap a text field and confirm it took focus (keyboard up).
+              # Retry once if the first tap did not focus it. Returns True
+              # when the keyboard is up after the tap.
+              for attempt in (1, 2):
+                  tap(x, y)
+                  time.sleep(2)
+                  if kb_visible():
+                      log(f"{name} field focused (keyboard up) after tap {attempt}")
+                      return True
+                  log(f"{name} field not focused after tap {attempt}, retrying")
+              return False
+          def app_resumed():
+              out = run("adb", "shell", "dumpsys", "activity", "activities")
+              for line in out.splitlines():
+                  if "ResumedActivity" in line:
+                      return "com.contentflow.global.contentflow_global" in line
+              return False
+          def ensure_alive():
+              # If the emulator rebooted mid-run, wait for boot; if the app
+              # left the foreground, relaunch it. Returns True when the app
+              # is resumed.
+              boot = run("adb", "shell", "getprop", "sys.boot_completed").strip()
+              if boot != "1":
+                  log("emulator rebooting, waiting for boot")
+                  wait_boot()
+              if app_resumed():
+                  return True
+              log("app not in foreground, relaunching")
+              run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_global", "-c", "android.intent.category.LAUNCHER", "1")
+              return wait_for_app("com.contentflow.global.contentflow_global")
           def anr_present():
               # The ANR dialog is a system dialog, so uiautomator dump
               # captures its text even though the Flutter UI exposes none.
@@ -229,23 +278,24 @@ jobs:
               shot("01-login")
               handle_anr()
               # --- login: tap-only, one field at a time ----------------
-              tap(540, 1064)          # Email
+              tap_field(540, 1060, "Email")
               typ(email)
               shot("02-email-typed")
               dismiss_kb()
               ensure_app()
               handle_anr()
-              tap(540, 1242)          # Password
+              tap_field(540, 1242, "Password")
               typ(password)
               shot("03-password-typed")
               dismiss_kb()
               ensure_app()
               handle_anr()
-              tap(540, 1594)          # Sign in
+              tap(540, 1630)          # Sign in
               shot("04-after-signin")
-              tap(540, 1594)          # retry in case the first tap missed
+              tap(540, 1630)          # retry in case the first tap missed
               shot("04b-retry-signin")
               # --- walk the main screens --------------------------------
+              ensure_alive()
               tap(108, 1810)          # Home tab
               shot("05-home")
               tap(324, 1810)          # second tab
@@ -268,6 +318,7 @@ jobs:
               shot("13-top-right")
               run("adb", "shell", "input", "keyevent", "4")
               time.sleep(2)
+              ensure_alive()
               tap(540, 1650)          # FAB / create button
               shot("14-create")
               tap(540, 700)           # topic field
