@@ -56,6 +56,8 @@ class AuthGate extends ConsumerWidget {
     final authAsync = ref.watch(authStateProvider);
 
     return authAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       data: (isAuthed) => isAuthed ? const MainScreen() : const LoginScreen(),
       loading: () =>
           const Scaffold(body: const CfLoading()),
