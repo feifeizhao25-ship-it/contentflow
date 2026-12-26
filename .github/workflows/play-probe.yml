@@ -29,6 +29,13 @@
 # curl: it never forwards to cf-api), so the app must talk to cf-api
 # directly. No app code change; only the build-time base URL.
 #
+# (Round 10, attempt 3) install the debug APK explicitly after boot
+# and fail fast if the app never reaches the foreground: attempts 1-2
+# never launched the app and shot only "Pixel is starting...". The
+# cf-web gateway was fixed 2026-12-26 12:08 (production web login
+# verified 200 with token), so the build uses the production web
+# API base URL again instead of the direct cf-api workaround.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -72,7 +79,7 @@ jobs:
         run: |
           cd android-global
           flutter pub get
-          flutter build apk --debug --dart-define=API_BASE_URL=https://cf-api-production-6ec151c3.up.railway.app/api/v1
+          flutter build apk --debug --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
       - name: Write probe files
         run: |
           cat > probe.sh << 'EOS'
@@ -138,12 +145,14 @@ jobs:
               password = os.environ["PROBE_PASSWORD"]
               os.makedirs("shots", exist_ok=True)
               wait_boot()
+              run("adb", "install", "-r", "android-global/build/app/outputs/flutter-apk/app-debug.apk")
               run("adb", "shell", "wm", "size", "1080x1920")
               run("adb", "shell", "wm", "density", "400")
               run("adb", "shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
               run("adb", "shell", "pm", "disable-user", "--user", "0", "com.android.launcher3")
               run("adb", "shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
-              wait_for_app(pkg)
+              if not wait_for_app(pkg):
+                  raise SystemExit("app did not reach foreground after launch")
               time.sleep(3)
               shot("01-login")
               # --- login: tap-only, one field at a time ----------------
