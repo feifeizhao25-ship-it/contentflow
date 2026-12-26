@@ -76,6 +76,15 @@
 # rebooted mid-run in attempts 7 and 8, wasting the tail shots. Email
 # (540,1060) and Sign in (540,1630) re-measured from attempt 8 frames.
 #
+# (Round 10, attempt 10) regression run for the login fix (commit
+# 50d53a9): AuthGate swapped LoginScreen for a loading page on auth
+# reload, disposing the field controllers and wiping the email; the fix
+# adds skipLoadingOnReload/skipLoadingOnRefresh so the form stays
+# mounted. Reuse attempt 9's focus gate and liveness check, and now
+# re-run the whole login after a relaunch (attempt 9 relaunched the app
+# but kept shooting the fresh login page). Login is factored into
+# do_login(); ensure_logged_in() relaunches + re-logs in when needed.
+#
 # NOTE: keep probe.sh/probe.py inline heredocs — do not move them
 # into files, so this workflow stays self-contained.
 name: Probe walk-through (ContentFlow)
@@ -189,10 +198,39 @@ jobs:
                   if "ResumedActivity" in line:
                       return "com.contentflow.global.contentflow_global" in line
               return False
-          def ensure_alive():
-              # If the emulator rebooted mid-run, wait for boot; if the app
-              # left the foreground, relaunch it. Returns True when the app
-              # is resumed.
+          def do_login(email, password, tag="", require_focus=False):
+              # Type the probe credentials and tap Sign in. When
+              # require_focus is set (re-login after the app was
+              # relaunched), bail out if the Email field never takes
+              # focus: we are probably already signed in and not on the
+              # login page, so typing would land on the wrong screen.
+              if not tap_field(540, 1060, "Email"):
+                  if require_focus:
+                      log("Email field did not focus; not on the login page, skipping re-login")
+                      return False
+                  log("Email field did not focus, typing anyway for evidence")
+              typ(email)
+              shot(tag + "02-email-typed")
+              dismiss_kb()
+              ensure_app()
+              handle_anr()
+              tap_field(540, 1242, "Password")
+              typ(password)
+              shot(tag + "03-password-typed")
+              dismiss_kb()
+              ensure_app()
+              handle_anr()
+              tap(540, 1630)          # Sign in
+              shot(tag + "04-after-signin")
+              tap(540, 1630)          # retry in case the first tap missed
+              shot(tag + "04b-retry-signin")
+              return True
+          def ensure_logged_in(email, password):
+              # Liveness gate for the walk: if the emulator rebooted or
+              # the app left the foreground, relaunch it and re-run the
+              # login steps before continuing (attempt 9 recovered the
+              # app but kept shooting the fresh login page). Returns True
+              # when the app is in the foreground.
               boot = run("adb", "shell", "getprop", "sys.boot_completed").strip()
               if boot != "1":
                   log("emulator rebooting, waiting for boot")
@@ -201,7 +239,15 @@ jobs:
                   return True
               log("app not in foreground, relaunching")
               run("adb", "shell", "monkey", "-p", "com.contentflow.global.contentflow_global", "-c", "android.intent.category.LAUNCHER", "1")
-              return wait_for_app("com.contentflow.global.contentflow_global")
+              if not wait_for_app("com.contentflow.global.contentflow_global"):
+                  return False
+              log("app relaunched, re-running login")
+              time.sleep(10)
+              handle_anr()
+              shot("r01-login")
+              handle_anr()
+              do_login(email, password, tag="r", require_focus=True)
+              return True
           def anr_present():
               # The ANR dialog is a system dialog, so uiautomator dump
               # captures its text even though the Flutter UI exposes none.
@@ -278,24 +324,9 @@ jobs:
               shot("01-login")
               handle_anr()
               # --- login: tap-only, one field at a time ----------------
-              tap_field(540, 1060, "Email")
-              typ(email)
-              shot("02-email-typed")
-              dismiss_kb()
-              ensure_app()
-              handle_anr()
-              tap_field(540, 1242, "Password")
-              typ(password)
-              shot("03-password-typed")
-              dismiss_kb()
-              ensure_app()
-              handle_anr()
-              tap(540, 1630)          # Sign in
-              shot("04-after-signin")
-              tap(540, 1630)          # retry in case the first tap missed
-              shot("04b-retry-signin")
+              do_login(email, password)
               # --- walk the main screens --------------------------------
-              ensure_alive()
+              ensure_logged_in(email, password)
               tap(108, 1810)          # Home tab
               shot("05-home")
               tap(324, 1810)          # second tab
@@ -318,7 +349,7 @@ jobs:
               shot("13-top-right")
               run("adb", "shell", "input", "keyevent", "4")
               time.sleep(2)
-              ensure_alive()
+              ensure_logged_in(email, password)
               tap(540, 1650)          # FAB / create button
               shot("14-create")
               tap(540, 700)           # topic field
