@@ -1,0 +1,91 @@
+# play-assemble.yml — assemble the 8 verified Play phone screenshots.
+# Every source frame was verified frame by frame (real UI, English,
+# 1080x1920, no error cards):
+#   01-home      <- play-shots run 3 (51962642815), 04-home.png (Today home)
+#   02-create    <- play-shots run 1 (51958415578), 05-create.png (/create form)
+#   03-generated <- play-shots-gen run 2 (52051409743), 03-generated-scrolled.png
+#   04-pricing   <- play-shots-topup run 1 (51964367102), 13-pricing-plan.png
+#   05-assets    <- play-shots run 3 (51962642815), 08-assets.png (Assets Library)
+#   06-insights  <- play-shots-final run 5 (52044049528), 06b-insights-refresh.png
+#   07-account   <- play-shots run 3 (51962642815), 10-account.png
+#   08-login     <- play-shots-final run 5 (52044049528), 01-login.png
+# Copies by file name inside each run's own directory (artifact layouts
+# differ per run), verifies all 8 are 1080x1920, then commits them to
+# store-assets/play/phone/ on main.
+name: Play assemble (ContentFlow)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Download shot artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p shots-src
+          gh run download 51962642815 --name play-shots-contentflow --dir shots-src/shots3
+          gh run download 51958415578 --name play-shots-contentflow --dir shots-src/shots1
+          gh run download 52051409743 --name play-shots-gen-contentflow --dir shots-src/gen2
+          gh run download 51964367102 --name play-shots-topup-contentflow --dir shots-src/topup1
+          gh run download 52044049528 --name play-shots-final-contentflow --dir shots-src/final5
+          find shots-src -name '*.png' | sort
+
+      - name: Assemble the 8 phone screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p store-assets/play/phone
+          copy_one() {
+            src="$(find "shots-src/$1" -name "$2" -print -quit)"
+            if [ -z "$src" ]; then echo "MISSING source frame: $1/$2"; exit 1; fi
+            cp "$src" "store-assets/play/phone/$3"
+            echo "$3 <- $src"
+          }
+          copy_one shots3 04-home.png 01-home.png
+          copy_one shots1 05-create.png 02-create.png
+          copy_one gen2 03-generated-scrolled.png 03-generated.png
+          copy_one topup1 13-pricing-plan.png 04-pricing.png
+          copy_one shots3 08-assets.png 05-assets.png
+          copy_one final5 06b-insights-refresh.png 06-insights.png
+          copy_one shots3 10-account.png 07-account.png
+          copy_one final5 01-login.png 08-login.png
+          ls -la store-assets/play/phone/
+
+      - name: Verify the 8 screenshots
+        run: |
+          set -euo pipefail
+          test "$(ls store-assets/play/phone/*.png | wc -l)" = "8"
+          python3 - <<'PY'
+          import glob, struct
+          for p in sorted(glob.glob('store-assets/play/phone/*.png')):
+              with open(p, 'rb') as f:
+                  d = f.read(33)
+              w, h = struct.unpack('>II', d[16:24])
+              print(p, w, h)
+              assert (w, h) == (1080, 1920), p
+          print('all 8 screenshots are 1080x1920')
+          PY
+
+      - name: Commit screenshots to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add store-assets/play/phone/
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+            exit 0
+          fi
+          git commit -m "Add Play phone screenshots for ContentFlow (8 images, 1080x1920)"
+          git push origin main
+          git log --oneline -3
