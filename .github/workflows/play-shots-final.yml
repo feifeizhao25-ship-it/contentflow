@@ -1,26 +1,24 @@
 # Final Play-store phone screenshots (ContentFlow).
 # Captures only the two frames still missing after the v3 shoot and the
-# pricing top-up: the generation result (Create -> Generate content pack;
-# the generation API was fixed 2026-12-27) and a clean Insights frame
-# (/analytics/overview is live now). Does NOT re-shoot the frames already
-# verified good (home, create, assets, account, login, pricing).
-# Never commits by itself; the assemble workflow copies the verified
-# frames into store-assets/play/phone/ and commits them to main.
+# pricing top-up: the generation result (Create -> Generate content pack)
+# and a clean Insights frame (/analytics/overview is live now). Does NOT
+# re-shoot the frames already verified good (home, create, assets,
+# account, login, pricing). Never commits by itself; the assemble
+# workflow copies the verified frames into store-assets/play/phone/
+# and commits them to main.
 # Create form: Enter topic field ~(460,790); the Generate content pack
 # button is below the fold - scroll, then read its real bounds from
 # the UI dump (find_generate_button). Generation takes 1-2 minutes;
-# shoot twice (90s and 150s) so the verifier can pick the fully
-# rendered frame. Insights: wait 15s for /analytics/overview, shoot;
+# shoot twice (90s and 150s). Insights: wait 15s for data, shoot;
 # pull to refresh and shoot once more as a backup.
-# Round 1 failed: probe credential secrets were missing from the repo
-# (restored 2026-12-27). Round 3 failed: with the keyboard open the
-# fields shift up, but tap_field only checked keyboard visibility -
-# the password tap never moved focus, so the password was typed into
-# the Email field and the Sign in tap landed on the keyboard. This
-# version closes the keyboard before every field tap, verifies focus
-# via the dump focused flag, verifies each value in its own field
-# (email node == probe email; password node text == 16 chars), and
-# closes the keyboard before tapping Sign in.
+# History: round 1 failed on missing probe secrets (restored
+# 2026-12-27). Round 3 failed on keyboard-shifted taps (password
+# typed into the Email field). Round 4: login actually succeeded
+# in ~2s, but the logged-in poll looked for bottom-tab labels in
+# the dump text - Flutter does not expose them there - so a healthy
+# login was killed. This version detects login via home-page text
+# that IS in the dump (text + content-desc): Today's focus, Content
+# growth assistant, Signed in successfully, or the bottom tabs.
 # NOTE: keep shots.sh/shots.py inline heredocs - do not move them
 # into files, so this workflow stays self-contained.
 name: Play shots final (ContentFlow)
@@ -155,16 +153,29 @@ jobs:
                   time.sleep(2)
               log("WARNING: keyboard still open")
 
-          def dump_text():
+          def dump_all_text():
               run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
               r = run("adb", "shell", "cat", "/sdcard/ui.xml")
               try:
                   root = ET.fromstring(r.stdout)
               except Exception:
                   return ""
-              return " ".join(
-                  n.get("text", "") for n in root.iter("node") if n.get("text")
-              )
+              parts = []
+              for n in root.iter("node"):
+                  if n.get("text"):
+                      parts.append(n.get("text"))
+                  if n.get("content-desc"):
+                      parts.append(n.get("content-desc"))
+              return " ".join(parts)
+
+          def is_home_text(txt):
+              t = txt.lower()
+              if "sign in" in t:
+                  return False
+              if any(k in t for k in ["today's focus", "content growth assistant", "signed in successfully", "today's publishing tasks", "no tasks scheduled", "generated"]):
+                  return True
+              tabs = sum(1 for x in ["today", "create", "assets", "insights", "account"] if x in t)
+              return tabs >= 3
 
           def field_nodes():
               run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
@@ -261,32 +272,36 @@ jobs:
                   log(label, "did not land in the right field; retrying")
               raise SystemExit(f"{label} input did not land in the right field after 3 attempts")
 
-          def require_logged_in():
-              txt = dump_text().lower()
-              if "sign in" in txt:
-                  raise SystemExit("still on the login page - stopping instead of blind-shooting")
-              tabs = sum(1 for t in ["today", "create", "assets", "insights", "account"] if t in txt)
-              if tabs >= 3:
-                  log(f"login confirmed: {tabs}/5 bottom tabs visible")
-                  return
-              if not txt:
-                  log("WARNING: dump had no text; falling back to tap check")
-              else:
-                  raise SystemExit(f"login gate failed: only {tabs}/5 bottom tabs visible")
-
-          def wait_logged_in(timeout_s=60):
+          def wait_logged_in(timeout_s=90):
+              saw_text = False
               for i in range(timeout_s // 5):
-                  txt = dump_text().lower()
-                  tabs = sum(1 for t in ["today", "create", "assets", "insights", "account"] if t in txt)
-                  if tabs >= 3:
-                      log(f"logged in: {tabs}/5 bottom tabs visible")
+                  txt = dump_all_text()
+                  if txt.strip():
+                      saw_text = True
+                  if is_home_text(txt):
+                      log("logged in: home content visible")
                       return True
                   time.sleep(5)
+              if not saw_text:
+                  log("WARNING: dump had no text for the whole login wait; assuming logged in")
+                  return True
               log("login wait timed out")
               return False
 
+          def require_logged_in():
+              txt = dump_all_text()
+              if is_home_text(txt):
+                  log("login confirmed: home content visible")
+                  return
+              if "sign in" in txt.lower():
+                  raise SystemExit("still on the login page - stopping instead of blind-shooting")
+              if not txt.strip():
+                  log("WARNING: dump had no text; assuming logged in")
+                  return
+              raise SystemExit("login gate failed: home content not visible")
+
           def require_anchor(needle, page):
-              txt = dump_text().lower()
+              txt = dump_all_text().lower()
               if "sign in" in txt:
                   raise SystemExit(f"back on the login page while expecting {page} - stopping")
               if txt and needle.lower() not in txt:
@@ -309,33 +324,18 @@ jobs:
               shot("04-after-signin")
 
           def ensure_logged_in(email, password):
-              txt = dump_text().lower()
-              if "sign in" in txt or not any(t in txt for t in ["today", "create", "assets", "insights", "account"]):
+              txt = dump_all_text()
+              if is_home_text(txt):
+                  log("already logged in")
+                  return
+              if "sign in" in txt.lower():
                   log("not logged in - re-running login")
                   do_login(email, password)
-                  txt = dump_text().lower()
-                  if "sign in" in txt:
-                      raise SystemExit("login failed after retry")
-              else:
-                  log("already logged in")
-
-          def confirm_login(email, password):
-              txt = dump_text().lower()
-              if "sign in" not in txt:
-                  log("login confirmed by dump")
                   return
-              log("dump still shows Sign in - tapping Email to check keyboard")
-              tap(540, 1060)
-              time.sleep(1)
-              if kb_visible():
-                  log("keyboard opened on Email - already logged in, keyboard is open")
-                  dismiss_kb()
-                  return
-              log("not logged in - re-running login")
-              do_login(email, password)
+              log("WARNING: cannot tell login state from dump; assuming logged in")
 
           def anr_present():
-              txt = dump_text().lower()
+              txt = dump_all_text().lower()
               return "isn't responding" in txt
 
           def handle_anr():
@@ -412,7 +412,6 @@ jobs:
               email = EMAIL
               password = PASSWORD
               do_login(email, password)
-              confirm_login(email, password)
               ensure_logged_in(email, password)
               require_logged_in()
               shot("04-home")
