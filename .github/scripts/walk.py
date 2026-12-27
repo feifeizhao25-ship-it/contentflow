@@ -279,7 +279,7 @@ try:
         if create_open:
             topic_ok = fill_edit_by_hint('Python basics', 'Probe topic: morning coffee routine') or fill_edit(0, 'Probe topic: morning coffee routine')
             dismiss_kb()
-            gen = tap_text(['Generate content pack'], 10); print_ui('04b-gen-btn'); _gb = [n for n in ET.fromstring(dump() or '<hierarchy></hierarchy>').iter('node') if 'generate' in ((n.get('text') or '') + '|' + (n.get('content-desc') or '')).lower()]; print(f"GEN-BTN {[(n.get('text'), n.get('bounds'), n.get('clickable'), n.get('enabled')) for n in _gb]}", flush=True)
+            swipe_up(); swipe_up(); gen = tap_text(['Generate content pack'], 10); print_ui('04b-gen-btn'); _gb = [n for n in ET.fromstring(dump() or '<hierarchy></hierarchy>').iter('node') if 'generate' in ((n.get('text') or '') + '|' + (n.get('content-desc') or '')).lower()]; print(f"GEN-BTN {[(n.get('text'), n.get('bounds'), n.get('clickable'), n.get('enabled')) for n in _gb]}", flush=True); if not _gb: swipe_up(); _gb = [n for n in ET.fromstring(dump() or '<hierarchy></hierarchy>').iter('node') if 'generate' in ((n.get('text') or '') + '|' + (n.get('content-desc') or '')).lower()]; print(f"GEN-BTN-RETRY {[(n.get('text'), n.get('bounds'), n.get('clickable'), n.get('enabled')) for n in _gb]}", flush=True)
             gen = gen or (tapxy((lambda m: (int(m.group(1)) + int(m.group(3))) // 2)(re.search(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', _gb[0].get('bounds', '') or '[0,0][0,0]')), (lambda m: (int(m.group(2)) + int(m.group(4))) // 2)(re.search(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', _gb[0].get('bounds', '') or '[0,0][0,0]')), 2) or 'Generate content pack (node tap)') if _gb else None; print(f'GENERATE tap={gen!r} topic_ok={topic_ok} gen_btn_nodes={len(_gb)}', flush=True)
             ready = False; gen_err = ''
             for i in range(9):
@@ -303,7 +303,7 @@ try:
     if ensure_logged_in_cf('03'):
         tap_text(['Account'], 12); time.sleep(2); shot('03a-account'); print_ui('03a')
         swipe_up()
-        tap_text(['Sign out'], 10); time.sleep(2); shot('03a2-signout-dialog')
+        swipe_up(); print_ui('03a-swiped'); tap_text(['Sign out'], 10); time.sleep(2); shot('03a2-signout-dialog')
         tap_text(['Confirm'], 10); time.sleep(3); shot('03b-after-logout')
         t03b = ocr_text('03b-after-logout')
         logged_out = is_login_page(t03b)
@@ -319,15 +319,15 @@ try:
         tap_text(['Account'], 12); time.sleep(2); shot('05a-account')
         tap_text(['Plan & usage'], 12); time.sleep(3); shot('05-pricing')
         t05 = ocr_text('05-pricing')
-        plan_ok = ('Current plan' in t05) or ('Plan & usage' in t05)
-        tier_ok = any(x in t05 for x in ('Free', 'Starter', 'Pro', 'Team', 'Enterprise'))
-        usage_ok = ('AI usage' in t05) or ('Tokens' in t05) or ('Plan limits' in t05) or ('Usage' in t05)
+        plan_ok = ('currentplan' in t05.lower().replace(' ', '')) or ('plan&usage' in t05.lower().replace(' ', ''))
+        tier_ok = any(x in t05.lower() for x in ('free', 'starter', 'pro', 'team', 'enterprise'))
+        usage_ok = ('ai usage' in t05.lower()) or ('tokens' in t05.lower()) or ('plan limits' in t05.lower()) or ('usage' in t05.lower()); print(f'PLAN-FLAGS plan_ok={plan_ok} tier_ok={tier_ok} usage_ok={usage_ok}', flush=True)
         verdict('05-pricing', 'INFO' if (plan_ok and tier_ok and usage_ok and not is_login_page(t05)) else 'FAIL', f"OCR 05: '{ev_head('05-pricing')}'; 页面已正常加载，但应用内无 $29/$99/$399 价格数字（Upgrade 按钮为 TODO，价格在网站定价页）——产品缺口事实，不算脚本失败")
     else:
         verdict('05-pricing', 'FAIL', '未登录：无法进入 Account 页；登录未成功，见登录诊断')
     if ensure_logged_in_cf('06'):
-        tap_text(['Account'], 12); time.sleep(2); shot('06a-account'); run('adb', 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'https://contentflow.solutions/privacy', timeout=30); time.sleep(4); shot('06-chrome-welcome'); tap_text(['Use without an account', 'No thanks', 'Skip', 'Got it', 'Continue', 'Not now'], 10); time.sleep(2); tap_text(['No thanks', 'Skip', 'Got it', 'Continue', 'Use without an account'], 10); time.sleep(2); shot('06-chrome-after'); launch(); time.sleep(2)
-        tap_text(['Account'], 12); time.sleep(2); swipe_up(); tap_text(['Privacy Policy'], 10); time.sleep(4); shot('06b-privacy'); tpp = ocr_text('06b-privacy'); pp_open = ('privacy' in tpp.lower()) or ('contentflow.solutions' in tpp.lower())
+        _back06 = any(x in ocr_text('06-ensure').lower() for x in ('tokens left', 'plan limits', 'current plan')); run('adb', 'shell', 'input', 'keyevent', '4', timeout=20) if _back06 else None; time.sleep(2) if _back06 else None; tap_text(['Account'], 12); time.sleep(2); shot('06a-account'); run('adb', 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'https://contentflow.solutions/privacy', timeout=30); time.sleep(4); shot('06-chrome-welcome'); tap_text(['Use without an account', 'No thanks', 'Skip', 'Got it', 'Continue', 'Not now'], 10); time.sleep(2); tap_text(['No thanks', 'Skip', 'Got it', 'Continue', 'Use without an account'], 10); time.sleep(2); shot('06-chrome-after'); launch(); time.sleep(2)
+        _back06b = any(x in ocr_text('06a-account').lower() for x in ('tokens left', 'plan limits', 'current plan')); run('adb', 'shell', 'input', 'keyevent', '4', timeout=20) if _back06b else None; time.sleep(2) if _back06b else None; tap_text(['Account'], 12); time.sleep(2); swipe_up(); tap_text(['Privacy Policy'], 10); time.sleep(4); shot('06b-privacy'); tpp = ocr_text('06b-privacy'); pp_open = ('privacy' in tpp.lower()) or ('contentflow.solutions' in tpp.lower())
         run('adb', 'shell', 'input', 'keyevent', '4', timeout=20); time.sleep(3); ensure_app(); tap_text(['Account'], 12); time.sleep(2); tap_text(['Terms of Service'], 10); time.sleep(4); shot('06c-terms'); tts = ocr_text('06c-terms'); ts_open = ('terms' in tts.lower()) or ('contentflow.solutions' in tts.lower())
         run('adb', 'shell', 'input', 'keyevent', '4', timeout=20); time.sleep(3); ensure_app()
         verdict('06-settings-legal', 'PASS' if (pp_open and ts_open) else 'FAIL', f"Privacy Policy opened={pp_open} OCR 06b: '{ev_head('06b-privacy')}'; Terms of Service opened={ts_open} OCR 06c: '{ev_head('06c-terms')}'")
