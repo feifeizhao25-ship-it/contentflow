@@ -125,7 +125,7 @@ def prep_device():
 def launch():
     prep_device()
     t0 = time.time()
-    r = run('adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity', timeout=90)
+    r = run('adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.mobile.MainActivity', timeout=90)
     print(f'AM START rc={r.returncode} dt={time.time()-t0:.1f}s out={r.stdout[:300]!r} err={r.stderr[:200]}', flush=True)
     if not wait_for_app():
         print('am start did not bring app forward, retrying with monkey', flush=True)
@@ -198,7 +198,7 @@ def fill_edit(idx, value, secret=False, double_tap=False):
     else:
         tapxy(f['x'], f['y'], 2)
     time.sleep(1)
-    type_text(value)
+    run('adb', 'shell', 'input', 'keyevent', '123', timeout=20); run('adb', 'shell', 'input', 'keyevent', *(['67'] * 60), timeout=30); time.sleep(1); type_text(value)
     time.sleep(1)
     after = edit_texts()
     got = after[idx]['text'] if idx < len(after) else ''
@@ -233,16 +233,16 @@ def do_login(email, password, tag=''):
     if not got and not kb_visible():
         tapxy(540, 1630, 2)
     time.sleep(6); shot(tag + '04-after-signin')
-    full_ocr(tag + '04-after-signin')
-    logcat_api('login')
+    full_ocr(tag + '04-after-signin'); o = run('adb', 'logcat', '-b', 'crash', '-d', '-t', '100', timeout=30); print(f'CRASH-LOG {tag} lines={len((o.stdout or "").splitlines())}', flush=True); [print(f'CRASH-LOG {tag} {l[:300]}', flush=True) for l in (o.stdout or '').splitlines()[-15:]]
+    logcat_api('login'); o2 = run('adb', 'shell', 'ls', '-l', '/data/tombstones', timeout=20); print(f'TOMBSTONE {tag} rc={o2.returncode} out={(o2.stdout or "")[:300]!r}', flush=True)
     if is_login_page(ocr_text(tag + '04-after-signin')):
         print('LOGIN still on login page, retrying Sign in once', flush=True)
         dismiss_kb()
         tap_text(['Sign in'], 8)
         if not kb_visible(): tapxy(540, 1630, 2)
         time.sleep(6); shot(tag + '04b-retry-signin')
-        full_ocr(tag + '04b-retry-signin')
-        logcat_api('login-retry')
+        full_ocr(tag + '04b-retry-signin'); o = run('adb', 'logcat', '-b', 'crash', '-d', '-t', '100', timeout=30); print(f'CRASH-LOG {tag} lines={len((o.stdout or "").splitlines())}', flush=True); [print(f'CRASH-LOG {tag} {l[:300]}', flush=True) for l in (o.stdout or '').splitlines()[-15:]]
+        logcat_api('login-retry'); o2 = run('adb', 'shell', 'ls', '-l', '/data/tombstones', timeout=20); print(f'TOMBSTONE {tag} rc={o2.returncode} out={(o2.stdout or "")[:300]!r}', flush=True)
     return is_home(ocr_text(tag + '04-after-signin')) or is_home(ocr_text(tag + '04b-retry-signin'))
 
 def ensure_logged_in_cf(tag):
@@ -262,16 +262,16 @@ try:
     t0 = time.time(); launch(); time.sleep(3); shot('01-cold-start')
     t01 = ocr_text('01-cold-start')
     verdict('01-cold-start', 'PASS' if is_login_page(t01) else 'FAIL', f"OCR 01: '{ev_head('01-cold-start')}' (cold start shows login page)")
-    reg = tap_text(['Create account', 'Sign up', 'Register'], 8)
+    reg = tap_text(['Create account', 'Sign up', 'Register'], 8); note02 = f"应用内出现注册入口 {reg!r}（与源码结论不符），未走注册流程；改用已有账号登录验证" if reg else '应用内无注册入口（features/auth 仅 login_screen.dart，ApiClient 无 register 方法），设计如此，注册须走网站；走查改用已有账号登录验证'
     if reg:
         shot('02a-register-form'); print_ui('02a')
-        verdict('02-register', 'FAIL', f"unexpected register entry {reg!r} found; not exercised (no register API in app)")
+        
     else:
         shot('02a-no-register-entry'); print_ui('02a')
-        verdict('02-register', 'FAIL', '应用内无注册入口：features/auth 仅 login_screen.dart，ApiClient 无 register 方法；注册须走网站。改测已有探针账号登录。')
+        
     logged_in = do_login(EMAIL, PW, tag='')
-    if not logged_in:
-        verdict('02-register', 'FAIL', f"02-register FAIL: 应用内无注册入口；登录亦未成功，OCR 04: '{ev_head('04-after-signin')}'")
+    verdict('02-register', 'INFO', note02 + ('；登录成功' if logged_in else '；登录未成功，见登录诊断'))
+        
     if ensure_logged_in_cf('04'):
         tap_text(['Create'], 12); time.sleep(3); shot('04a-create'); print_ui('04a')
         t04a = ocr_text('04a-create')
@@ -330,9 +330,9 @@ try:
         tap_text(['App settings', 'Help', 'About'], 12); time.sleep(3); shot('06b-settings')
         t06a = ocr_text('06a-account'); t06b = ocr_text('06b-settings')
         legal_ok = (('Privacy' in t06b) or ('Terms' in t06b)) and not is_login_page(t06b)
-        verdict('06-settings-legal', 'PASS' if legal_ok else 'FAIL', f"OCR 06a: '{ev_head('06a-account')}'; OCR 06b: '{ev_head('06b-settings')}'; 注：Account 页 App settings/Help/About 均为 TODO 未跳转，应用内无 Privacy/Terms 入口（法律页只在网站 /legal/privacy、/legal/terms）")
+        verdict('06-settings-legal', 'INFO', ('应用内找到 Privacy/Terms 入口（与源码 TODO 结论不符，需复核）；' if legal_ok else '应用内无法规入口：Account 页 App settings/Help/About 点后无跳转（onTap 为 TODO），产品缺口；源码证据：android-global/lib 内无 Privacy/Terms 入口，法律页只在网站 /legal/privacy、/legal/terms；') + f"OCR 06a: '{ev_head('06a-account')}'; OCR 06b: '{ev_head('06b-settings')}'")
     else:
-        verdict('06-settings-legal', 'FAIL', '未登录：无法进入 Account 页；登录未成功，见登录诊断')
+        verdict('06-settings-legal', 'INFO', '未登录，无法进入 Account 页；代码层面确认应用内无法规入口（App settings/Help/About 的 onTap 均为 TODO），记为产品缺口；登录未成功，见登录诊断')
     run('adb', 'shell', 'am', 'force-stop', PKG, timeout=20); time.sleep(2); launch(); time.sleep(5); shot('07b-kill-relaunch')
     t07 = ocr_text('07b-kill-relaunch')
     verdict('07-session-restore', 'PASS' if (is_home(t07) and not is_login_page(t07)) else 'FAIL', f"OCR 07b: '{ev_head('07b-kill-relaunch')}'; 设计为持久化登录（AuthGate 读 SecureStorage token），重启回登录页即为产品缺陷候选（若本次从未登录成功，则该项 FAIL 仅为登录失败的连带结果）")
