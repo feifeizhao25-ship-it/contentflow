@@ -56,6 +56,9 @@ def is_home(t):
 def tapxy(x, y, sleep=2):
     run('adb', 'shell', 'input', 'tap', str(x), str(y), timeout=20); time.sleep(sleep)
 
+def dismiss_kb():
+    run('adb', 'shell', 'input', 'keyevent', '111', timeout=20); time.sleep(1)
+
 def type_text(value):
     run('adb', 'shell', 'input', 'text', value.replace('%', '%25').replace(' ', '%s'), timeout=20); time.sleep(1)
 
@@ -215,19 +218,38 @@ def do_login(email, password, tag=''):
     pw_ok = fill_edit(1, password, secret=True) if len(fields) >= 2 else False
     shot(tag + '03-password-typed')
     print(f'LOGIN fields email_ok={email_ok} pw_ok={pw_ok}', flush=True)
+    dismiss_kb()
+    print(f'LOGIN kb_visible_after_dismiss={kb_visible()}', flush=True)
     got = tap_text(['Sign in'], 10)
     print(f'LOGIN Sign in tap={got!r}', flush=True)
-    if not got: tapxy(540, 1630, 2)
+    if not got:
+        dismiss_kb()
+        got = tap_text(['Sign in'], 8)
+        print(f'LOGIN Sign in tap2={got!r}', flush=True)
+    if not got and not kb_visible():
+        tapxy(540, 1630, 2)
     time.sleep(6); shot(tag + '04-after-signin')
     full_ocr(tag + '04-after-signin')
     logcat_api('login')
     if is_login_page(ocr_text(tag + '04-after-signin')):
         print('LOGIN still on login page, retrying Sign in once', flush=True)
-        tap_text(['Sign in'], 8) or tapxy(540, 1630, 2)
+        dismiss_kb()
+        tap_text(['Sign in'], 8)
+        if not kb_visible(): tapxy(540, 1630, 2)
         time.sleep(6); shot(tag + '04b-retry-signin')
         full_ocr(tag + '04b-retry-signin')
         logcat_api('login-retry')
     return is_home(ocr_text(tag + '04-after-signin')) or is_home(ocr_text(tag + '04b-retry-signin'))
+
+def ensure_logged_in_cf(tag):
+    ok, _ = app_resumed()
+    if not ok:
+        launch()
+    shot(tag + '-ensure'); time.sleep(1)
+    if is_home(ocr_text(tag + '-ensure')): return True
+    print('NOT on home, relaunching and logging in with the probe account', flush=True)
+    run('adb', 'shell', 'am', 'force-stop', PKG, timeout=20); time.sleep(2); launch(); time.sleep(3)
+    return do_login(EMAIL, PW, tag=tag)
 
 def verdict(k, ok, note=''):
     V[k] = {'result': ok, 'note': note}; print(f'VERDICT {k}={ok} {note}', flush=True)
@@ -246,54 +268,69 @@ try:
     logged_in = do_login(EMAIL, PW, tag='')
     if not logged_in:
         verdict('02-register', 'FAIL', f"02-register FAIL: 应用内无注册入口；登录亦未成功，OCR 04: '{ev_head('04-after-signin')}'")
-    ensure_app()
-    tap_text(['Create'], 12); time.sleep(3); shot('04a-create'); print_ui('04a')
-    topic_ok = fill_edit_by_hint('Python basics', 'Probe topic: morning coffee routine') or fill_edit(0, 'Probe topic: morning coffee routine')
-    gen = tap_text(['Generate content pack'], 10)
-    print(f'GENERATE tap={gen!r} topic_ok={topic_ok}', flush=True)
-    ready = False; gen_err = ''
-    for i in range(9):
-        time.sleep(20); shot(f'04b-gen-wait{i}')
-        t = ocr_text(f'04b-gen-wait{i}')
-        if 'Content pack ready' in t: ready = True; break
-        if ('daily limit' in t.lower()) or ('Nothing was generated' in t) or ('Generation failed' in t) or ('took too long' in t):
-            gen_err = ev_head(f'04b-gen-wait{i}'); break
-    shot('04b-after-generate')
-    if ready:
-        tap_text(['Save to content pack'], 10); time.sleep(3); shot('04c-after-save')
-        t04c = ocr_text('04c-after-save')
-        saved = ('Saved' in t04c) or ('Saved as a cloud draft' in t04c)
-        verdict('04-create-draft', 'PASS' if saved else 'FAIL', f"OCR 04b: '{ev_head('04b-after-generate')}'; OCR 04c: '{ev_head('04c-after-save')}'")
+    if ensure_logged_in_cf('04'):
+        tap_text(['Create'], 12); time.sleep(3); shot('04a-create'); print_ui('04a')
+        t04a = ocr_text('04a-create')
+        create_open = ('Quick create' in t04a) or ('Enter topic' in t04a)
+        if create_open:
+            topic_ok = fill_edit_by_hint('Python basics', 'Probe topic: morning coffee routine') or fill_edit(0, 'Probe topic: morning coffee routine')
+            gen = tap_text(['Generate content pack'], 10)
+            print(f'GENERATE tap={gen!r} topic_ok={topic_ok}', flush=True)
+            ready = False; gen_err = ''
+            for i in range(9):
+                time.sleep(20); shot(f'04b-gen-wait{i}')
+                t = ocr_text(f'04b-gen-wait{i}')
+                if 'Content pack ready' in t: ready = True; break
+                if ('daily limit' in t.lower()) or ('Nothing was generated' in t) or ('Generation failed' in t) or ('took too long' in t):
+                    gen_err = ev_head(f'04b-gen-wait{i}'); break
+            shot('04b-after-generate')
+            if ready:
+                tap_text(['Save to content pack'], 10); time.sleep(3); shot('04c-after-save')
+                t04c = ocr_text('04c-after-save')
+                saved = ('Saved' in t04c) or ('Saved as a cloud draft' in t04c)
+                verdict('04-create-draft', 'PASS' if saved else 'FAIL', f"OCR 04b: '{ev_head('04b-after-generate')}'; OCR 04c: '{ev_head('04c-after-save')}'")
+            else:
+                verdict('04-create-draft', 'FAIL', f"生成未完成 ready={ready} err='{gen_err}'; OCR 04b: '{ev_head('04b-after-generate')}'")
+        else:
+            verdict('04-create-draft', 'FAIL', f"创建页未打开，跳过填表；OCR 04a: '{ev_head('04a-create')}'")
     else:
-        verdict('04-create-draft', 'FAIL', f"生成未完成 ready={ready} err='{gen_err}'; OCR 04b: '{ev_head('04b-after-generate')}'")
-    ensure_app()
-    tap_text(['Account'], 12); time.sleep(2); shot('03a-account'); print_ui('03a')
-    swipe_up()
-    tap_text(['Sign out'], 10); time.sleep(2); shot('03a2-signout-dialog')
-    tap_text(['Confirm'], 10); time.sleep(3); shot('03b-after-logout')
-    t03b = ocr_text('03b-after-logout')
-    logged_out = is_login_page(t03b)
-    relog = do_login(EMAIL, PW, tag='r')
-    time.sleep(4); shot('03c-after-relogin')
-    t03c = ocr_text('03c-after-relogin')
-    verdict('03-logout-relogin', 'PASS' if (logged_out and (relog or is_home(t03c))) else 'FAIL', f"OCR 03b(logout): '{ev_head('03b-after-logout')}'; OCR 03c(relogin): '{ev_head('03c-after-relogin')}'")
-    ensure_app()
-    tap_text(['Account'], 12); time.sleep(2); shot('05a-account')
-    tap_text(['Plan & usage'], 12); time.sleep(3); shot('05-pricing')
-    t05 = ocr_text('05-pricing')
-    plan_ok = ('Current plan' in t05) or ('Plan & usage' in t05)
-    tier_ok = any(x in t05 for x in ('Free', 'Starter', 'Pro', 'Team', 'Enterprise'))
-    usage_ok = ('AI usage' in t05) or ('Tokens' in t05) or ('Plan limits' in t05) or ('Usage' in t05)
-    verdict('05-pricing', 'PASS' if (plan_ok and tier_ok and usage_ok and not is_login_page(t05)) else 'FAIL', f"OCR 05: '{ev_head('05-pricing')}'; 注：应用内不显示 $29/$99/$399（Upgrade 按钮为 TODO，价格在网站定价页）")
-    ensure_app()
-    tap_text(['Account'], 12); time.sleep(2); shot('06a-account')
-    tap_text(['App settings', 'Help', 'About'], 12); time.sleep(3); shot('06b-settings')
-    t06a = ocr_text('06a-account'); t06b = ocr_text('06b-settings')
-    legal_ok = (('Privacy' in t06b) or ('Terms' in t06b)) and not is_login_page(t06b)
-    verdict('06-settings-legal', 'PASS' if legal_ok else 'FAIL', f"OCR 06a: '{ev_head('06a-account')}'; OCR 06b: '{ev_head('06b-settings')}'; 注：Account 页 App settings/Help/About 均为 TODO 未跳转，应用内无 Privacy/Terms 入口（法律页只在网站 /legal/privacy、/legal/terms）")
+        verdict('04-create-draft', 'FAIL', '未登录：登录未成功，无法进入创建页；见登录诊断（OCR 04 / OCR-FULL）')
+    if ensure_logged_in_cf('03'):
+        tap_text(['Account'], 12); time.sleep(2); shot('03a-account'); print_ui('03a')
+        swipe_up()
+        tap_text(['Sign out'], 10); time.sleep(2); shot('03a2-signout-dialog')
+        tap_text(['Confirm'], 10); time.sleep(3); shot('03b-after-logout')
+        t03b = ocr_text('03b-after-logout')
+        logged_out = is_login_page(t03b)
+        relog = False
+        if logged_out:
+            relog = do_login(EMAIL, PW, tag='r')
+            time.sleep(4); shot('03c-after-relogin')
+        t03c = ocr_text('03c-after-relogin')
+        verdict('03-logout-relogin', 'PASS' if (logged_out and (relog or is_home(t03c))) else 'FAIL', f"OCR 03b(logout): '{ev_head('03b-after-logout')}'; OCR 03c(relogin): '{ev_head('03c-after-relogin')}'")
+    else:
+        verdict('03-logout-relogin', 'FAIL', '未登录：无会话可登出；登录未成功，见登录诊断')
+    if ensure_logged_in_cf('05'):
+        tap_text(['Account'], 12); time.sleep(2); shot('05a-account')
+        tap_text(['Plan & usage'], 12); time.sleep(3); shot('05-pricing')
+        t05 = ocr_text('05-pricing')
+        plan_ok = ('Current plan' in t05) or ('Plan & usage' in t05)
+        tier_ok = any(x in t05 for x in ('Free', 'Starter', 'Pro', 'Team', 'Enterprise'))
+        usage_ok = ('AI usage' in t05) or ('Tokens' in t05) or ('Plan limits' in t05) or ('Usage' in t05)
+        verdict('05-pricing', 'PASS' if (plan_ok and tier_ok and usage_ok and not is_login_page(t05)) else 'FAIL', f"OCR 05: '{ev_head('05-pricing')}'; 注：应用内不显示 $29/$99/$399（Upgrade 按钮为 TODO，价格在网站定价页）")
+    else:
+        verdict('05-pricing', 'FAIL', '未登录：无法进入 Account 页；登录未成功，见登录诊断')
+    if ensure_logged_in_cf('06'):
+        tap_text(['Account'], 12); time.sleep(2); shot('06a-account')
+        tap_text(['App settings', 'Help', 'About'], 12); time.sleep(3); shot('06b-settings')
+        t06a = ocr_text('06a-account'); t06b = ocr_text('06b-settings')
+        legal_ok = (('Privacy' in t06b) or ('Terms' in t06b)) and not is_login_page(t06b)
+        verdict('06-settings-legal', 'PASS' if legal_ok else 'FAIL', f"OCR 06a: '{ev_head('06a-account')}'; OCR 06b: '{ev_head('06b-settings')}'; 注：Account 页 App settings/Help/About 均为 TODO 未跳转，应用内无 Privacy/Terms 入口（法律页只在网站 /legal/privacy、/legal/terms）")
+    else:
+        verdict('06-settings-legal', 'FAIL', '未登录：无法进入 Account 页；登录未成功，见登录诊断')
     run('adb', 'shell', 'am', 'force-stop', PKG, timeout=20); time.sleep(2); launch(); time.sleep(5); shot('07b-kill-relaunch')
     t07 = ocr_text('07b-kill-relaunch')
-    verdict('07-session-restore', 'PASS' if (is_home(t07) and not is_login_page(t07)) else 'FAIL', f"OCR 07b: '{ev_head('07b-kill-relaunch')}'; 设计为持久化登录（AuthGate 读 SecureStorage token），重启回登录页即为产品缺陷候选")
+    verdict('07-session-restore', 'PASS' if (is_home(t07) and not is_login_page(t07)) else 'FAIL', f"OCR 07b: '{ev_head('07b-kill-relaunch')}'; 设计为持久化登录（AuthGate 读 SecureStorage token），重启回登录页即为产品缺陷候选（若本次从未登录成功，则该项 FAIL 仅为登录失败的连带结果）")
 except Exception as e:
     print('WALK ERROR', repr(e), flush=True)
     try: shot('99-error')
