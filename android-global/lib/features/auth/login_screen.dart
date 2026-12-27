@@ -3,6 +3,9 @@ import '../../core/app_theme.dart';
 import '../../core/illustrated_gl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
+import 'dart:io';
+import 'package:dio/dio.dart';
+import '../../data/api_exception.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -60,7 +63,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString().replaceAll('Exception: ', '');
+        _error = _loginErrorMessage(e);
       });
     } finally {
       if (mounted) {
@@ -71,6 +74,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+    String _loginErrorMessage(Object error) {
+          if (error is ApiException) {
+                  final message = error.message.trim();
+                  if (message.isNotEmpty) return message;
+                  return 'Login failed. Please try again.';
+          }
+          if (error is SocketException) {
+                  return 'Network error. Check your connection and try again.';
+          }
+          if (error is DioException) {
+                  if (error.error is SocketException) {
+                            return 'Network error. Check your connection and try again.';
+                  }
+                  if (error.type == DioExceptionType.connectionError || error.type == DioExceptionType.connectionTimeout || error.type == DioExceptionType.sendTimeout || error.type == DioExceptionType.receiveTimeout) {
+                            return 'Network error. Check your connection and try again.';
+                  }
+          }
+          return 'Login failed. Please try again.';
+    }
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).shortestSide >= 600;
