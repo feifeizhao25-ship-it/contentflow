@@ -40,7 +40,7 @@ jobs:
       - name: Install emulator dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libpulse0 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1
+          sudo apt-get install -y libpulse0 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 libgl1 libegl1 libfontconfig1 libxkbcommon0
       - name: Install tesseract for OCR verdicts
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
       - name: Build debug APK (global flavor)
@@ -64,12 +64,11 @@ jobs:
             OUT="$GITHUB_WORKSPACE/test-walk-1226"; mkdir -p "$OUT"
             adb install -r android-global/build/app/outputs/flutter-apk/app-debug.apk
             PROBE_EMAIL="${{ inputs.probe_email }}" PROBE_PASSWORD="${{ inputs.probe_password }}" PROBE_NAME="${{ inputs.probe_name }}" python3 .github/scripts/walk.py
-            ls -lh "$OUT"
       - name: Upload test-walk artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-walk-1226-contentflow
-          path: test-walk-1226/
+          path: test-walk-1226
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 7
