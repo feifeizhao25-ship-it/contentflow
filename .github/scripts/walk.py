@@ -57,7 +57,11 @@ def tapxy(x, y, sleep=2):
     run('adb', 'shell', 'input', 'tap', str(x), str(y), timeout=20); time.sleep(sleep)
 
 def dismiss_kb():
-    run('adb', 'shell', 'input', 'keyevent', '111', timeout=20); time.sleep(1)
+    if not kb_visible():
+        return
+    run('adb', 'shell', 'input', 'keyevent', '4', timeout=20); time.sleep(1)
+    if kb_visible():
+        tapxy(540, 300, 1); time.sleep(1)
 
 def type_text(value):
     run('adb', 'shell', 'input', 'text', value.replace('%', '%25').replace(' ', '%s'), timeout=20); time.sleep(1)
@@ -274,6 +278,7 @@ try:
         create_open = ('Quick create' in t04a) or ('Enter topic' in t04a)
         if create_open:
             topic_ok = fill_edit_by_hint('Python basics', 'Probe topic: morning coffee routine') or fill_edit(0, 'Probe topic: morning coffee routine')
+            dismiss_kb()
             gen = tap_text(['Generate content pack'], 10)
             print(f'GENERATE tap={gen!r} topic_ok={topic_ok}', flush=True)
             ready = False; gen_err = ''
