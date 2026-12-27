@@ -6,13 +6,23 @@ def run(*a, timeout=60):
     try: return subprocess.run(list(a), capture_output=True, text=True, timeout=timeout)
     except Exception as e: return subprocess.CompletedProcess(list(a), 1, '', str(e))
 def shot(n):
-    r = run('adb','exec-out','screencap','-p', timeout=30)
-    open(f'{OUT}/{n}.png','wb').write(r.stdout.encode('latin1') if isinstance(r.stdout,str) else r.stdout)
+    try:
+        r = subprocess.run(['adb','exec-out','screencap','-p'], capture_output=True, timeout=30)
+        open(f'{OUT}/{n}.png','wb').write(r.stdout or b'')
+        print(f'SHOT {n} png_bytes={len(r.stdout or b"")} rc={r.returncode}', flush=True)
+    except Exception as e:
+        print(f'SHOT {n} ERROR {e!r}', flush=True)
+        open(f'{OUT}/{n}.png','wb').write(b'')
     o = run('tesseract', f'{OUT}/{n}.png', 'stdout', '--psm','6', timeout=60)
+    print(f'OCR {n} rc={o.returncode} chars={len(o.stdout or "")} head={(o.stdout or "")[:120]!r} stderr={(o.stderr or "")[:200]}', flush=True)
     open(f'{OUT}/{n}.ocr.txt','w',errors='ignore').write(o.stdout); return o.stdout
 def ocr_has(n, cands):
     try: x = open(f'{OUT}/{n}.ocr.txt',errors='ignore').read().lower()
     except Exception: x=''
+    if not x.strip():
+        try: x = dump().lower()
+        except Exception: x=''
+        print(f'OCR-FALLBACK {n} ui_chars={len(x)} head={x[:120]!r}', flush=True)
     return any(c.lower() in x for c in cands)
 def tapxy(x, y, sleep=2):
     run('adb','shell','input','tap',str(x),str(y), timeout=20); time.sleep(sleep)
