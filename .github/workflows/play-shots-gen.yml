@@ -1,0 +1,488 @@
+# Micro top-up: generation result only (ContentFlow).
+# The final shoot (run 5) completed, but both generation frames missed
+# the result: 03 was still generating, 03b was back to idle with no
+# result and no error card. The generation API itself is fine (direct
+# re-test: 201 in 51s); the in-app request under 3G throttling simply
+# needs more time. This run does one thing: log in, fill the Create
+# form, tap Generate, then wait up to 240s for the result text (title
+# / script) to actually appear, shooting one frame every 30s for
+# reference, then shoot the result as-is and once more after scrolling
+# to the result title and script start. Never commits by itself; the
+# assemble workflow copies the verified frames into
+# store-assets/play/phone/ and commits them to main.
+# Login and input discipline are the v4 final-shoot ones: field-bound
+# verification, keyboard closed before every field tap, focus checked
+# via the dump flag, login detected via home-page text.
+# NOTE: keep shots.sh/shots.py inline heredocs - do not move them
+# into files, so this workflow stays self-contained.
+name: Play shots gen (ContentFlow)
+on:
+  workflow_dispatch:
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter 3.38.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+      - name: Enable KVM
+        run: |
+          ls -l /dev/kvm || true
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm
+          id
+      - name: Install emulator dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libpulse0 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1
+      - name: Write shoot scripts
+        shell: bash
+        run: |
+          cat > shots.sh <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          python3 shots.py
+          SH
+          chmod +x shots.sh
+          cat > shots.py <<'PYEOF'
+          import os
+          import re
+          import subprocess
+          import sys
+          import time
+          import xml.etree.ElementTree as ET
+
+          EMAIL = os.environ["PROBE_EMAIL"]
+          PASSWORD = os.environ["PROBE_PASSWORD"]
+          APK = "android-global/build/app/outputs/flutter-apk/app-release.apk"
+          PKG = "com.contentflow.global.contentflow_global"
+          OUT = "shots-gen"
+          os.makedirs(OUT, exist_ok=True)
+
+          def log(*a):
+              print("[shots]", *a, flush=True)
+
+          def run(*args, **kw):
+              return subprocess.run(args, capture_output=True, text=True, **kw)
+
+          def shot(name):
+              p = os.path.join(OUT, f"{name}.png")
+              r = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True)
+              with open(p, "wb") as f:
+                  f.write(r.stdout)
+              log(f"shot {name}.png ({len(r.stdout)} bytes)")
+
+          def tap(x, y):
+              run("adb", "shell", "input", "tap", str(x), str(y))
+              time.sleep(1)
+
+          def typ(s):
+              run("adb", "shell", "input", "text", s.replace("%", "%25").replace(" ", "%s"))
+              time.sleep(1)
+
+          def wait_boot():
+              for i in range(60):
+                  r = run("adb", "shell", "getprop", "sys.boot_completed")
+                  if r.stdout.strip() == "1":
+                      log("boot completed")
+                      return
+                  time.sleep(5)
+              raise SystemExit("emulator did not boot")
+
+          def app_resumed():
+              r = run("adb", "shell", "dumpsys", "activity", "activities")
+              return any(
+                  "ResumedActivity" in line and PKG in line
+                  for line in r.stdout.splitlines()
+              )
+
+          def wait_for_app():
+              for i in range(40):
+                  if app_resumed():
+                      log("app is in the foreground")
+                      return True
+                  time.sleep(5)
+              log("app never reached the foreground")
+              return False
+
+          def ensure_app():
+              if app_resumed():
+                  return
+              log("relaunching app")
+              run("adb", "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+              if not wait_for_app():
+                  r = run("adb", "shell", "pidof", PKG)
+                  log("app pid:", r.stdout.strip())
+                  r = run("adb", "shell", "logcat", "-d", "-s", "AndroidRuntime")
+                  log("AndroidRuntime log:", r.stdout[-2000:])
+                  r = run("adb", "shell", "dumpsys", "activity", "activities")
+                  top = [l for l in r.stdout.splitlines() if "ResumedActivity" in l]
+                  log("top activity:", top)
+                  raise SystemExit("app did not reach the foreground")
+
+          def kb_visible():
+              r = run("adb", "shell", "dumpsys", "input_method")
+              return "mInputShown=true" in r.stdout
+
+          def dismiss_kb():
+              if kb_visible():
+                  run("adb", "shell", "input", "keyevent", "4")
+                  time.sleep(1)
+
+          def ensure_kb_closed():
+              for _ in range(3):
+                  dismiss_kb()
+                  if not kb_visible():
+                      return
+                  time.sleep(2)
+              log("WARNING: keyboard still open")
+
+          def dump_all_text():
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              r = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              try:
+                  root = ET.fromstring(r.stdout)
+              except Exception:
+                  return ""
+              parts = []
+              for n in root.iter("node"):
+                  if n.get("text"):
+                      parts.append(n.get("text"))
+                  if n.get("content-desc"):
+                      parts.append(n.get("content-desc"))
+              return " ".join(parts)
+
+          def is_home_text(txt):
+              t = txt.lower()
+              if "sign in" in t:
+                  return False
+              if any(k in t for k in ["today's focus", "content growth assistant", "signed in successfully", "today's publishing tasks", "no tasks scheduled", "generated"]):
+                  return True
+              tabs = sum(1 for x in ["today", "create", "assets", "insights", "account"] if x in t)
+              return tabs >= 3
+
+          def field_nodes():
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              r = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              try:
+                  root = ET.fromstring(r.stdout)
+              except Exception:
+                  return []
+              nodes = []
+              for n in root.iter("node"):
+                  if "EditText" not in (n.get("class") or ""):
+                      continue
+                  b = n.get("bounds")
+                  m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b or "")
+                  if not m:
+                      continue
+                  x1, y1, x2, y2 = map(int, m.groups())
+                  nodes.append({"y": (y1 + y2) // 2, "text": n.get("text", "") or "", "focused": n.get("focused") == "true"})
+              nodes.sort(key=lambda d: d["y"])
+              return nodes
+
+          def tap_field(x, y, label):
+              for attempt in range(3):
+                  tap(x, y)
+                  time.sleep(1)
+                  nodes = field_nodes()
+                  if not nodes:
+                      if kb_visible():
+                          log("WARNING:", label, "focus unverifiable; keyboard is open")
+                          return False
+                      log(label, "field not focused, retrying")
+                      continue
+                  if label == "Password" and len(nodes) >= 2:
+                      target = nodes[1]
+                  else:
+                      target = nodes[0]
+                  if target["focused"]:
+                      log(label, "field focused (dump)")
+                      return True
+                  if any(n["focused"] for n in nodes):
+                      log(label, "field not focused (focus is on another field), retrying")
+                      continue
+                  if kb_visible():
+                      log("WARNING:", label, "focus flag not exposed; keyboard is open, accepting")
+                      return False
+                  log(label, "field not focused, retrying")
+              raise SystemExit(f"could not focus {label} field")
+
+          def clear_field(x, y, label):
+              focus_verified = tap_field(x, y, label)
+              run("adb", "shell", "input", "keyevent", "123")
+              for _ in range(80):
+                  run("adb", "shell", "input", "keyevent", "67")
+              time.sleep(1)
+              return focus_verified
+
+          def type_verified(x, y, label, value):
+              for attempt in range(3):
+                  ensure_kb_closed()
+                  focus_verified = clear_field(x, y, label)
+                  time.sleep(2)
+                  typ(value)
+                  time.sleep(1)
+                  nodes = field_nodes()
+                  if not nodes:
+                      log("WARNING: no EditText nodes; cannot verify", label, "- accepting")
+                      return
+                  if label == "Email":
+                      ok = bool(nodes) and nodes[0]["text"].lower() == value.lower()
+                  elif label == "Password":
+                      email_ok = bool(nodes) and nodes[0]["text"].lower() == EMAIL.lower()
+                      pwd_text = nodes[1]["text"] if len(nodes) >= 2 else ""
+                      if email_ok and len(pwd_text) == 16:
+                          ok = True
+                      elif email_ok and pwd_text == "" and focus_verified:
+                          log("WARNING: password node text not exposed; focus was verified, accepting")
+                          ok = True
+                      else:
+                          ok = False
+                  else:
+                      ok = bool(nodes) and value.lower() in nodes[0]["text"].lower()
+                  desc = "; ".join("y=%d/len=%d/f=%s" % (n["y"], len(n["text"]), n["focused"]) for n in nodes)
+                  log(label, "verify attempt", attempt + 1, ":", desc, "ok=", ok)
+                  if ok:
+                      return
+                  log(label, "did not land in the right field; retrying")
+              raise SystemExit(f"{label} input did not land in the right field after 3 attempts")
+
+          def wait_logged_in(timeout_s=90):
+              saw_text = False
+              for i in range(timeout_s // 5):
+                  txt = dump_all_text()
+                  if txt.strip():
+                      saw_text = True
+                  if is_home_text(txt):
+                      log("logged in: home content visible")
+                      return True
+                  time.sleep(5)
+              if not saw_text:
+                  log("WARNING: dump had no text for the whole login wait; assuming logged in")
+                  return True
+              log("login wait timed out")
+              return False
+
+          def require_logged_in():
+              txt = dump_all_text()
+              if is_home_text(txt):
+                  log("login confirmed: home content visible")
+                  return
+              if "sign in" in txt.lower():
+                  raise SystemExit("still on the login page - stopping instead of blind-shooting")
+              if not txt.strip():
+                  log("WARNING: dump had no text; assuming logged in")
+                  return
+              raise SystemExit("login gate failed: home content not visible")
+
+          def require_anchor(needle, page):
+              txt = dump_all_text().lower()
+              if "sign in" in txt:
+                  raise SystemExit(f"back on the login page while expecting {page} - stopping")
+              if txt and needle.lower() not in txt:
+                  raise SystemExit(f"anchor '{needle}' not found on {page} - stopping")
+              log(f"anchor ok on {page}")
+
+          def do_login(email, password):
+              ensure_app()
+              type_verified(540, 1060, "Email", email)
+              type_verified(540, 1242, "Password", password)
+              shot("03-password-typed")
+              ensure_kb_closed()
+              time.sleep(1)
+              tap(540, 1630)
+              time.sleep(2)
+              shot("04-signin-tapped")
+              if not wait_logged_in(90):
+                  shot("04-after-signin")
+                  raise SystemExit("login did not complete within 90s after Sign in")
+              shot("04-after-signin")
+
+          def ensure_logged_in(email, password):
+              txt = dump_all_text()
+              if is_home_text(txt):
+                  log("already logged in")
+                  return
+              if "sign in" in txt.lower():
+                  log("not logged in - re-running login")
+                  do_login(email, password)
+                  return
+              log("WARNING: cannot tell login state from dump; assuming logged in")
+
+          def anr_present():
+              txt = dump_all_text().lower()
+              return "isn't responding" in txt
+
+          def handle_anr():
+              if not anr_present():
+                  return False
+              log("ANR dialog present - tapping Wait")
+              tap(292, 1080)
+              time.sleep(30)
+              return True
+
+          def find_generate_button():
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              out = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              try:
+                  root = ET.fromstring(out.stdout)
+              except Exception:
+                  return None
+              def center(node):
+                  b = node.get("bounds")
+                  if not b:
+                      return None
+                  m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
+                  if not m:
+                      return None
+                  x1, y1, x2, y2 = map(int, m.groups())
+                  return ((x1 + x2) // 2, (y1 + y2) // 2, y2, x2 - x1)
+              best = None
+              for node in root.iter("node"):
+                  text = (node.get("text") or "") + " " + (node.get("content-desc") or "")
+                  if "generat" in text.lower():
+                      c = center(node)
+                      if c and (best is None or c[2] > best[2]):
+                          best = c
+              if best:
+                  log(f"generate button found: center=({best[0]},{best[1]})")
+                  return (best[0], best[1])
+              for node in root.iter("node"):
+                  if node.get("clickable") != "true":
+                      continue
+                  c = center(node)
+                  if not c:
+                      continue
+                  x, y, bottom, w = c
+                  if w >= 400 and 300 < y < 1700:
+                      if best is None or bottom > best[2]:
+                          best = c
+              if best:
+                  log(f"generate button fallback: center=({best[0]},{best[1]})")
+                  return (best[0], best[1])
+              log("generate button not found in dump")
+              return None
+
+          def result_visible(txt):
+              t = txt.lower()
+              if "sign in" in t:
+                  return False
+              if any(m in t for m in ["regenerate", "caption", "hashtag", "draft", "script"]):
+                  return True
+              return len(txt) > 600 and "winter" in t
+
+          def wait_for_result(timeout_s=240):
+              for i in range(timeout_s // 30):
+                  time.sleep(30)
+                  shot("03-gen-%03d" % ((i + 1) * 30))
+                  txt = dump_all_text()
+                  t = txt.lower()
+                  if "did not finish" in t or "not accepted" in t:
+                      log("generation error card visible; stopping wait")
+                      return False
+                  if result_visible(txt):
+                      log("result visible after", (i + 1) * 30, "s")
+                      return True
+                  log("still waiting for result:", (i + 1) * 30, "s")
+              log("WARNING: result not detected within 240s")
+              return False
+
+          def main():
+              wait_boot()
+              run("adb", "shell", "wm", "size", "1080x1920")
+              run("adb", "shell", "wm", "density", "400")
+              run("adb", "shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher")
+              run("adb", "shell", "pm", "disable-user", "--user", "0", "com.android.launcher3")
+              r = run("adb", "install", "-r", APK)
+              log("install:", r.stdout.strip(), r.stderr.strip())
+              r = run("adb", "shell", "pm", "list", "packages", PKG)
+              if PKG not in r.stdout:
+                  raise SystemExit("package not installed after install")
+              r = run("adb", "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+              log("monkey:", r.stdout.strip().splitlines()[-1:] if r.stdout else "")
+              if not wait_for_app():
+                  run("adb", "shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+                  if not wait_for_app():
+                      raise SystemExit("app did not reach the foreground")
+              time.sleep(10)
+              handle_anr()
+              ensure_app()
+              shot("01-login")
+              email = EMAIL
+              password = PASSWORD
+              do_login(email, password)
+              ensure_logged_in(email, password)
+              require_logged_in()
+              shot("04-home")
+              # --- Create: topic, generate, wait for the result -------
+              ensure_kb_closed()
+              tap(312, 1765)          # Create tab
+              time.sleep(2)
+              require_anchor("quick create", "Create")
+              shot("05-create")
+              type_verified(460, 790, "Topic", "Winter wellness tips")
+              shot("06-topic-typed")
+              ensure_kb_closed()
+              run("adb", "shell", "input", "swipe", "540", "1400", "540", "600", "300")
+              time.sleep(2)
+              shot("05b-create-bottom")
+              gen = find_generate_button()
+              if gen is None:
+                  raise SystemExit("generate button not found in UI dump")
+              tap(gen[0], gen[1])
+              log("generate tapped; waiting up to 240s for the result")
+              found = wait_for_result(240)
+              shot("03-generated")
+              run("adb", "shell", "input", "swipe", "540", "1400", "540", "600", "300")
+              time.sleep(2)
+              shot("03-generated-scrolled")
+              if found:
+                  log("gen shoot complete: result detected")
+              else:
+                  log("gen shoot complete: result NOT detected - verify frames before assembling")
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+      - name: Build release APK
+        env:
+          ALLOW_DEBUG_RELEASE_SIGNING: 'true'
+        run: |
+          cd android-global
+          flutter config --jdk-dir="$JAVA_HOME"
+          flutter pub get
+          flutter build apk --release --dart-define=API_BASE_URL=https://contentflow.solutions/api/v1
+      - name: Run gen shoot on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROBE_EMAIL: ${{ secrets.PROBE_EMAIL_CF }}
+          PROBE_PASSWORD: ${{ secrets.PROBE_PASSWORD_CF }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          avd-name: play-shots
+          force-avd-creation: true
+          emulator-options: -no-snapshot -no-window -no-audio -no-boot-anim -camera-back none -qemu -m 4096
+          disable-animations: true
+          emulator-boot-timeout: 1800
+          script: bash shots.sh
+      - name: Upload shots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-shots-gen-contentflow
+          path: shots-gen/
+          if-no-files-found: error
