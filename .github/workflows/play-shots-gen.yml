@@ -4,7 +4,7 @@
 # result and no error card. The generation API itself is fine (direct
 # re-test: 201 in 51s); the in-app request under 3G throttling simply
 # needs more time. This run does one thing: log in, fill the Create
-# form, tap Generate, then wait up to 240s for the result text (title
+# form, tap Generate, then wait up to 300s for the result text (title
 # / script) to actually appear, shooting one frame every 30s for
 # reference, then shoot the result as-is and once more after scrolling
 # to the result title and script start. Never commits by itself; the
@@ -15,6 +15,11 @@
 # via the dump flag, login detected via home-page text.
 # NOTE: keep shots.sh/shots.py inline heredocs - do not move them
 # into files, so this workflow stays self-contained.
+# v2: run 1 of this workflow mis-fired the wait (the form text itself
+# matched len>600 + 'winter' at 30s, while the status card said 39s
+# elapsed). Now: scroll the status card into view after Generate, poll
+# every 15s up to 300s; success = status card gone AND result text
+# (regenerate/caption/hashtag/script) present.
 name: Play shots gen (ContentFlow)
 on:
   workflow_dispatch:
@@ -146,6 +151,7 @@ jobs:
                       return
                   time.sleep(2)
               log("WARNING: keyboard still open")
+
 
           def dump_all_text():
               run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
@@ -378,24 +384,30 @@ jobs:
               t = txt.lower()
               if "sign in" in t:
                   return False
-              if any(m in t for m in ["regenerate", "caption", "hashtag", "draft", "script"]):
-                  return True
-              return len(txt) > 600 and "winter" in t
+              # still generating: the status card is on screen
+              if "generating your content pack" in t:
+                  return False
+              if "did not finish" in t or "not accepted" in t:
+                  return False
+              # success: generated pack text where the status card was
+              return any(m in t for m in ["regenerate", "caption", "hashtag", "script"])
 
-          def wait_for_result(timeout_s=240):
-              for i in range(timeout_s // 30):
-                  time.sleep(30)
-                  shot("03-gen-%03d" % ((i + 1) * 30))
+          def wait_for_result(timeout_s=300):
+              for i in range(timeout_s // 15):
+                  time.sleep(15)
                   txt = dump_all_text()
                   t = txt.lower()
                   if "did not finish" in t or "not accepted" in t:
                       log("generation error card visible; stopping wait")
+                      shot("03-gen-error")
                       return False
                   if result_visible(txt):
-                      log("result visible after", (i + 1) * 30, "s")
+                      log("result visible after", (i + 1) * 15, "s")
                       return True
-                  log("still waiting for result:", (i + 1) * 30, "s")
-              log("WARNING: result not detected within 240s")
+                  if (i + 1) % 2 == 0:
+                      shot("03-gen-%03d" % ((i + 1) * 15))
+                      log("still waiting for result:", (i + 1) * 15, "s")
+              log("WARNING: result not detected within 300s")
               return False
 
           def main():
@@ -441,8 +453,10 @@ jobs:
               if gen is None:
                   raise SystemExit("generate button not found in UI dump")
               tap(gen[0], gen[1])
-              log("generate tapped; waiting up to 240s for the result")
-              found = wait_for_result(240)
+              log("generate tapped; scrolling status card into view, waiting up to 300s")
+              run("adb", "shell", "input", "swipe", "540", "1400", "540", "600", "300")
+              time.sleep(2)
+              found = wait_for_result(300)
               shot("03-generated")
               run("adb", "shell", "input", "swipe", "540", "1400", "540", "600", "300")
               time.sleep(2)
