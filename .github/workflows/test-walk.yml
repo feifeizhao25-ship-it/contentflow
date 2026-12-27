@@ -48,6 +48,8 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-snapshot -no-boot-anim -gpu swiftshader_indirect
           script: |
             set -u
             OUT="$GITHUB_WORKSPACE/test-walk-1226"; mkdir -p "$OUT"
