@@ -16,7 +16,7 @@ def shot(n):
         print(f'SHOT {n} ERROR {e!r}', flush=True)
         open(f'{OUT}/{n}.png', 'wb').write(b'')
     o = run('tesseract', f'{OUT}/{n}.png', 'stdout', '--psm', '6', timeout=60)
-    print(f'OCR {n} rc={o.returncode} chars={len(o.stdout or "")} head={(o.stdout or "")[:120]!r} stderr={(o.stderr or "")[:200]}', flush=True)
+    print(f'OCR {n} rc={o.returncode} chars={len(o.stdout or "")} head={(o.stdout or "")[:120]!r} stderr={(o.stderr or "")[:200]}', flush=True); _ocrbad = (o.returncode != 0 or not (o.stdout or '').strip()); o = run('tesseract', f'{OUT}/{n}.png', 'stdout', '--psm', '6', timeout=60) if _ocrbad else o; print(f'OCR-RETRY {n} rc={o.returncode} chars={len(o.stdout or "")} head={(o.stdout or "")[:120]!r}', flush=True) if _ocrbad else None
     open(f'{OUT}/{n}.ocr.txt', 'w', errors='ignore').write(o.stdout); return o.stdout
 
 def dump():
@@ -256,7 +256,7 @@ def ensure_logged_in_cf(tag):
     return do_login(EMAIL, PW, tag=tag)
 
 def verdict(k, ok, note=''):
-    V[k] = {'result': ok, 'note': note}; print(f'VERDICT {k}={ok} {note}', flush=True)
+    V[k] = {'result': ok, 'note': note}; print(f'VERDICT {k}={ok} {note}', flush=True); exit(0) if (k == '04-create-draft' and os.environ.get('WALK_ONLY') == '04') else None
 
 try:
     t0 = time.time(); launch(); time.sleep(3); shot('01-cold-start')
