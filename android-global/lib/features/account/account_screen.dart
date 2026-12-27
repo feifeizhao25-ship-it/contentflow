@@ -6,9 +6,35 @@ import '../../core/providers.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
 import 'package:contentflow_global/core/friendly_error.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
+
+  // Public legal page, opened in the external browser.
+  static const _privacyPolicyUrl = 'https://contentflow.solutions/privacy';
+
+  // NOTE: Terms of Service is intentionally not linked yet. There is no
+  // publicly reachable terms page on contentflow.solutions: the
+  // website's /legal/terms route redirects anonymous visitors to the
+  // login page (and /terms does the same), so no Terms entry is wired
+  // up until the website publishes one. Add a row like the Privacy
+  // Policy one below once it exists.
+  static Future<void> _openExternalLink(
+    BuildContext context,
+    String url,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final opened = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not open the link.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,6 +93,19 @@ class AccountScreen extends ConsumerWidget {
         ),
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.info_outline, 'About', ''),
+        ),
+
+        SliverToBoxAdapter(child: _buildSectionTitle('Legal')),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(
+            context,
+            Icons.privacy_tip_outlined,
+            'Privacy Policy',
+            '',
+            onTap: () {
+              _openExternalLink(context, _privacyPolicyUrl);
+            },
+          ),
         ),
 
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
@@ -214,8 +253,9 @@ class AccountScreen extends ConsumerWidget {
     BuildContext context,
     IconData icon,
     String title,
-    String subtitle,
-  ) {
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       decoration: BoxDecoration(
@@ -234,9 +274,11 @@ class AccountScreen extends ConsumerWidget {
         title: Text(title),
         subtitle: subtitle.isNotEmpty ? Text(subtitle) : null,
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
-        onTap: () {
-          // TODO: Navigate
-        },
+        onTap:
+            onTap ??
+            () {
+              // TODO: Navigate
+            },
       ),
     );
   }
