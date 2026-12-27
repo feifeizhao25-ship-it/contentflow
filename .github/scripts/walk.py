@@ -128,7 +128,7 @@ def launch():
     r = run('adb', 'shell', 'am', 'start', '-W', '-n', PKG + '/.mobile.MainActivity', timeout=90)
     print(f'AM START rc={r.returncode} dt={time.time()-t0:.1f}s out={r.stdout[:300]!r} err={r.stderr[:200]}', flush=True)
     if not wait_for_app():
-        print('am start did not bring app forward, retrying with monkey', flush=True)
+        print('NOTE am start did not bring app forward (direct start often returns Error type 3 for .mobile.MainActivity); retrying with monkey (supported path)', flush=True)
         run('adb', 'shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1', timeout=30)
         wait_for_app(24)
     ok, line = app_resumed()
@@ -260,7 +260,7 @@ def verdict(k, ok, note=''):
 
 try:
     t0 = time.time(); launch(); time.sleep(3); shot('01-cold-start')
-    t01 = ocr_text('01-cold-start')
+    t01 = ocr_text('01-cold-start'); _c = run('adb', 'logcat', '-b', 'crash', '-d', '-t', '100', timeout=30); print('SYSUI-CHECK crash_lines=' + str(len(_c.stdout.splitlines())) + ' has_systemui=' + str('systemui' in _c.stdout.lower()), flush=True)
     verdict('01-cold-start', 'PASS' if is_login_page(t01) else 'FAIL', f"OCR 01: '{ev_head('01-cold-start')}' (cold start shows login page)")
     reg = tap_text(['Create account', 'Sign up', 'Register'], 8); note02 = f"应用内出现注册入口 {reg!r}（与源码结论不符），未走注册流程；改用已有账号登录验证" if reg else '应用内无注册入口（features/auth 仅 login_screen.dart，ApiClient 无 register 方法），设计如此，注册须走网站；走查改用已有账号登录验证'
     if reg:
@@ -327,12 +327,12 @@ try:
         verdict('05-pricing', 'FAIL', '未登录：无法进入 Account 页；登录未成功，见登录诊断')
     if ensure_logged_in_cf('06'):
         tap_text(['Account'], 12); time.sleep(2); shot('06a-account')
-        tap_text(['App settings', 'Help', 'About'], 12); time.sleep(3); shot('06b-settings')
-        t06a = ocr_text('06a-account'); t06b = ocr_text('06b-settings')
-        legal_ok = (('Privacy' in t06b) or ('Terms' in t06b)) and not is_login_page(t06b)
-        verdict('06-settings-legal', 'INFO', ('应用内找到 Privacy/Terms 入口（与源码 TODO 结论不符，需复核）；' if legal_ok else '应用内无法规入口：Account 页 App settings/Help/About 点后无跳转（onTap 为 TODO），产品缺口；源码证据：android-global/lib 内无 Privacy/Terms 入口，法律页只在网站 /legal/privacy、/legal/terms；') + f"OCR 06a: '{ev_head('06a-account')}'; OCR 06b: '{ev_head('06b-settings')}'")
+        swipe_up(); tap_text(['Privacy Policy'], 10); time.sleep(4); shot('06b-privacy'); tpp = ocr_text('06b-privacy'); pp_open = ('privacy' in tpp.lower()) or ('contentflow.solutions' in tpp.lower())
+        run('adb', 'shell', 'input', 'keyevent', '4', timeout=20); time.sleep(3); ensure_app(); tap_text(['Account'], 12); time.sleep(2); tap_text(['Terms of Service'], 10); time.sleep(4); shot('06c-terms'); tts = ocr_text('06c-terms'); ts_open = ('terms' in tts.lower()) or ('contentflow.solutions' in tts.lower())
+        run('adb', 'shell', 'input', 'keyevent', '4', timeout=20); time.sleep(3); ensure_app()
+        verdict('06-settings-legal', 'PASS' if (pp_open and ts_open) else 'FAIL', f"Privacy Policy opened={pp_open} OCR 06b: '{ev_head('06b-privacy')}'; Terms of Service opened={ts_open} OCR 06c: '{ev_head('06c-terms')}'")
     else:
-        verdict('06-settings-legal', 'INFO', '未登录，无法进入 Account 页；代码层面确认应用内无法规入口（App settings/Help/About 的 onTap 均为 TODO），记为产品缺口；登录未成功，见登录诊断')
+        verdict('06-settings-legal', 'INFO', '未登录，无法进入 Account 页；Legal 分组已存在（Privacy Policy https://contentflow.solutions/privacy、Terms of Service https://contentflow.solutions/legal/terms，外部浏览器打开），登录成功后才能实点验证；登录未成功，见登录诊断')
     run('adb', 'shell', 'am', 'force-stop', PKG, timeout=20); time.sleep(2); launch(); time.sleep(5); shot('07b-kill-relaunch')
     t07 = ocr_text('07b-kill-relaunch')
     verdict('07-session-restore', 'PASS' if (is_home(t07) and not is_login_page(t07)) else 'FAIL', f"OCR 07b: '{ev_head('07b-kill-relaunch')}'; 设计为持久化登录（AuthGate 读 SecureStorage token），重启回登录页即为产品缺陷候选（若本次从未登录成功，则该项 FAIL 仅为登录失败的连带结果）")
