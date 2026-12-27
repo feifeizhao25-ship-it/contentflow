@@ -1,31 +1,26 @@
 # Final Play-store phone screenshots (ContentFlow).
 # Captures only the two frames still missing after the v3 shoot and the
 # pricing top-up: the generation result (Create -> Generate content pack;
-# the generation API was fixed 2026-12-27, verified externally with a
-# 201 and a complete English content pack) and a clean Insights frame
+# the generation API was fixed 2026-12-27) and a clean Insights frame
 # (/analytics/overview is live now). Does NOT re-shoot the frames already
 # verified good (home, create, assets, account, login, pricing).
 # Never commits by itself; the assemble workflow copies the verified
 # frames into store-assets/play/phone/ and commits them to main.
-#
-# Create form (measured from the v3 shoot):
-# Enter topic field ~(460,790); the Generate content pack button is
-# below the fold - scroll the form, then read its real bounds from the
-# UI dump (find_generate_button). Generation takes 1-2 minutes; wait
-# before shooting the result, and shoot twice (90s and 150s) so the
-# verifier can pick the fully rendered frame.
-# Insights: switch to the Insights tab, wait 15s for /analytics/overview
-# to load, then shoot; pull to refresh and shoot once more as a backup.
-#
-# Round 1 (run 52037105502) failed at the login gate: the emulator's
-# input delivery jittered - the email never landed (0 chars) and the
-# password only got 1 char, so Sign in could never succeed. This
-# version verifies every field after typing (type_verified: the typed
-# text must show up in the dump's EditText nodes; re-focus and retype
-# up to 3 times) and polls up to 60s for the bottom tabs after Sign in
-# instead of a fixed 4s wait. If the dump cannot see the fields at all,
-# verification warns and accepts rather than blocking the run.
-#
+# Create form: Enter topic field ~(460,790); the Generate content pack
+# button is below the fold - scroll, then read its real bounds from
+# the UI dump (find_generate_button). Generation takes 1-2 minutes;
+# shoot twice (90s and 150s) so the verifier can pick the fully
+# rendered frame. Insights: wait 15s for /analytics/overview, shoot;
+# pull to refresh and shoot once more as a backup.
+# Round 1 failed: probe credential secrets were missing from the repo
+# (restored 2026-12-27). Round 3 failed: with the keyboard open the
+# fields shift up, but tap_field only checked keyboard visibility -
+# the password tap never moved focus, so the password was typed into
+# the Email field and the Sign in tap landed on the keyboard. This
+# version closes the keyboard before every field tap, verifies focus
+# via the dump focused flag, verifies each value in its own field
+# (email node == probe email; password node text == 16 chars), and
+# closes the keyboard before tapping Sign in.
 # NOTE: keep shots.sh/shots.py inline heredocs - do not move them
 # into files, so this workflow stays self-contained.
 name: Play shots final (ContentFlow)
@@ -160,23 +155,6 @@ jobs:
                   time.sleep(2)
               log("WARNING: keyboard still open")
 
-          def tap_field(x, y, label):
-              for attempt in range(2):
-                  tap(x, y)
-                  time.sleep(1)
-                  if kb_visible():
-                      log(f"{label} field focused")
-                      return
-                  log(f"{label} field not focused, retrying")
-              raise SystemExit(f"could not focus {label} field")
-
-          def clear_field(x, y, label):
-              tap_field(x, y, label)
-              run("adb", "shell", "input", "keyevent", "123")
-              for _ in range(80):
-                  run("adb", "shell", "input", "keyevent", "67")
-              time.sleep(1)
-
           def dump_text():
               run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
               r = run("adb", "shell", "cat", "/sdcard/ui.xml")
@@ -188,38 +166,100 @@ jobs:
                   n.get("text", "") for n in root.iter("node") if n.get("text")
               )
 
-          def edit_texts():
+          def field_nodes():
               run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
               r = run("adb", "shell", "cat", "/sdcard/ui.xml")
               try:
                   root = ET.fromstring(r.stdout)
               except Exception:
                   return []
-              return [
-                  n.get("text", "") or ""
-                  for n in root.iter("node")
-                  if "EditText" in (n.get("class") or "")
-              ]
+              nodes = []
+              for n in root.iter("node"):
+                  if "EditText" not in (n.get("class") or ""):
+                      continue
+                  b = n.get("bounds")
+                  m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b or "")
+                  if not m:
+                      continue
+                  x1, y1, x2, y2 = map(int, m.groups())
+                  nodes.append({"y": (y1 + y2) // 2, "text": n.get("text", "") or "", "focused": n.get("focused") == "true"})
+              nodes.sort(key=lambda d: d["y"])
+              return nodes
+
+          def tap_field(x, y, label):
+              # Keyboard visibility alone is NOT proof of focus (run 3:
+              # the password tap passed on kb_visible while focus stayed
+              # in the Email field). Verify focus via the dump flag.
+              for attempt in range(3):
+                  tap(x, y)
+                  time.sleep(1)
+                  nodes = field_nodes()
+                  if not nodes:
+                      if kb_visible():
+                          log("WARNING:", label, "focus unverifiable; keyboard is open")
+                          return False
+                      log(label, "field not focused, retrying")
+                      continue
+                  if label == "Password" and len(nodes) >= 2:
+                      target = nodes[1]
+                  else:
+                      target = nodes[0]
+                  if target["focused"]:
+                      log(label, "field focused (dump)")
+                      return True
+                  if any(n["focused"] for n in nodes):
+                      log(label, "field not focused (focus is on another field), retrying")
+                      continue
+                  if kb_visible():
+                      log("WARNING:", label, "focus flag not exposed; keyboard is open, accepting")
+                      return False
+                  log(label, "field not focused, retrying")
+              raise SystemExit(f"could not focus {label} field")
+
+          def clear_field(x, y, label):
+              focus_verified = tap_field(x, y, label)
+              run("adb", "shell", "input", "keyevent", "123")
+              for _ in range(80):
+                  run("adb", "shell", "input", "keyevent", "67")
+              time.sleep(1)
+              return focus_verified
 
           def type_verified(x, y, label, value):
+              # Field-bound verification: a value must land in its own
+              # field. Email node (top) must equal the probe email;
+              # password node (second) text must be 16 chars; topic
+              # node (top on Create) must hold the topic. Close the
+              # keyboard first so the tap lands at the closed position.
               for attempt in range(3):
-                  clear_field(x, y, label)
+                  ensure_kb_closed()
+                  focus_verified = clear_field(x, y, label)
                   time.sleep(2)
                   typ(value)
                   time.sleep(1)
-                  edits = edit_texts()
-                  if not edits:
-                      log(f"WARNING: no EditText nodes in dump; cannot verify {label} - accepting")
+                  nodes = field_nodes()
+                  if not nodes:
+                      log("WARNING: no EditText nodes; cannot verify", label, "- accepting")
                       return
-                  if label == "Password":
-                      ok = any(len(t) >= 14 and "@" not in t for t in edits)
+                  if label == "Email":
+                      ok = bool(nodes) and nodes[0]["text"].lower() == value.lower()
+                  elif label == "Password":
+                      email_ok = bool(nodes) and nodes[0]["text"].lower() == EMAIL.lower()
+                      pwd_text = nodes[1]["text"] if len(nodes) >= 2 else ""
+                      if email_ok and len(pwd_text) == 16:
+                          ok = True
+                      elif email_ok and pwd_text == "" and focus_verified:
+                          log("WARNING: password node text not exposed; focus was verified, accepting")
+                          ok = True
+                      else:
+                          ok = False
                   else:
-                      ok = any(value.lower() in t.lower() for t in edits)
-                  log(f"{label} verify attempt {attempt + 1}: edits={edits} ok={ok}")
+                      ok = bool(nodes) and value.lower() in nodes[0]["text"].lower()
+                  desc = "; ".join("y=%d/len=%d/f=%s" % (n["y"], len(n["text"]), n["focused"]) for n in nodes)
+                  log(label, "verify attempt", attempt + 1, ":", desc, "ok=", ok)
                   if ok:
                       return
-                  log(f"{label} did not land; retrying")
-              raise SystemExit(f"{label} input did not land after 3 attempts")
+                  log(label, "did not land in the right field; retrying")
+              raise SystemExit(f"{label} input did not land in the right field after 3 attempts")
 
           def require_logged_in():
               txt = dump_text().lower()
@@ -258,10 +298,14 @@ jobs:
               type_verified(540, 1060, "Email", email)
               type_verified(540, 1242, "Password", password)
               shot("03-password-typed")
+              ensure_kb_closed()
+              time.sleep(1)
               tap(540, 1630)
-              if not wait_logged_in(60):
+              time.sleep(2)
+              shot("04-signin-tapped")
+              if not wait_logged_in(90):
                   shot("04-after-signin")
-                  raise SystemExit("login did not complete within 60s after Sign in")
+                  raise SystemExit("login did not complete within 90s after Sign in")
               shot("04-after-signin")
 
           def ensure_logged_in(email, password):
