@@ -17,6 +17,15 @@
 # Insights: switch to the Insights tab, wait 15s for /analytics/overview
 # to load, then shoot; pull to refresh and shoot once more as a backup.
 #
+# Round 1 (run 52037105502) failed at the login gate: the emulator's
+# input delivery jittered - the email never landed (0 chars) and the
+# password only got 1 char, so Sign in could never succeed. This
+# version verifies every field after typing (type_verified: the typed
+# text must show up in the dump's EditText nodes; re-focus and retype
+# up to 3 times) and polls up to 60s for the bottom tabs after Sign in
+# instead of a fixed 4s wait. If the dump cannot see the fields at all,
+# verification warns and accepts rather than blocking the run.
+#
 # NOTE: keep shots.sh/shots.py inline heredocs - do not move them
 # into files, so this workflow stays self-contained.
 name: Play shots final (ContentFlow)
@@ -179,6 +188,39 @@ jobs:
                   n.get("text", "") for n in root.iter("node") if n.get("text")
               )
 
+          def edit_texts():
+              run("adb", "shell", "uiautomator", "dump", "/sdcard/ui.xml")
+              r = run("adb", "shell", "cat", "/sdcard/ui.xml")
+              try:
+                  root = ET.fromstring(r.stdout)
+              except Exception:
+                  return []
+              return [
+                  n.get("text", "") or ""
+                  for n in root.iter("node")
+                  if "EditText" in (n.get("class") or "")
+              ]
+
+          def type_verified(x, y, label, value):
+              for attempt in range(3):
+                  clear_field(x, y, label)
+                  time.sleep(2)
+                  typ(value)
+                  time.sleep(1)
+                  edits = edit_texts()
+                  if not edits:
+                      log(f"WARNING: no EditText nodes in dump; cannot verify {label} - accepting")
+                      return
+                  if label == "Password":
+                      ok = any(len(t) >= 14 and "@" not in t for t in edits)
+                  else:
+                      ok = any(value.lower() in t.lower() for t in edits)
+                  log(f"{label} verify attempt {attempt + 1}: edits={edits} ok={ok}")
+                  if ok:
+                      return
+                  log(f"{label} did not land; retrying")
+              raise SystemExit(f"{label} input did not land after 3 attempts")
+
           def require_logged_in():
               txt = dump_text().lower()
               if "sign in" in txt:
@@ -192,6 +234,17 @@ jobs:
               else:
                   raise SystemExit(f"login gate failed: only {tabs}/5 bottom tabs visible")
 
+          def wait_logged_in(timeout_s=60):
+              for i in range(timeout_s // 5):
+                  txt = dump_text().lower()
+                  tabs = sum(1 for t in ["today", "create", "assets", "insights", "account"] if t in txt)
+                  if tabs >= 3:
+                      log(f"logged in: {tabs}/5 bottom tabs visible")
+                      return True
+                  time.sleep(5)
+              log("login wait timed out")
+              return False
+
           def require_anchor(needle, page):
               txt = dump_text().lower()
               if "sign in" in txt:
@@ -202,13 +255,13 @@ jobs:
 
           def do_login(email, password):
               ensure_app()
-              clear_field(540, 1060, "Email")
-              typ(email)
-              clear_field(540, 1242, "Password")
-              typ(password)
+              type_verified(540, 1060, "Email", email)
+              type_verified(540, 1242, "Password", password)
               shot("03-password-typed")
               tap(540, 1630)
-              time.sleep(4)
+              if not wait_logged_in(60):
+                  shot("04-after-signin")
+                  raise SystemExit("login did not complete within 60s after Sign in")
               shot("04-after-signin")
 
           def ensure_logged_in(email, password):
@@ -325,8 +378,7 @@ jobs:
               time.sleep(2)
               require_anchor("quick create", "Create")
               shot("05-create")
-              clear_field(460, 790, "Topic")
-              typ("Winter wellness tips")
+              type_verified(460, 790, "Topic", "Winter wellness tips")
               shot("06-topic-typed")
               ensure_kb_closed()
               run("adb", "shell", "input", "swipe", "540", "1400", "540", "600", "300")
