@@ -57,30 +57,30 @@ class ApiException implements Exception {
     }
   }
 
-    static String? _messageFromBody(dynamic data) {
-          if (data is String && data.trim().isNotEmpty) return data.trim();
-          if (data is Map) {
-                  final error = data['error'];
-                  if (error is String && error.trim().isNotEmpty) return error.trim();
-                  if (error is Map) {
-                            final nested = error['message'];
-                            if (nested is String && nested.trim().isNotEmpty) {
-                                        return nested.trim();
-                            }
-                            if (nested is List && nested.isNotEmpty && nested.first is String) {
-                                        return (nested.first as String).trim();
-                            }
-                  }
-                  final message = data['message'];
-                  if (message is String && message.trim().isNotEmpty) {
-                            return message.trim();
-                  }
-                  if (message is List && message.isNotEmpty && message.first is String) {
-                            return (message.first as String).trim();
-                  }
-          }
-          return null;
-    }
+  static String? _messageFromBody(dynamic data) {
+        if (data is String && data.trim().isNotEmpty) return data.trim();
+        if (data is Map) {
+                final message = data['message'];
+                if (message is String && message.trim().isNotEmpty) {
+                          return message.trim();
+                }
+                if (message is List && message.isNotEmpty && message.first is String) {
+                          return (message.first as String).trim();
+                }
+                final error = data['error'];
+                if (error is String && error.trim().isNotEmpty) return error.trim();
+                if (error is Map) {
+                          final nested = error['message'];
+                          if (nested is String && nested.trim().isNotEmpty) {
+                                      return nested.trim();
+                          }
+                          if (nested is List && nested.isNotEmpty && nested.first is String) {
+                                      return (nested.first as String).trim();
+                          }
+                }
+        }
+        return null;
+  }
   factory ApiException.fromDio(DioException error) {
     final statusCode = error.response?.statusCode;
     final data = error.response?.data;
