@@ -13,6 +13,7 @@ class AccountScreen extends ConsumerWidget {
 
   // Public legal page, opened in the external browser.
   static const _privacyPolicyUrl = 'https://contentflow.solutions/privacy';
+
   // Public legal page, opened in the external browser.
   static const _termsOfServiceUrl =
       'https://contentflow.solutions/legal/terms';
@@ -36,6 +37,7 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userAsync = ref.watch(userProvider);
+
     return Scaffold(
       backgroundColor: AppColors.page(context),
       body: SafeArea(
@@ -53,11 +55,14 @@ class AccountScreen extends ConsumerWidget {
       slivers: [
         // Header
         SliverToBoxAdapter(child: _buildHeader(context, user)),
+
         // Upgrade Banner
         if (user.plan == 'free')
           SliverToBoxAdapter(child: _buildUpgradeBanner(context)),
+
         // Usage
         const SliverToBoxAdapter(child: PlanUsageCard()),
+
         // Menu Items
         SliverToBoxAdapter(child: _buildSectionTitle('Features')),
         SliverToBoxAdapter(
@@ -76,6 +81,7 @@ class AccountScreen extends ConsumerWidget {
             'Manage API keys',
           ),
         ),
+
         SliverToBoxAdapter(child: _buildSectionTitle('Settings')),
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.settings, 'App settings', ''),
@@ -86,6 +92,7 @@ class AccountScreen extends ConsumerWidget {
         SliverToBoxAdapter(
           child: _buildMenuItem(context, Icons.info_outline, 'About', ''),
         ),
+
         SliverToBoxAdapter(child: _buildSectionTitle('Legal')),
         SliverToBoxAdapter(
           child: _buildMenuItem(
@@ -109,7 +116,9 @@ class AccountScreen extends ConsumerWidget {
             },
           ),
         ),
+
         SliverToBoxAdapter(child: _buildLogoutButton(context, ref)),
+
         const SliverToBoxAdapter(child: SizedBox(height: 100)),
       ],
     );
@@ -237,10 +246,14 @@ class AccountScreen extends ConsumerWidget {
 
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
       child: Text(
         title,
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey,
+        ),
       ),
     );
   }
@@ -253,58 +266,78 @@ class AccountScreen extends ConsumerWidget {
     VoidCallback? onTap,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.surface(context),
+        color: AppColors.card(context),
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.primary),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, color: Theme.of(context).primaryColor),
+        ),
         title: Text(title),
         subtitle: subtitle.isNotEmpty ? Text(subtitle) : null,
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: onTap,
+        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        onTap:
+            onTap ??
+            () {
+              // TODO: Navigate
+            },
       ),
     );
   }
 
   Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      margin: const EdgeInsets.all(20),
       child: SizedBox(
         width: double.infinity,
-        child: ElevatedButton(
-          onPressed: () async {
-            final ctx = context;
-            final container = ref.container;
-            await container
-                .read(userProvider.notifier)
-                .logout()
-                .then((_) {
-                  container.invalidate(userProvider);
-                  ctx.go('/login');
-                })
-                .catchError((Object e) {
-                  friendlySnack(ctx, e);
-                });
+        child: OutlinedButton.icon(
+          onPressed: () {
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Sign out'),
+                content: const Text('Are you sure you want to sign out?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      Navigator.pop(context);
+                      await ref.read(apiClientProvider).clearToken();
+                      ref.invalidate(authStateProvider);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Signed out')),
+                        );
+                      }
+                    },
+                    child: const Text(
+                      'Confirm',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ],
+              ),
+            );
           },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          icon: const Icon(Icons.logout, color: Colors.red),
+          label: const Text('Sign out', style: TextStyle(color: Colors.red)),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            side: const BorderSide(color: Colors.red),
           ),
-          child: const Text('Logout', style: TextStyle(color: Colors.white)),
         ),
       ),
     );
   }
+
 }
