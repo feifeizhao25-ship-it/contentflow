@@ -51,6 +51,23 @@ jobs:
           flutter config --jdk-dir="$JAVA_HOME"
           flutter build appbundle --release
 
+      - name: Verify Play Billing Library and versionCode
+        working-directory: android-global
+        run: |
+          set -euo pipefail
+          echo "== Resolved in_app_purchase_android (pubspec.lock) =="
+          grep -A 7 'in_app_purchase_android:' pubspec.lock
+          echo "== versionCode (merged manifest) =="
+          find build/app/intermediates/merged_manifest -name AndroidManifest.xml
+          grep -o 'android:versionCode="[0-9]*"' build/app/intermediates/merged_manifest/release/AndroidManifest.xml
+          grep -q 'android:versionCode="12"' build/app/intermediates/merged_manifest/release/AndroidManifest.xml
+          echo "== AAB SHA-256 =="
+          sha256sum build/app/outputs/bundle/release/app-release.aab
+          echo "== Billing Library declared by in_app_purchase_android =="
+          grep -R "com.android.billingclient:billing" ~/.pub-cache/hosted/pub.dev/in_app_purchase_android-0.5.0/android/ || true
+          echo "== Billing Library resolved in Gradle cache =="
+          find ~/.gradle/caches/modules-2/files-2.1/com.android.billingclient -maxdepth 2 -type d | sort
+          test -d ~/.gradle/caches/modules-2/files-2.1/com.android.billingclient/billing/8.0.0
       - name: Verify AAB signing certificate SHA-1
         run: |
           set -euo pipefail
