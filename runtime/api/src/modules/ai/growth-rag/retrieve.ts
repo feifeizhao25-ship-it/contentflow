@@ -1,4 +1,4 @@
-import { embedWithFallback, EmbedEnv, localSemanticEmbed } from './embedder';
+import { embedWithFallback, EmbedEnv, localSemanticEmbed, resolveRemoteFetch } from './embedder';
 import { rerankWithFallback, RerankEnv } from './reranker';
 import { usableSources } from './policy';
 import { checkCitationEntities } from './citation-entities';
@@ -78,6 +78,14 @@ const QUERY_REWRITE: Array<[RegExp, string]> = [
   [/广告法|软文|未标广告/, '互联网广告 可识别 标明广告'],
   [/多平台|一稿多发|同质化/, '多渠道分发 同质化内容 按平台改写'],
   [/虚假人设|假扮/, '清朗 虚假人设 仿冒人物'],
+  [/小红书|种草笔记|爆款图文/, '小红书 爆款图文 封面 人工确认'],
+  [/抖音|黄金3秒|黄金三秒|口播/, '抖音 黄金三秒 口播 前三秒'],
+  [/公众号|深度长文/, '微信公众号 深度长文 人工确认'],
+  [/B站|哔哩哔哩|知识区/, '哔哩哔哩 知识区 长视频 标明来源'],
+  [/视频号|私域/, '微信视频号 私域引流 合规引导'],
+  [/快手|老铁/, '快手 老铁 高转化 口播'],
+  [/知乎|专业回答/, '知乎 专业回答 出处'],
+  [/防搬运|差异化改写|去重/, '多平台 防搬运 差异化改写 同质化'],
 ];
 
 export function rewriteQuery(query: string): string {
@@ -124,14 +132,15 @@ export async function retrieve(query: string, sources: GrowthSource[], options: 
     };
   }
   const rewritten = rewriteQuery(query);
-  const embedded = await embedWithFallback(rewritten, options.env, options.fetchImpl);
+  const remoteFetch = resolveRemoteFetch(options.fetchImpl);
+  const embedded = await embedWithFallback(rewritten, options.env, remoteFetch);
   let queryVector = embedded.fallback || embedded.embedder === 'local-ngram' || embedded.embedder === 'local-hash'
     ? localSemanticEmbed(rewritten)
     : embedded.vector;
   let sourceVectors: number[][] = pool.map((source) => localSemanticEmbed(`${source.title}\n${source.text}`));
   let denseEmbedder: string = embedded.embedder === 'local-hash' ? 'local-ngram' : embedded.embedder;
   if (embedded.embedder !== 'local-ngram' && embedded.embedder !== 'local-hash' && !embedded.fallback) {
-    const remote = await Promise.all(pool.map((source) => embedWithFallback(`${source.title}\n${source.text}`, options.env, options.fetchImpl)));
+    const remote = await Promise.all(pool.map((source) => embedWithFallback(`${source.title}\n${source.text}`, options.env, remoteFetch)));
     if (remote.every((item) => item.embedder === embedded.embedder && !item.fallback && item.vector.length === embedded.vector.length)) {
       sourceVectors = remote.map((item) => item.vector);
       denseEmbedder = embedded.embedder;
@@ -151,7 +160,7 @@ export async function retrieve(query: string, sources: GrowthSource[], options: 
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.min(12, pool.length));
   const candidates = preRank.map((item) => pool[item.index]);
-  const reranked = await rerankWithFallback(rewritten, candidates.map((source) => source.text), options.env, options.fetchImpl);
+  const reranked = await rerankWithFallback(rewritten, candidates.map((source) => source.text), options.env, remoteFetch);
   const floor = options.minCoverage ?? minCoverage();
   const ranked = candidates
     .map((source, index) => {

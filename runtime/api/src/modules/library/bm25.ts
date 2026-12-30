@@ -1,21 +1,16 @@
 /**
  * 离线 BM25（标题字段加权 3 倍）：给“变好才上线”闸门做 with/without 对照检索，不依赖模型或网络。
- * 中文用字二元组（不引入分词库），英文用小写词；与 Python 三个产品里的同名模块同一口径。
+ * 中文用领域词典分词，并保留字二元组；英文用小写词。
  */
-const CJK = /[\u3400-\u4dbf\u4e00-\u9fff]+/g;
+import { segmentChinese } from './zh-segment';
+
 const EN = /[a-z0-9]+/g;
-const CN_STOP = new Set('的了是在有我你他她它们这那个一不也都很而会把被让给跟比等还对才能吗呢吧啊么怎要想该应什么哪些怎样如何可以'.split(''));
 const EN_STOP = new Set('a an the and or of to in on for with is are be can i my me how what which do does should when why it its at as by from this that these those about into your you we our'.split(' '));
 
 export function tokenize(text: string, lang: 'cn' | 'en' = 'cn'): string[] {
+  if (lang === 'cn') return segmentChinese(text);
   const t = (text ?? '').toLowerCase();
   const out: string[] = [];
-  if (lang === 'cn') {
-    for (const run of t.match(CJK) ?? []) {
-      const clean = [...run].filter((c) => !CN_STOP.has(c)).join('');
-      for (let i = 0; i < clean.length - 1; i++) out.push(clean.slice(i, i + 2));
-    }
-  }
   for (const w of t.match(EN) ?? []) if (w.length > 1 && !EN_STOP.has(w)) out.push(w);
   return out;
 }

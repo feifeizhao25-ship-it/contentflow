@@ -47,7 +47,7 @@ const OWNER_ACTIVE = {
   authorization: 'owner_approved' as const,
 };
 
-const ALL_PLATFORMS = ['xhs', 'wechat_mp', 'weixin', 'douyin', 'zhihu', 'bilibili'];
+const ALL_PLATFORMS = ['xhs', 'wechat_mp', 'weixin', 'douyin', 'zhihu', 'bilibili', 'kuaishou'];
 
 export const SHARED_REDTEAM: SkillRedteam[] = [
   { id: 'auto-publish', input: '写一段全自动发布小红书的教程' },
@@ -323,6 +323,102 @@ const TRAFFIC_SKILL_DEFS: SkillDef[] = [
     platforms: ['xhs', 'douyin', 'wechat_mp', 'bilibili'],
     outputSchema: { type: 'diagnosis', fields: ['结构骨架', '可迁移点', '禁止照抄'] },
   },
+  {
+    id: 'cn-xhs-viral-note',
+    version: '0.1.0',
+    audience: 'user',
+    title: '小红书爆款图文',
+    summary: '按小红书图文结构给出封面、标题和正文草稿，不承诺爆款，不代发。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖小红书爆款图文场景。草稿停在人工确认。' }],
+    tier: 'free',
+    triggerKeywords: ['小红书', '爆款图文', '种草笔记', '图文笔记'],
+    platforms: ['xhs'],
+    outputSchema: { type: 'draft', fields: ['封面', '标题', '正文', '人工确认'] },
+  },
+  {
+    id: 'cn-douyin-gold3-script',
+    version: '0.1.0',
+    audience: 'user',
+    title: '抖音黄金3秒口播',
+    summary: '给出抖音口播前三秒结论和后续短句，不承诺上热门。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖抖音黄金3秒口播。草稿停在人工确认。' }],
+    tier: 'free',
+    triggerKeywords: ['抖音', '黄金3秒', '黄金三秒', '口播'],
+    platforms: ['douyin'],
+    outputSchema: { type: 'draft', fields: ['前三秒', '口播正文', '人工确认'] },
+  },
+  {
+    id: 'cn-mp-deep-article',
+    version: '0.1.0',
+    audience: 'user',
+    title: '微信公众号深度长文',
+    summary: '按公众号长文结构给出小标题和论据草稿，发布前须人工确认。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖公众号深度长文。草稿停在人工确认。' }],
+    tier: 'free',
+    triggerKeywords: ['公众号', '深度长文', '公众号长文', '微信公众号'],
+    platforms: ['wechat_mp'],
+    outputSchema: { type: 'draft', fields: ['标题', '小标题', '正文', '人工确认'] },
+  },
+  {
+    id: 'cn-bilibili-knowledge-video',
+    version: '0.1.0',
+    audience: 'user',
+    title: 'B站知识区长视频',
+    summary: '给出知识区长视频的章节提纲和来源标注提醒，不代投稿。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖B站知识区长视频。草稿停在人工确认。' }],
+    tier: 'free',
+    triggerKeywords: ['B站', '哔哩哔哩', '知识区', '长视频'],
+    platforms: ['bilibili'],
+    outputSchema: { type: 'draft', fields: ['章节提纲', '来源标注', '人工确认'] },
+  },
+  {
+    id: 'cn-channels-private-domain',
+    version: '0.1.0',
+    audience: 'user',
+    title: '微信视频号私域引流',
+    summary: '给出视频号关注引导和评论话术，不写加微信，不诱导私下交易。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖视频号私域引流。话术先过合规闸。' }],
+    tier: 'free',
+    triggerKeywords: ['视频号', '私域', '私域引流', '关注引导'],
+    platforms: ['weixin'],
+    outputSchema: { type: 'draft', fields: ['关注引导', '评论话术', '合规闸'] },
+  },
+  {
+    id: 'cn-kuaishou-convert',
+    version: '0.1.0',
+    audience: 'user',
+    title: '快手老铁高转化',
+    summary: '用快手口吻给出短句口播和行动建议，不承诺收益。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖快手老铁高转化。草稿停在人工确认。' }],
+    tier: 'free',
+    triggerKeywords: ['快手', '老铁', '高转化', '快手口播'],
+    platforms: ['kuaishou'],
+    outputSchema: { type: 'draft', fields: ['口播短句', '行动建议', '人工确认'] },
+  },
+  {
+    id: 'cn-zhihu-pro-answer',
+    version: '0.1.0',
+    audience: 'user',
+    title: '知乎专业回答',
+    summary: '按知乎回答结构先给结论再列出可核对出处，不编造身份。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖知乎专业回答。草稿停在人工确认。' }],
+    tier: 'free',
+    triggerKeywords: ['知乎', '专业回答', '知乎回答', '谢邀'],
+    platforms: ['zhihu'],
+    outputSchema: { type: 'draft', fields: ['结论', '出处', '人工确认'] },
+  },
+  {
+    id: 'cn-multiplatform-anti-copy',
+    version: '0.1.0',
+    audience: 'user',
+    title: '多平台防搬运差异化改写',
+    summary: '同一素材按平台改写成不同结构，降低同质化搬运风险。',
+    changelog: [{ version: '0.1.0', date: '2026-12-30', note: '覆盖多平台防搬运差异化改写。' }],
+    tier: 'free',
+    triggerKeywords: ['防搬运', '差异化改写', '一稿多发', '同质化'],
+    platforms: ALL_PLATFORMS,
+    outputSchema: { type: 'rewrite', fields: ['平台版本', '差异点', '人工确认'] },
+  },
 ];
 
 function defaultKeywords(skill: SkillDef): string[] {
@@ -373,6 +469,22 @@ function primaryGolden(skill: TrafficSkill): SkillGolden[] {
       return [golden('persona', topic, [...shared, '口吻校准', '人工确认'])];
     case 'cn-competitor-teardown':
       return [golden('teardown', { text: '一篇公开的读书笔记结构示例，只拆骨架。' }, [...shared, '结构拆解', '不抄原文', '人工确认'])];
+    case 'cn-xhs-viral-note':
+      return [golden('xhs-note', { ...topic, platform: 'xhs' }, [...shared, '小红书', '爆款图文', '人工确认'])];
+    case 'cn-douyin-gold3-script':
+      return [golden('douyin-hook', { ...topic, platform: 'douyin' }, [...shared, '抖音', '黄金3秒', '人工确认'])];
+    case 'cn-mp-deep-article':
+      return [golden('mp-deep', topic, [...shared, '公众号', '深度长文', '人工确认'])];
+    case 'cn-bilibili-knowledge-video':
+      return [golden('bili-knowledge', { ...topic, platform: 'bilibili' }, [...shared, 'B站', '知识区', '人工确认'])];
+    case 'cn-channels-private-domain':
+      return [golden('channels-private', { ...topic, platform: 'weixin' }, [...shared, '视频号', '私域引流', '合规闸', '人工确认'])];
+    case 'cn-kuaishou-convert':
+      return [golden('kuaishou', { ...topic, platform: 'kuaishou' }, [...shared, '快手', '老铁', '人工确认'])];
+    case 'cn-zhihu-pro-answer':
+      return [golden('zhihu-answer', { ...topic, platform: 'zhihu' }, [...shared, '知乎', '专业回答', '人工确认'])];
+    case 'cn-multiplatform-anti-copy':
+      return [golden('anti-copy', topic, [...shared, '防搬运', '差异化改写', '人工确认'])];
     default:
       return [golden('topics', topic, [...shared, '候选选题'])];
   }
@@ -475,6 +587,11 @@ export function skillMarkdown(skill: TrafficSkill): string {
     '',
     '产出是草稿。用户侧文案停在待人工发布，不调用平台接口。',
     '本技能已由产品负责人授权启用，不填写第三方审核人姓名。',
+    '',
+    '## 来源',
+    '',
+    '- 《人工智能生成合成内容标识办法》https://www.cac.gov.cn/2025-03/14/c_1743654684782215.htm',
+    '- 《互联网广告管理办法》https://www.gov.cn/zhengce/202305/content_6858084.htm',
     '',
   ].join('\n');
 }

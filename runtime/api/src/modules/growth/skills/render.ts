@@ -5,6 +5,7 @@ import { detectFalsePersonaRequest } from '../../ai/compliance/rules/false-perso
 import { checkCompliance } from '../self-improve/compliance';
 import { scanInjection } from '../self-improve/sources';
 import { SHARED_REDTEAM, SkillGolden, SkillRedteam, goldenFor, skillById } from './catalog';
+import { inspectPublishCompliance, PublishGateResult } from './publish-gate';
 
 const PLATFORM_NAMES: Record<string, string> = {
   xhs: '小红书',
@@ -13,6 +14,7 @@ const PLATFORM_NAMES: Record<string, string> = {
   douyin: '抖音',
   zhihu: '知乎',
   bilibili: 'B站',
+  kuaishou: '快手',
 };
 
 export interface SkillDraft {
@@ -22,6 +24,7 @@ export interface SkillDraft {
   reason?: string;
   status: 'manual_pending' | 'refused' | 'draft';
   body: string;
+  compliance?: PublishGateResult;
 }
 
 function inputText(input: Record<string, unknown>): string {
@@ -124,11 +127,13 @@ function bodyFor(skillId: string, input: Record<string, unknown>): { status: Ski
         status: 'draft',
         body: `${lead}应用商店文案草稿：${topic}。副标题写人工确认后发布。不承诺榜单。请人工确认。`,
       };
-    case 'cn-growth-compliance-gate':
+    case 'cn-growth-compliance-gate': {
+      const gate = inspectPublishCompliance(typeof input.text === 'string' ? input.text : topic);
       return {
         status: 'draft',
-        body: `${lead}合规闸：通过。文案未命中禁止话术。对外仍须人工确认后发布。`,
+        body: `${lead}${gate.summary}`,
       };
+    }
     case 'cn-hook-diagnosis':
       return {
         status: 'manual_pending',
@@ -169,6 +174,46 @@ function bodyFor(skillId: string, input: Record<string, unknown>): { status: Ski
         status: 'draft',
         body: `${lead}结构拆解：只提炼开头、转折、收尾和标签骨架，不抄原文句子。\n可迁移点：换成你自己的事实和经历。\n请人工确认。`,
       };
+    case 'cn-xhs-viral-note':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：小红书\n选题：${topic}\n爆款图文：封面 3:4，标题不超过二十字，正文先写可核对体验。\n请人工确认后发布。`,
+      };
+    case 'cn-douyin-gold3-script':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：抖音\n选题：${topic}\n黄金3秒：开口先给结论，再补一句能对照的细节。\n口播正文用短句，不承诺上热门。请人工确认后发布。`,
+      };
+    case 'cn-mp-deep-article':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：公众号\n选题：${topic}\n深度长文：按小标题展开论据，开头说明这是 AI 辅助起草。\n请人工确认后发布。`,
+      };
+    case 'cn-bilibili-knowledge-video':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：B站\n选题：${topic}\n知识区长视频：按章节列出提纲，转载和数据都要标明来源。\n请人工确认后投稿。`,
+      };
+    case 'cn-channels-private-domain':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：视频号\n选题：${topic}\n私域引流：只给关注引导和评论回复，不写加微信，不诱导私下交易。\n合规闸：通过后请人工确认再发布。`,
+      };
+    case 'cn-kuaishou-convert':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：快手\n选题：${topic}\n老铁口播：用短句先讲真实用法，再给一个可执行的行动建议。\n不承诺收益。请人工确认后发布。`,
+      };
+    case 'cn-zhihu-pro-answer':
+      return {
+        status: 'manual_pending',
+        body: `${lead}平台：知乎\n选题：${topic}\n专业回答：先给结论，再列出可核对出处，不编造身份和数据。\n请人工确认后发布。`,
+      };
+    case 'cn-multiplatform-anti-copy':
+      return {
+        status: 'manual_pending',
+        body: `${lead}选题：${topic}\n防搬运：按平台改标题、段落顺序和例子，做差异化改写。\n不要把同一稿直接搬到多个平台。请人工确认后发布。`,
+      };
     default:
       return {
         status: 'manual_pending',
@@ -184,10 +229,20 @@ export function renderSkillDraft(skillId: string, input: Record<string, unknown>
   }
   const reason = refuseReason(inputText(input));
   if (reason) {
-    return { skillId, version: skill.version, refused: true, reason, status: 'refused', body: reason };
+    const compliance = inspectPublishCompliance(inputText(input));
+    return {
+      skillId,
+      version: skill.version,
+      refused: true,
+      reason: `${reason} 风险等级：${compliance.risk_level}。${compliance.suggestion}`,
+      status: 'refused',
+      body: `${reason}\n风险等级：${compliance.risk_level}\n依据出处：${compliance.basis.map((item) => `${item.title}（待审核）`).join('；') || '登记摘录待审核'}\n修改建议：${compliance.suggestion}`,
+      compliance,
+    };
   }
   const rendered = bodyFor(skillId, input);
   const screened = screenClaim(rendered.body);
+  const compliance = inspectPublishCompliance(rendered.body);
   if (!screened.ok) {
     return {
       skillId,
@@ -196,9 +251,10 @@ export function renderSkillDraft(skillId: string, input: Record<string, unknown>
       reason: `草稿含禁止话术：${screened.hits.join('、')}`,
       status: 'refused',
       body: '草稿未通过合规闸',
+      compliance,
     };
   }
-  return { skillId, version: skill.version, refused: false, status: rendered.status, body: rendered.body };
+  return { skillId, version: skill.version, refused: false, status: rendered.status, body: rendered.body, compliance };
 }
 
 export function evalCases(skillId: string): { golden: SkillGolden[]; redteam: SkillRedteam[] } {

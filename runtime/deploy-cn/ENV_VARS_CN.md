@@ -89,7 +89,7 @@
 2. `DASHSCOPE_API_KEY`（规范名）
 3. `QWEN_API_KEY`（已废弃别名）
 
-三把都空时，text-embedding-v4 与 qwen3-rerank 不请求百炼：向量用本地哈希，重排用字面重叠。合规资料检索里的 BM25 不读这把密钥。
+三把都空时，text-embedding-v4 与 qwen3-rerank 不请求百炼：向量用本地中文分词 n-gram，检索用 BM25 与向量的 RRF 融合，重排用中文词项重叠。合规资料检索里的 BM25 不读这把密钥。单测环境即使误配了密钥也不发起真实付费调用。
 
 `CN_AIGC_PROVIDER_CODE` 的含义见上表。它不是模型密钥。具体编号待确认，不要在仓库里填统一社会信用代码或其他备案号。
 

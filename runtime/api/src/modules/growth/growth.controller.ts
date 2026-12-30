@@ -93,7 +93,12 @@ export class GrowthController {
     const drafted = this.traffic.draft(id, input);
     const gated = this.traffic.draft('cn-growth-compliance-gate', { text: drafted.body });
     if (gated.refused) return { ...gated, review_status: '已启用' as const };
-    return { ...drafted, review_status: '已启用' as const, compliance_gate: '通过' };
+    return {
+      ...drafted,
+      review_status: '已启用' as const,
+      compliance_gate: '通过',
+      compliance: drafted.compliance ?? gated.compliance,
+    };
   }
 
   @Get('rag/status')
