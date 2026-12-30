@@ -1,4 +1,6 @@
 import { bailianApiKey, FENFAXIA_DASHSCOPE_RERANK, FENFAXIA_MODELS } from '../domestic-model-router';
+import { resolveRemoteFetch } from './embedder';
+import { segmentChinese } from '../../library/zh-segment';
 
 export interface RerankResult {
   scores: number[];
@@ -29,7 +31,12 @@ export function localOverlapScore(query: string, text: string): number {
     if (body.includes(qTokens.slice(i, i + 2))) gramHit += 1;
   }
   const gramScore = gramTotal ? gramHit / gramTotal : 0;
-  return 0.45 * charScore + 0.55 * gramScore;
+  const qWords = new Set(segmentChinese(query).filter((item) => item.length >= 2));
+  const dWords = new Set(segmentChinese(text).filter((item) => item.length >= 2));
+  let wordHit = 0;
+  for (const word of qWords) if (dWords.has(word) || body.includes(word)) wordHit += 1;
+  const wordScore = qWords.size ? wordHit / qWords.size : 0;
+  return 0.25 * charScore + 0.3 * gramScore + 0.45 * wordScore;
 }
 
 export function localCrossFeatureScore(query: string, text: string): number {
@@ -45,11 +52,12 @@ export async function rerankWithFallback(
 ): Promise<RerankResult> {
   const local = documents.map((doc) => localOverlapScore(query, doc));
   const key = bailianApiKey(env);
-  // 有百炼密钥就用 qwen3-rerank。没有密钥时用字面重叠，不请求外网。不部署 bge。
+  const remoteFetch = resolveRemoteFetch(fetchImpl);
+  // 有百炼密钥就用 qwen3-rerank。没有密钥时用中文词项重叠，不请求外网。不部署 bge。
   if (env.GROWTH_RERANKER_PROVIDER !== 'bge-reranker-v2-m3' && (env.GROWTH_RERANKER_PROVIDER === 'qwen3-rerank' || key)) {
-    if (!key || !fetchImpl) return { scores: local, reranker: 'local-overlap', fallback: true };
+    if (!key || !remoteFetch) return { scores: local, reranker: 'local-overlap', fallback: true };
     try {
-      const response = await fetchImpl(FENFAXIA_DASHSCOPE_RERANK, {
+      const response = await remoteFetch(FENFAXIA_DASHSCOPE_RERANK, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
         body: JSON.stringify({
@@ -69,11 +77,11 @@ export async function rerankWithFallback(
     }
   }
   const wantRemote = env.GROWTH_RERANKER_PROVIDER === 'bge-reranker-v2-m3';
-  if (!wantRemote || !env.GROWTH_RERANKER_URL || !fetchImpl) {
+  if (!wantRemote || !env.GROWTH_RERANKER_URL || !remoteFetch) {
     return { scores: local, reranker: 'local-overlap', fallback: wantRemote };
   }
   try {
-    const response = await fetchImpl(env.GROWTH_RERANKER_URL, {
+    const response = await remoteFetch(env.GROWTH_RERANKER_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model: 'bge-reranker-v2-m3', query, documents }),

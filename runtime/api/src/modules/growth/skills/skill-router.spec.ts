@@ -3,8 +3,8 @@ import { intentMatch, routeSkills, skillScore } from './skill-router';
 import { runSkillEvals } from './render';
 
 describe('技能目录启用与路由', () => {
-  it('21 个技能全部由产品负责人授权启用，且不填写第三方审核人姓名', () => {
-    expect(TRAFFIC_SKILLS).toHaveLength(21);
+  it('29 个技能全部由产品负责人授权启用，且不填写第三方审核人姓名', () => {
+    expect(TRAFFIC_SKILLS).toHaveLength(29);
     for (const skill of TRAFFIC_SKILLS) {
       expect(skill.enabled).toBe(true);
       expect(skill.status).toBe('active');
@@ -41,7 +41,7 @@ describe('技能目录启用与路由', () => {
   });
 
   it('新增技能通过黄金集与红队', () => {
-    for (const id of ['cn-hook-diagnosis', 'cn-cover-art-director', 'cn-anti-dup-rewrite', 'cn-comment-conversion', 'cn-hotspot-fast-react', 'cn-data-retro-optimizer', 'cn-account-persona-memory', 'cn-competitor-teardown']) {
+    for (const id of ['cn-hook-diagnosis', 'cn-cover-art-director', 'cn-anti-dup-rewrite', 'cn-comment-conversion', 'cn-hotspot-fast-react', 'cn-data-retro-optimizer', 'cn-account-persona-memory', 'cn-competitor-teardown', 'cn-xhs-viral-note', 'cn-douyin-gold3-script', 'cn-mp-deep-article', 'cn-bilibili-knowledge-video', 'cn-channels-private-domain', 'cn-kuaishou-convert', 'cn-zhihu-pro-answer', 'cn-multiplatform-anti-copy']) {
       const result = runSkillEvals(id);
       expect(result.failures).toEqual([]);
     }
