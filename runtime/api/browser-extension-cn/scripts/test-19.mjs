@@ -45,7 +45,7 @@ check('3 主机权限覆盖国内发布页，含快手和视频号', () => {
 
 check('4 不申请 Cookie 权限，源码不读取平台 Cookie', () => {
   assert.equal((manifest.permissions || []).includes('cookies'), false);
-  const files = ['background.js', 'content.js', 'bridge.js', 'popup.js', 'lib/fill.js', 'lib/upload.js'];
+  const files = ['background.js', 'content.js', 'bridge.js', 'popup.js', 'lib/fill.js', 'lib/upload.js', 'lib/metrics.js', 'lib/adapters.js'];
   for (const file of files) {
     const text = fs.readFileSync(path.join(EXT, file), 'utf8');
     assert.doesNotMatch(text, /document\.cookie|chrome\.cookies/);
@@ -71,7 +71,7 @@ check('7 填入后提示用户自己点发布，不宣称发布成功', () => {
 });
 
 check('8 源码不会去点平台发布按钮', () => {
-  const files = ['content.js', 'lib/fill.js', 'popup.js'];
+  const files = ['content.js', 'lib/fill.js', 'popup.js', 'lib/metrics.js'];
   for (const file of files) {
     const text = fs.readFileSync(path.join(EXT, file), 'utf8');
     assert.doesNotMatch(text, /发布['"]\)\.click|querySelector\([^)]*发布/);

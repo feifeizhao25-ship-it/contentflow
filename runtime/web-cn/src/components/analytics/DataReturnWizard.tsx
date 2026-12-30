@@ -55,7 +55,10 @@ export function DataReturnWizard({ onImported }: { onImported?: () => void }) {
               </div>
             ) : null}
             {path.id === 'extension' ? (
-              <p className="mt-2"><Link className="underline" href="/extension">打开浏览器助手安装说明</Link></p>
+              <>
+                <p className="mt-2">打开平台创作者数据页后，可在助手里点「一键采集本页数据回传多端燕」。请先保持本页登录，并填写已发布任务编号。</p>
+                <p className="mt-2"><Link className="underline" href="/extension">打开浏览器助手安装说明</Link></p>
+              </>
             ) : null}
             {path.id === 'wechat' ? (
               <p className="mt-2"><Link className="underline" href="/publish">查看公众号配置与回填入口</Link></p>

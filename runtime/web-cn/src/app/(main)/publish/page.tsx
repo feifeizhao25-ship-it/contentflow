@@ -120,7 +120,7 @@ export default function PublishPage() {
             <ComplianceReviewNotice />
             <WechatTools />
             <PublishHealthCheck />
-            <p className="text-sm"><a className="underline" href="/extension">下载并安装多端燕一键填单浏览器助手</a>，在已登录的发布页填入素材后由你亲自点击发布。</p>
+            <p className="text-sm"><a className="underline" href="/extension">下载并安装多端燕浏览器助手</a>，在已登录的发布页填入素材后由你亲自点击发布。</p>
             <div className="grid gap-3 md:grid-cols-2">
                 <a href="/hot" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">热点与选题</p><p className="mt-1 text-zinc-600">录入选题、排进日历，再带回创作。</p></a>
                 <a href="/compliance" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">合规中心</p><p className="mt-1 text-zinc-600">切换行业规则包、维护敏感词并导出合规档案。</p></a>

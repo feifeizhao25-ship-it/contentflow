@@ -42,6 +42,11 @@ check('人工发布清单包含快手，安装页提供一键下载和中文步�
   assert.match(page, /一键下载扩展压缩包/);
   assert.match(page, /360 极速浏览器/);
   assert.match(page, /不会读取密码或平台登录信息/);
+  assert.match(page, /多端燕浏览器助手/);
+  assert.match(page, /一键采集本页数据回传多端燕|采集本页可见指标/);
+  const relay = read('src/components/extension/ExtensionMetricsRelay.tsx');
+  assert.match(relay, /\/extension\/metrics/);
+  assert.match(relay, /FENFAXIA_METRICS_RETURN/);
   const list = read('src/components/publish/PublishTaskList.tsx');
   assert.match(list, /一键填入发布页/);
   assert.match(list, /buildExtensionHandoff/);
