@@ -146,6 +146,28 @@ forbid(
     "runtime/web-cn/src/components/video/LongToShortPanel.tsx",
     ("placeholder.com", "假数据", "示例成片"),
 )
+# P2-2：/viral-lab 是真实的爆款诊断与一键复刻工作台。
+require(
+    "runtime/web-cn/src/app/(main)/viral-lab/page.tsx",
+    ("ViralLabPanel",),
+)
+require(
+    "runtime/web-cn/src/components/viral-lab/ViralLabPanel.tsx",
+    (
+        "'/viral-lab/capabilities'",
+        "'/viral-lab/diagnose'",
+        "还没有诊断记录",
+        "一键复刻并写入草稿箱",
+    ),
+)
+forbid(
+    "runtime/web-cn/src/components/viral-lab/ViralLabPanel.tsx",
+    ("placeholder.com", "假数据", "示例报告"),
+)
+require(
+    "runtime/api/src/modules/viral-lab/viral-lab.controller.ts",
+    ("viral-lab", "JwtAuthGuard"),
+)
 require(
     "runtime/api/src/modules/video/clip.controller.ts",
     ("video/clips", "JwtAuthGuard"),

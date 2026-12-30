@@ -6,6 +6,7 @@ import { apiClient } from '@/lib/api-client';
 
 const JUMPS = [
   { href: '/studio', label: '去创作' },
+  { href: '/viral-lab', label: '去爆款实验室' },
   { href: '/contents', label: '去内容库' },
   { href: '/publish', label: '去发布' },
   { href: '/schedule', label: '去日历' },

@@ -243,6 +243,20 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         />
                     </ConfigProvider>
                     <Link
+                        href="/viral-lab"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={clsx(
+                            "mx-3 mb-3 block rounded-lg border px-3 py-2 text-sm font-semibold",
+                            sidebarCollapsed && "px-1 text-center",
+                            pathname === '/viral-lab' ? "border-zinc-900" : "border-zinc-300",
+                        )}
+                        style={isDarkMode
+                            ? { color: '#fafafa', backgroundColor: pathname === '/viral-lab' ? '#3f3f46' : 'transparent' }
+                            : { color: '#18181b', backgroundColor: pathname === '/viral-lab' ? '#e4e4e7' : '#ffffff' }}
+                    >
+                        {sidebarCollapsed ? "爆" : "爆款实验室"}
+                    </Link>
+                    <Link
                         href="/rules"
                         onClick={() => setMobileMenuOpen(false)}
                         className={clsx(
