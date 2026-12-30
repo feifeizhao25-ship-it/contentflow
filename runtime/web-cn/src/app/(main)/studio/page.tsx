@@ -529,6 +529,13 @@ function StudioContent() {
           <div className="flex items-center gap-3">
             <Tag style={{ color: '#78350f', background: '#fef3c7', borderColor: '#d97706' }}>发布完成为核心目标</Tag>
             <Button onClick={() => router.push('/publish')}>查看发布中心</Button>
+            <Link
+              href="/viral-lab"
+              className="inline-block rounded-md px-3 py-1 text-sm font-semibold"
+              style={{ color: '#ffffff', backgroundColor: '#18181b', textDecoration: 'underline' }}
+            >
+              爆款诊断与一键复刻
+            </Link>
             <label className="cursor-pointer rounded-md border border-zinc-300 px-3 py-1 text-sm">
               导入文稿
               <input className="sr-only" type="file" accept=".md,.txt,.docx" onChange={(event) => {
@@ -708,6 +715,13 @@ function StudioContent() {
             style={{ color: '#ffffff', backgroundColor: '#18181b', textDecoration: 'underline' }}
           >
             打开 AI 长转短智能切片
+          </Link>
+          <Link
+            href="/viral-lab"
+            className="mt-2 ml-2 inline-block rounded-xl px-3 py-2 text-sm font-semibold"
+            style={{ color: '#ffffff', backgroundColor: '#18181b', textDecoration: 'underline' }}
+          >
+            打开爆款诊断与一键复刻
           </Link>
         </Card>
 

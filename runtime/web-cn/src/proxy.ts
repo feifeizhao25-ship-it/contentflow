@@ -39,6 +39,7 @@ const PROTECTED_SEGMENTS = new Set([
     'team',
     'traffic-sandwich',
     'video-studio',
+    'viral-lab',
 ]);
 
 export async function proxy(request: NextRequest) {
