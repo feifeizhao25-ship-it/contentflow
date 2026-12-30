@@ -163,7 +163,10 @@
 | `FENFAXIA_BULK_MODEL` / `FENFAXIA_BULK_FALLBACK_MODEL` / `FENFAXIA_TITLE_MODEL` / `FENFAXIA_REVIEW_MODEL` | `ai.service.ts` | api-cn | 留空用代码里的模型 ID，不在 compose 里写死 |
 | `AI_MAX_CONCURRENT_PER_TENANT` | `ai-concurrency.interceptor.ts` | api-cn | 留空则每租户并发 2 |
 | `AUTH_THROTTLE_PER_MIN` | `auth.controller.ts` | api-cn | 留空则邮箱登录每分钟 30 次。合法范围 1–300 |
-| `MINIMAX_CN_API_KEY` | `minimax-video.ts` | api-cn | 国内短视频密钥。留空则生产环境不能生成 |
+| `MINIMAX_CN_API_KEY` | `minimax-video.ts` / `clip-stt.ts` | api-cn | 国内短视频与长视频口播转写密钥。留空则生产环境不能生成短视频，切片会返回中文未配置说明 |
+| `CLIP_DAILY_COST_CAP_CNY` | `clip-cost.ts` | api-cn | 智能切片每日费用上限，留空则 20 元 |
+| `CLIP_STT_CNY_PER_MINUTE` / `CLIP_RENDER_CNY_PER_CLIP` | `clip-cost.ts` | api-cn | 按分钟转写与按片段成片计费，留空用代码默认 |
+| `CLIP_VIDEO_MAX_BYTES` | `clip.service.ts` | api-cn | 上传长视频大小上限，留空则沿用 VIDEO_MAX_BYTES 或 80MB |
 | `VIDEO_STORE_DIR` | `video-persist.ts` | api-cn | 本地持久化目录。compose 默认 `/app/data/persisted-videos`，并挂 `video_cn_data` |
 | `VIDEO_PUBLIC_BASE_URL` / `MEDIA_PUBLIC_BASE_URL` | `video-persist.ts` | api-cn | 持久化视频的绝对地址前缀。compose 默认 `https://$CN_DOMAIN` |
 | `ALIYUN_OSS_ACCESS_KEY_ID` / `ALIYUN_OSS_ACCESS_KEY_SECRET` / `ALIYUN_OSS_BUCKET` / `ALIYUN_OSS_ENDPOINT` 或 `ALIYUN_OSS_REGION` | `object-persist.ts` / `video-persist.ts` | api-cn | 配齐后上传阿里云 OSS。缺一项则走本地目录。密钥只放服务器 |

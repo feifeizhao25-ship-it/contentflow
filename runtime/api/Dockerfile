@@ -20,7 +20,7 @@ RUN npm run build && npm prune --omit=dev
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production PORT=4000
-RUN apt-get update && apt-get install -y --no-install-recommends wget dumb-init openssl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends wget dumb-init openssl ca-certificates ffmpeg fonts-wqy-microhei \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
 COPY --from=build --chown=app:app /app/node_modules ./node_modules

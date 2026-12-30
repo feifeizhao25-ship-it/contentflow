@@ -41,7 +41,6 @@ for route, destination in {
     "achievements": "/analytics",
     "monetization": "/pricing",
     "points": "/pricing",
-    "video-studio": "/studio",
     "my-videos": "/studio",
 }.items():
     path = f"runtime/web-cn/src/app/(main)/{route}/page.tsx"
@@ -128,6 +127,32 @@ require(
 forbid(
     "runtime/web-cn/src/app/(main)/studio/page.tsx",
     ("/points/balance", "单次消耗", "测试版", "/ai/generate/video"),
+)
+# P1-3：/video-studio 改为真实的长转短切片工作区，不再跳回创作页。
+require(
+    "runtime/web-cn/src/app/(main)/video-studio/page.tsx",
+    ("LongToShortPanel",),
+)
+require(
+    "runtime/web-cn/src/components/video/LongToShortPanel.tsx",
+    (
+        "'/video/clips/capabilities'",
+        "'/video/clips'",
+        "还没有切片任务",
+        "转入多端发布草稿",
+    ),
+)
+forbid(
+    "runtime/web-cn/src/components/video/LongToShortPanel.tsx",
+    ("placeholder.com", "假数据", "示例成片"),
+)
+require(
+    "runtime/api/src/modules/video/clip.controller.ts",
+    ("video/clips", "JwtAuthGuard"),
+)
+require(
+    "runtime/api/src/modules/video/clip-stt.ts",
+    ("https://api.minimaxi.com/v1/speech_to_text", "MINIMAX_CN_API_KEY", "asr-1.0"),
 )
 require(
     "runtime/web-cn/src/components/onboarding/FirstScriptGuide.tsx",
