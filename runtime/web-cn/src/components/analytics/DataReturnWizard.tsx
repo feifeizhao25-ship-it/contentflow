@@ -58,6 +58,7 @@ export function DataReturnWizard({ onImported }: { onImported?: () => void }) {
               <>
                 <p className="mt-2">打开平台创作者数据页后，可在助手里点「一键采集本页数据回传多端燕」。请先保持本页登录，并填写已发布任务编号。</p>
                 <p className="mt-2"><Link className="underline" href="/extension">打开浏览器助手安装说明</Link></p>
+                <p className="mt-2"><Link className="underline" href="/desktop-helper">打开桌面矩阵助手说明</Link>，在独立账号窗口采集本页可见指标。</p>
               </>
             ) : null}
             {path.id === 'wechat' ? (

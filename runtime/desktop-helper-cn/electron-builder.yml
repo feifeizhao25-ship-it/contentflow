@@ -1,0 +1,12 @@
+appId: ai.duoduanyan.desktop.helper
+productName: 多端燕桌面矩阵助手
+directories:
+  output: release
+files:
+  - dist/**/*
+  - shared-fill/**/*
+  - package.json
+protocols:
+  - name: 多端燕桌面矩阵助手
+    schemes:
+      - duoduanyan-helper
