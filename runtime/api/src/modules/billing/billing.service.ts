@@ -11,7 +11,7 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { CN_PLANS, LEGACY_CN_PLANS, CN_PLAN_VERSION, ChinaPlanDefinition } from './plans.constant';
 import { appleProductFor } from './apple-iap-products';
-import { alipayMerchantConfigured, createAlipayCheckout } from './alipay.adapter';
+import { alipayMerchantConfigured, createAlipayPagePay, createAlipayWapPay, resolveAlipayPayScene } from './alipay.adapter';
 import { createWeChatNativePay } from './wechat-pay.adapter';
 import {
   moneyNumber,
@@ -125,9 +125,9 @@ export class BillingService {
     if (input.paymentMethod === 'bank_transfer') return this.presentOrder({ ...order, paymentUrl: null });
     try {
       const payment = input.paymentMethod === 'alipay'
-        ? createAlipayCheckout({
-          orderNo, amount, subject: plan.name, payScene: input.payScene, userAgent: input.userAgent,
-        })
+        ? (resolveAlipayPayScene({ payScene: input.payScene, userAgent: input.userAgent }) === 'wap'
+          ? createAlipayWapPay({ orderNo, amount, subject: plan.name })
+          : createAlipayPagePay({ orderNo, amount, subject: plan.name }))
         : await createWeChatNativePay({ orderNo, amount, description: plan.name });
       // Keep the already committed order even if the provider or this write fails.
       // A later signed callback can still reconcile this exact merchant order.
@@ -408,7 +408,8 @@ export class BillingService {
       data: { status: 'refund_pending' },
     });
     if (changed.count !== 1) throw new ConflictException('订单状态已变化，请刷新后重试');
-    if (order.payment_method === 'alipay') {
+    // 商户资料未配齐时保持退款处理中，不向支付宝发起真实退款，也不假装已退。
+    if (order.payment_method === 'alipay' && alipayMerchantConfigured()) {
       try {
         const refundNo = `${orderNo}-refund`;
         const refunded = await refundPayment('alipay', orderNo, moneyNumber(order.amount), refundNo);

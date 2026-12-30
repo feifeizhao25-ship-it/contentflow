@@ -15,6 +15,7 @@ const service = new BillingService(prisma);
 const gateway = require('../dist/modules/billing/payment-reconciliation');
 gateway.queryPayment = async () => ({ state: 'pending' });
 gateway.closePayment = async () => {};
+gateway.refundPayment = async () => { throw new Error('CI billing races must not call the Alipay refund API'); };
 const tenants = [];
 const orders = [];
 
