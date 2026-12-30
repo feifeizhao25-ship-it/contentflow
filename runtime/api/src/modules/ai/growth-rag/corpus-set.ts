@@ -150,7 +150,7 @@ export function writeCorpusSets(): { golden: number; frozen: number; anchored: n
   const goldenLines = readFileSync(GOLDEN_FILE, 'utf8')
     .split(/\r?\n/)
     .filter((line) => line.trim() && !line.includes('"cf-g-c-'));
-  const header = goldenLines[0].startsWith('#') ? goldenLines[0] : '# 分发侠 金标准问答集（待审核，无人签字）。每条带出处；拒答题不要求出处。';
+  const header = goldenLines[0].startsWith('#') ? goldenLines[0] : '# 多端燕 金标准问答集（待审核，无人签字）。每条带出处；拒答题不要求出处。';
   const body = goldenLines.filter((line) => !line.startsWith('#'));
   writeFileSync(GOLDEN_FILE, `${header}\n${body.join('\n')}\n${goldenCases.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
   const frozenKept = readFileSync(FROZEN_FILE, 'utf8')

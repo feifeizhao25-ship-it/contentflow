@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('安卓桌面名称是分发侠，不是英文包名', () {
+  test('安卓桌面名称是多端燕，不是英文包名', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-    expect(manifest, contains('android:label="分发侠"'));
+    expect(manifest, contains('android:label="多端燕"'));
     expect(manifest, isNot(contains('contentflow_mobile')));
     expect(manifest, contains('adjustResize'));
     expect(manifest, contains('android.permission.RECORD_AUDIO'));

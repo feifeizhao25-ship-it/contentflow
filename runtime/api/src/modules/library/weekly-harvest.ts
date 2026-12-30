@@ -1,5 +1,5 @@
 /**
- * 周知识候选钩子（分发侠 / ContentFlow）。
+ * 周知识候选钩子（多端燕 / ContentFlow）。
  *
  * 节奏写在 HARVEST_CADENCE：每周日 03:00（Asia/Shanghai）。
  * 不注册新的定时任务，也不读取新的云端密钥。人用 cli `harvest` 跑。
@@ -244,7 +244,7 @@ function renderReport(report: HarvestReport, written: CandidateRecord[], section
     bySection.set(row.section, list);
   }
   const lines: string[] = [
-    '# 分发侠周知识候选差异',
+    '# 多端燕周知识候选差异',
     '',
     `- 日期：${report.generated_at}`,
     '- 节奏：每周日 03:00（Asia/Shanghai）。由人执行命令，不新增云端定时任务，也不需要新的密钥。',

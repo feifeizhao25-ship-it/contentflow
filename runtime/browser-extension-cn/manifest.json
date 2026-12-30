@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "分发侠一键填单浏览器助手",
+  "name": "多端燕一键填单浏览器助手",
   "version": "1.1.0",
   "description": "在已登录的国内内容平台发布页填入标题、正文、话题，并协助上传封面、配图和视频。最终发布由你亲自点击。",
   "icons": {
@@ -10,7 +10,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "分发侠填单助手",
+    "default_title": "多端燕填单助手",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

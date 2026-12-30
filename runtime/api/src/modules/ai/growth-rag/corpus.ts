@@ -1,5 +1,5 @@
 /**
- * 分发侠国内语料：只读已经登记在 sources.registry.json 里的原文摘录。
+ * 多端燕国内语料：只读已经登记在 sources.registry.json 里的原文摘录。
  * 不联网、不调用模型、不把候选写成已发布规则。
  */
 import { readFileSync } from 'fs';

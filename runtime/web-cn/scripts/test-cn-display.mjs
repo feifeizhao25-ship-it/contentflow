@@ -68,10 +68,10 @@ check('Safari：viewport-fit、安全区和 dvh，日期不用系统日期框', 
   assert.match(read('src/components/publish/TaskFilterBar.tsx'), /YYYY-MM-DD/);
   assert.doesNotMatch(read('src/app/(auth)/login/page.tsx'), /100vh/);
   const plist = read('../../ios-cn/ios/Runner/Info.plist');
-  assert.match(plist, /<string>分发侠<\/string>/);
+  assert.match(plist, /<string>多端燕<\/string>/);
   assert.match(plist, /NSPhotoLibraryUsageDescription/);
   assert.doesNotMatch(plist, /Contentflow Cn/);
-  assert.match(read('../../android-cn/android/app/src/main/AndroidManifest.xml'), /android:label="分发侠"/);
+  assert.match(read('../../android-cn/android/app/src/main/AndroidManifest.xml'), /android:label="多端燕"/);
 });
 
 check('弹窗不能宽过屏幕，微博不再用眼睛图标', () => {

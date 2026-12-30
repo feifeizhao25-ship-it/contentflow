@@ -86,5 +86,5 @@ String _detail(Object error) {
 
 void _log(String message, StackTrace stack) {
   // 只写调试日志。不要 FlutterError.reportError，否则调试模式会再盖一层红屏。
-  debugPrint('分发侠：$message');
+  debugPrint('多端燕：$message');
 }

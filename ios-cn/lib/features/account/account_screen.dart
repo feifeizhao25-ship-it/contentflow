@@ -128,12 +128,12 @@ class AccountScreen extends ConsumerWidget {
           child: _buildMenuItem(
             context,
             Icons.info_outline,
-            '关于分发侠',
+            '关于多端燕',
             '',
             onTap: () => showDialog<void>(
               context: context,
               builder: (dialogContext) => AlertDialog(
-                title: const Text('关于分发侠'),
+                title: const Text('关于多端燕'),
                 content: const Text('内容分发与数据洞察工具。AI 生成内容需人工审核后发布。'),
                 actions: [
                   TextButton(
@@ -141,7 +141,7 @@ class AccountScreen extends ConsumerWidget {
                       Navigator.pop(dialogContext);
                       showLicensePage(
                         context: context,
-                        applicationName: '分发侠',
+                        applicationName: '多端燕',
                         applicationLegalese: '内容分发与数据洞察工具。AI 生成内容需人工审核后发布。',
                       );
                     },

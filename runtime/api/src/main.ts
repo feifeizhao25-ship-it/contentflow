@@ -32,7 +32,7 @@ async function bootstrap() {
   
   // Swagger文档
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('分发侠 API')
+    .setTitle('多端燕 API')
     .setDescription('全渠道内容分发SaaS平台 API文档')
     .setVersion('2.0')
     .addBearerAuth()

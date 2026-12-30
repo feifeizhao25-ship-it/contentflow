@@ -31,6 +31,7 @@ import clsx from 'clsx';
 import { isWorkspaceAdmin } from '@/lib/catalog-review';
 import { PRIMARY_NAV } from './primary-nav';
 import { FilingFooter } from './FilingFooter';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { CommandPalette } from './CommandPalette';
 import { stopSpeech } from '@/components/voice/VoiceControls';
 
@@ -198,20 +199,16 @@ export default function MainLayout({ children }: MainLayoutProps) {
                             animate={{ opacity: 1 }}
                             className="flex items-center gap-3"
                         >
-                            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white font-bold">
-                                F
-                            </div>
+                            <BrandLogo size={32} className="h-8 w-8 rounded-xl" />
                             <span className={clsx(
                                 "text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r",
                                 isDarkMode ? "from-white to-zinc-400" : "from-zinc-900 to-zinc-600"
                             )}>
-                                分发侠
+                                多端燕
                             </span>
                         </motion.div>
                     ) : (
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold">
-                            F
-                        </div>
+                        <BrandLogo size={32} className="h-8 w-8 rounded-xl" />
                     )}
                 </div>
 

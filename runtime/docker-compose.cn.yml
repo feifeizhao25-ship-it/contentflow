@@ -1,6 +1,6 @@
 name: fenfaxia-cn
 
-# 国内版（分发侠）单独部署用的 compose：只有 postgres-cn / redis-cn / api-cn / web-cn 和国内网关。
+# 国内版（多端燕）单独部署用的 compose：只有 postgres-cn / redis-cn / api-cn / web-cn 和国内网关。
 #
 # 为什么另起一份（2026-12-11）：docker-compose.production.yml 让国内站和国际站共用一台主机、
 # 一个 Caddy 网关（修改建议第二版第 5 点：国内备案主体与服务器必须对应，建议国内栈单独部署在境内云）。

@@ -3,12 +3,23 @@ import './globals.css';
 import { ClientProviders } from './client-providers';
 
 export const metadata: Metadata = {
-  title: '分发侠 - AI 驱动的全渠道内容分发平台',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.fenfaxia.com'),
+  title: '多端燕 - AI 驱动的多平台内容一键分发平台',
   description: '面向中国内容团队的创作、审核、排期与复盘工作台',
   manifest: '/site.webmanifest',
   icons: {
-    icon: [{ url: '/favicon.ico', sizes: 'any' }],
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+    ],
     apple: [{ url: '/apple-touch-icon.png' }],
+  },
+  openGraph: {
+    title: '多端燕 - AI 驱动的多平台内容一键分发平台',
+    description: '面向中国内容团队的创作、审核、排期与复盘工作台',
+    locale: 'zh_CN',
+    type: 'website',
+    images: [{ url: '/icon-512.png', width: 512, height: 512, alt: '多端燕' }],
   },
 };
 
@@ -16,7 +27,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#323799',
+  themeColor: '#1D4ED8',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

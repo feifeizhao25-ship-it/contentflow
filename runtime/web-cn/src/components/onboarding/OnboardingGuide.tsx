@@ -26,7 +26,7 @@ interface OnboardingGuideProps {
 
 const steps = [
     {
-        title: '欢迎使用分发侠',
+        title: '欢迎使用多端燕',
         description: '您的AI创作助手',
         icon: <SmileOutlined aria-hidden className="text-4xl text-indigo-500" />,
         content: '让AI帮您创作高质量内容，一键分发到全平台',
@@ -211,7 +211,7 @@ export default function OnboardingGuide({ onComplete }: OnboardingGuideProps) {
                     {currentStep === 0 && (
                         <div className="text-center">
                             <div className="text-4xl mb-2">👋</div>
-                            <p className="text-sm text-zinc-500">欢迎加入分发侠</p>
+                            <p className="text-sm text-zinc-500">欢迎加入多端燕</p>
                         </div>
                     )}
                     {currentStep === 1 && (

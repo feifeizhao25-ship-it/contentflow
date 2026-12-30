@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 分发侠 AI 平台系统测试脚本
+ * 多端燕 AI 平台系统测试脚本
  * 测试所有核心功能模块
  */
 
@@ -11,7 +11,7 @@ const https = require('https');
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 const API_BASE = `${BASE_URL}/api`;
 
-console.log('🧪 分发侠 AI 平台系统测试');
+console.log('🧪 多端燕 AI 平台系统测试');
 console.log('================================\n');
 
 // 工具函数：发起 HTTP 请求

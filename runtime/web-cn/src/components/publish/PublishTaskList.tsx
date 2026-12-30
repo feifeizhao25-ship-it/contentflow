@@ -333,7 +333,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                         onChange={(e) => setPostUrl(e.target.value)}
                         maxLength={500}
                     />
-                    <p className="text-xs text-zinc-500">回填链接后，可到数据复盘用表格导入、浏览器助手或公众号配置继续回流。分发侠只保存链接，不会去平台读取数据。</p>
+                    <p className="text-xs text-zinc-500">回填链接后，可到数据复盘用表格导入、浏览器助手或公众号配置继续回流。多端燕只保存链接，不会去平台读取数据。</p>
                 </div>
             </Modal>
             {tasks.map(task => {

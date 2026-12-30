@@ -3,7 +3,7 @@
 **Status:** Completed with Fixes
 
 ## Executive Summary
-An automated test suite was executed to verify the core functionalities of the "分发侠 (ContentFlow)" platform. While the Dashboard, Competitor Analysis, and Team modules passed initially, critical issues were identified in the "Hot Topics" page and "AI Create" page. These issues have been debugged and resolved.
+An automated test suite was executed to verify the core functionalities of the "多端燕 (ContentFlow)" platform. While the Dashboard, Competitor Analysis, and Team modules passed initially, critical issues were identified in the "Hot Topics" page and "AI Create" page. These issues have been debugged and resolved.
 
 ## Test Results
 

@@ -92,7 +92,7 @@ class TodayScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '分发侠',
+                  '多端燕',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,

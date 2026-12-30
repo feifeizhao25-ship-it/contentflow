@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 分发侠ContentFlow — PostgreSQL 每日备份脚本
+# 多端燕ContentFlow — PostgreSQL 每日备份脚本
 #
 # 用法:
 #   DATABASE_URL=postgresql://contentflow:pass@host:5432/contentflow bash scripts/backup/backup.sh [备份目录]

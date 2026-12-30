@@ -120,7 +120,7 @@ const TRAFFIC_SKILL_DEFS: SkillDef[] = [
     version: '0.1.0',
     audience: 'both',
     title: '选题',
-    summary: '为分发侠自身和用户生成选题草稿，不承诺涨粉，不直接发布。',
+    summary: '为多端燕自身和用户生成选题草稿，不承诺涨粉，不直接发布。',
     changelog: [{ version: '0.1.0', date: '2026-10-26', note: '初版固定评测。草稿停在人工确认。' }],
     ...OWNER_ACTIVE,
     tier: 'free',

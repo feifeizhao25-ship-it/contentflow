@@ -75,7 +75,7 @@ check('七个平台都有示意预览，超长正文可折叠，不补造话题'
   assert.match(card, /PREVIEW_DISCLAIMER/);
   assert.match(card, /展开/);
   assert.match(card, /暂无封面/);
-  assert.doesNotMatch(card, /#AI创作|#分发侠|#效率工具/);
+  assert.doesNotMatch(card, /#AI创作|#多端燕|#效率工具/);
   assert.match(read('src/app/(main)/studio/page.tsx'), /PlatformPreviewBoard/);
   assert.match(read('src/components/compliance/ComplianceResultView.tsx'), /依据状态：待审核/);
   assert.doesNotMatch(read('src/components/compliance/ComplianceResultView.tsx'), /已核验/);

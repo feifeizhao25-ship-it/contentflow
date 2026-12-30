@@ -1,6 +1,6 @@
 # 模板页发布接收口 `/growth/publish/template-page`（2026-11-19）
 
-运营中枢 `ops/airui_ops/publish.py` 的 `fenfaxia_template_pages` 渠道会 POST 到 `{fenfaxia.api_base}/growth/publish/template-page`。分发侠原来没有这个接口，这里补上接收端。
+运营中枢 `ops/airui_ops/publish.py` 的 `fenfaxia_template_pages` 渠道会 POST 到 `{fenfaxia.api_base}/growth/publish/template-page`。多端燕原来没有这个接口，这里补上接收端。
 
 - 实际路径：`POST /api/v1/growth/publish/template-page`（全局前缀 `api/v1`，中枢的 `fenfaxia.api_base` 要配到 `.../api/v1`）。
 - 只在国内版注册（`GrowthModule` 属于 `DOMESTIC_ONLY_MODULES`；`MARKET_REGION=global` 时没有这个路由）。

@@ -1,4 +1,4 @@
-# 分发侠：每周自改进（SIL）
+# 多端燕：每周自改进（SIL）
 
 代码在 `src/modules/growth/self-improve/`。**默认关闭**（`SIL_ENABLED=0`）。
 

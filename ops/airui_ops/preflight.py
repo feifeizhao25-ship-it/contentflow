@@ -38,7 +38,7 @@ FIELD_CHECKS = [
     ("wecom.submitter_userid", "提交人 userid", valid_userid, ["approval"]),
     ("wecom.callback_url", "回调地址", valid_https, ["approval", "publish_tier_a", "publish_tier_b"]),
     ("shunshi.api_base", "顺时 API", valid_https, ["publish_shunshi"]),
-    ("fenfaxia.api_base", "分发侠 API", valid_https, ["publish_fenfaxia"]),
+    ("fenfaxia.api_base", "多端燕 API", valid_https, ["publish_fenfaxia"]),
     ("preview.domain", "发布包域名", filled, ["package"]),
     ("site.domains", "对外域名", filled, ["publish_tier_a"]),
     ("assets.root", "素材目录", filled, ["image", "video"]),

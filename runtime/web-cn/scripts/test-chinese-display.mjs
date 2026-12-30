@@ -1,7 +1,7 @@
 /**
  * 国内版显示层的中文与身份问题（2026-10-05 真实截图）：
  *  - 内容状态 rejected 直接显示英文「rejected」（只映射了 5 个状态）；
- *  - 「Skills 能力中心」；隐式标识里的生成方写「ContentFlow (分发侠)」；
+ *  - 「Skills 能力中心」；隐式标识里的生成方写「ContentFlow (多端燕)」；
  *  - 封面占位图上是英文「ContentFlow」水印；
  *  - 设置页「姓名」为空：initializeAuth 从未被调用，store 里没有用户；
  *  - 已登录访问 / 仍显示「登录 / 免费注册」。
@@ -45,9 +45,9 @@ check('「能力中心」不再带英文 Skills', () => {
   assert.doesNotMatch(read('src/app/(main)/skills/page.tsx'), />\s*Skills/);
 });
 
-check('隐式标识里的生成方是「分发侠」（Web 与 API 一致）', () => {
-  assert.equal(AI_GENERATOR_NAME, '分发侠');
-  assert.match(read('../api/src/common/ai-content-label.ts'), /export const AI_GENERATOR_NAME = '分发侠';/);
+check('隐式标识里的生成方是「多端燕」（Web 与 API 一致）', () => {
+  assert.equal(AI_GENERATOR_NAME, '多端燕');
+  assert.match(read('../api/src/common/ai-content-label.ts'), /export const AI_GENERATOR_NAME = '多端燕';/);
 });
 
 check('封面占位图上没有英文水印', () => {

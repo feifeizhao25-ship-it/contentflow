@@ -68,7 +68,7 @@ export default function LoginPage() {
             >
                 <div className="text-center mb-8">
                     <RocketOutlined className="text-5xl text-[#1f4d4f] mb-4" />
-                    <Title level={2} style={{ color: '#1c1b1a', marginBottom: 0, fontFamily: 'var(--font-serif)' }}>分发侠</Title>
+                    <Title level={2} style={{ color: '#1c1b1a', marginBottom: 0, fontFamily: 'var(--font-serif)' }}>多端燕</Title>
                     <Text className="text-zinc-500">个人创作者的内容工作室</Text>
                 </div>
 

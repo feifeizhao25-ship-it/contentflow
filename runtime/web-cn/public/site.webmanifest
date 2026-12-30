@@ -1,10 +1,10 @@
 {
-  "name": "分发侠",
-  "short_name": "分发侠",
+  "name": "多端燕",
+  "short_name": "多端燕",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#323799",
-  "theme_color": "#323799",
+  "background_color": "#E4F4FF",
+  "theme_color": "#1D4ED8",
   "icons": [
     {
       "src": "/icon-192.png",

@@ -23,7 +23,7 @@ function chatOk(content: string) {
   return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content } }], usage: { prompt_tokens: 3, completion_tokens: 5, total_tokens: 8 } }) };
 }
 
-describe('分发侠国内模型路由', () => {
+describe('多端燕国内模型路由', () => {
   const originalFetch = global.fetch;
   afterEach(() => { global.fetch = originalFetch; });
 

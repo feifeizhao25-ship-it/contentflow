@@ -51,7 +51,7 @@ export function ApiKeySettings() {
 
   return (
     <Card className="rounded-[24px] border-none mb-6" data-testid="api-key-settings" title="API 密钥">
-      <p className="text-sm text-zinc-700 mb-3">用于从你自己的系统调用分发侠接口（创建内容、生成内容包）。密钥只在创建时显示一次，请立即保存。</p>
+      <p className="text-sm text-zinc-700 mb-3">用于从你自己的系统调用多端燕接口（创建内容、生成内容包）。密钥只在创建时显示一次，请立即保存。</p>
       <div className="flex gap-2 flex-wrap">
         <Input aria-label="密钥名称" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="密钥名称，例如：官网同步" className="max-w-xs" />
         <Button type="primary" loading={creating} onClick={create}>创建密钥</Button>

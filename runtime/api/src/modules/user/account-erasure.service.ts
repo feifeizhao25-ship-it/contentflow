@@ -20,7 +20,7 @@ import { smsHmacSecret, smsPhoneHash } from '../auth/sms/sms-hash';
  *
  * ## 数据归属
  *
- * 分发侠的数据分两层：
+ * 多端燕的数据分两层：
  *   - 工作区（Tenant）拥有内容、平台账号、素材、AI 生成记录、发布任务等业务数据；
  *   - 用户（User）只拥有自己的个人数据：会话、通知、成长目标、积分与成就等。
  *

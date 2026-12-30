@@ -85,7 +85,7 @@ void main() {
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(find.text('退出登录'), findsOneWidget);
     expect(find.text('隐私政策'), findsOneWidget);
-    expect(find.text('关于分发侠'), findsOneWidget);
+    expect(find.text('关于多端燕'), findsOneWidget);
   });
 
   testWidgets('正常资料页下拉会重新拉取用户信息', (tester) async {

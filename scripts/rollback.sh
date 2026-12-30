@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 分发侠ContentFlow — 生产回滚脚本（docker compose 环境）
+# 多端燕ContentFlow — 生产回滚脚本（docker compose 环境）
 #
 # 用法:
 #   bash scripts/rollback.sh [VERSION]

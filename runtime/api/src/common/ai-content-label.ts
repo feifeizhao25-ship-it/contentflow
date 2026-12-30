@@ -46,7 +46,7 @@ export function collapseDuplicateAiLabels(text: string): string {
 }
 
 /** 隐式标识写入元数据时使用的生成方名称 */
-export const AI_GENERATOR_NAME = '分发侠';
+export const AI_GENERATOR_NAME = '多端燕';
 /** International edition product name (no Chinese in international payloads). */
 export const AI_GENERATOR_NAME_EN = 'ContentFlow';
 

@@ -1,4 +1,4 @@
--- 分发侠 (ContentFlow) 数据库架构
+-- 多端燕 (ContentFlow) 数据库架构
 -- 多租户SaaS平台数据模型
 
 -- 启用UUID扩展

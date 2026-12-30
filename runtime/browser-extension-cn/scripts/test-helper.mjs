@@ -102,7 +102,7 @@ check('交接包收成结构化封面、配图和视频', () => {
   assert.equal(payload.video.filename, 'v.mp4');
 });
 
-check('相对素材地址会拼上分发侠站点', () => {
+check('相对素材地址会拼上多端燕站点', () => {
   assert.equal(payloadApi.resolveAssetUrl('/api/v1/ai/media/a.png', 'https://fenfa.ai'), 'https://fenfa.ai/api/v1/ai/media/a.png');
 });
 

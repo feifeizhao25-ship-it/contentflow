@@ -1,4 +1,4 @@
-# 🎉 分发侠 (ContentFlow) - 项目交付总结
+# 🎉 多端燕 (ContentFlow) - 项目交付总结
 
 ## ✅ 项目完成情况
 
@@ -238,7 +238,7 @@ npm run dev
 
 ## 🎉 总结
 
-**分发侠 (ContentFlow)** 的 MVP 版本已经成功搭建完成！
+**多端燕 (ContentFlow)** 的 MVP 版本已经成功搭建完成！
 
 ### 核心成果
 - ✅ 4个核心页面完整实现
@@ -263,4 +263,4 @@ npm run dev
 
 **项目已准备就绪，可以开始下一阶段的开发！** 🚀
 
-Made with ❤️ by 分发侠团队
+Made with ❤️ by 多端燕团队

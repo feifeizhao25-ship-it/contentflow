@@ -31,7 +31,7 @@ function writeForm(payload) {
 chrome.storage.local.get('fenfaxiaFill').then((stored) => {
   if (stored.fenfaxiaFill) {
     writeForm(stored.fenfaxiaFill);
-    setStatus('已载入分发侠发来的素材，请打开发布页后点「填入当前发布页」。');
+    setStatus('已载入多端燕发来的素材，请打开发布页后点「填入当前发布页」。');
   }
 });
 
@@ -40,7 +40,7 @@ document.getElementById('fill').addEventListener('click', async () => {
   const form = readForm();
   const payload = Object.assign({}, stored.fenfaxiaFill || {}, form);
   if (!payload.title && !payload.body) {
-    setStatus('请先填写标题或正文，或从分发侠发布中心一键发送素材。');
+    setStatus('请先填写标题或正文，或从多端燕发布中心一键发送素材。');
     return;
   }
   await chrome.storage.local.set({ fenfaxiaFill: payload });
