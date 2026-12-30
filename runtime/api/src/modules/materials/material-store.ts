@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sniffMediaType } from '../../common/provenance/remote-media';
-import { loadOssConfig, signOssPut } from '../video/video-persist';
+import { loadOssConfig, signOssPut } from '../../common/object-persist';
 
 export const MATERIAL_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 export const MATERIAL_VIDEO_MAX_BYTES = 50 * 1024 * 1024;

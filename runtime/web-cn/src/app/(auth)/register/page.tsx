@@ -352,7 +352,7 @@ export default function RegisterPage() {
                     </Link>
                 </div>
             </Card>
-            <div className="mx-auto mt-6 w-full max-w-[450px]"><FilingFooter /></div>
+            <div className="mx-auto mt-6 w-full max-w-[450px]"><FilingFooter tone="onDark" /></div>
         </div>
     );
 }

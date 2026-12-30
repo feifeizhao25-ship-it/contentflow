@@ -52,7 +52,7 @@ export class MediaStore {
     try {
       const full = path.join(this.dir, file);
       const stat = await fs.promises.stat(full);
-      if (Date.now() - stat.mtimeMs > this.ttlDays * 86_400_000) return null;
+      if (this.ttlDays > 0 && Date.now() - stat.mtimeMs > this.ttlDays * 86_400_000) return null;
       return { buffer: await fs.promises.readFile(full), mimeType: MIME_BY_EXT[m[2]] };
     } catch {
       return null;
@@ -61,6 +61,7 @@ export class MediaStore {
 
   /** Delete expired files; runs at most once an hour and never throws. */
   async sweep(now = Date.now()): Promise<number> {
+    if (this.ttlDays <= 0) return 0;
     if (now - this.lastSweep < 3_600_000) return 0;
     this.lastSweep = now;
     let removed = 0;

@@ -16,8 +16,7 @@ import { estimateImageCost, estimateTextCost, estimateTtsCost } from './model-pr
 import { resolveMinimaxConfig, minimaxImage, minimaxTts, MinimaxError, type MinimaxConfig } from './minimax-provider';
 import { resolveTtsVoiceId, ttsProviderPlan } from './media-plan';
 import { resolveCnImageTestProvider, parseOpenRouterImage, openRouterCostUsd, OPENROUTER_IMAGE_URL, type CnImageTestConfig } from './cn-image-test-provider';
-import { MediaStore } from '../../common/provenance/media-store';
-import { loadProvenanceConfig } from '../../common/provenance/provenance.config';
+import { persistGeneratedImageBuffer, persistGeneratedImageOrKeep } from '../../common/object-persist';
 import { aigcProviderCode } from '../../common/ai-content-label';
 import { stripMarkdownStars } from '../../common/strip-markdown-stars';
 import { DOMESTIC_PLAIN_MATH_PROMPT, sanitizeDomesticPlainMath } from './plain-math';
@@ -992,21 +991,21 @@ ${content}
     // 国内版图片：MiniMax 优先（MINIMAX_CN_API_KEY 或 MINIMAX_API_KEY），
     // 其次方舟，再次通义万相。不论环境里有没有 FAL_API_KEY，都不走境外 fal.ai。
     if (isDomesticMarket(this.marketRegion)) {
-      if (this.minimax.imageEnabled) return this.generateImageMinimax(params);
+      if (this.minimax.imageEnabled) return this.persistDomesticImage(await this.generateImageMinimax(params));
       if (!this.arkApiKey && !this.qwenApiKey && this.cnImageTest.enabled) {
-        return this.generateImageCnTest(params);
+        return this.persistDomesticImage(await this.generateImageCnTest(params));
       }
       try {
         if (this.arkApiKey) {
           try {
-            return await this.generateImageArk(params);
+            return this.persistDomesticImage(await this.generateImageArk(params));
           } catch (arkError) {
             const detail = arkError instanceof Error ? arkError.message : 'error';
             this.logger.warn(`Seedream image generation failed: ${detail}`);
             if (!this.qwenApiKey) throw arkError;
           }
         }
-        return await this.generateImageDashScope(params);
+        return this.persistDomesticImage(await this.generateImageDashScope(params));
       } catch (error) {
         if (error instanceof HttpException) throw error;
         const detail = error instanceof Error ? error.message : 'error';
@@ -1135,9 +1134,16 @@ ${content}
       if (e?.code === 1026 || e?.code === 1027) throw new BadRequestException({ message: '封面描述没有通过内容安全检查，请修改主题或描述后重试', error: 'AI_IMAGE_INSPECTION_FAILED' });
       throw aiUnavailable(AI_IMAGE_UNAVAILABLE_MESSAGE, 'AI_IMAGE_UNAVAILABLE');
     }
-    const cfg = loadProvenanceConfig(process.env);
-    const stored = await new MediaStore(cfg.mediaDir, cfg.mediaTtlDays).put(image.buffer, image.mimeType);
-    return { url: `${cfg.mediaPublicBase}/api/v1/ai/media/${stored.file}`, revisedPrompt: params.prompt, provider: 'minimax', model: this.minimax.imageModel, cost_amount: estimateImageCost(this.minimax.imageModel, 1).cny };
+    const stored = await persistGeneratedImageBuffer(image.buffer, image.mimeType, { env: process.env });
+    return { url: stored.url, revisedPrompt: params.prompt, provider: 'minimax', model: this.minimax.imageModel, cost_amount: estimateImageCost(this.minimax.imageModel, 1).cny };
+  }
+
+  /** 国内版出图后把供应商临时外链转存到 OSS 或本地持久化目录。失败时保留原地址，不让生成崩溃。 */
+  private async persistDomesticImage<T extends { url: string }>(generated: T): Promise<T> {
+    const next = await persistGeneratedImageOrKeep(generated.url, { env: process.env });
+    if (next !== generated.url) this.logger.log(`国内配图已持久化 host=${(() => { try { return new URL(generated.url).host; } catch { return 'local'; } })()}`);
+    else if (/^https:\/\//i.test(generated.url)) this.logger.warn('国内配图持久化未完成，暂时保留供应商地址');
+    return { ...generated, url: next };
   }
 
   /** 封面出图是否已配置。未配置时轮播走本地排版回退，不占额度。 */
@@ -1203,12 +1209,11 @@ ${content}
     }
     const json = await res.json();
     const image = parseOpenRouterImage(json);
-    const cfg = loadProvenanceConfig(process.env);
-    const stored = await new MediaStore(cfg.mediaDir, cfg.mediaTtlDays).put(image.buffer, image.mimeType);
+    const stored = await persistGeneratedImageBuffer(image.buffer, image.mimeType, { env: process.env });
     const usd = openRouterCostUsd(json);
     this.logger.log(`测试图片通道出图：${this.cnImageTest.model}，${image.buffer.length} 字节，费用（美元，供应商回报）${usd ?? '未回报'}`);
     // cost_amount 记人民币；供应商只回报美元，这里不自行换算，记 null，费用另在测试报告里按美元记录。
-    return { url: `${cfg.mediaPublicBase}/api/v1/ai/media/${stored.file}`, revisedPrompt: params.prompt, provider: 'openrouter-test', model: this.cnImageTest.model, cost_amount: null };
+    return { url: stored.url, revisedPrompt: params.prompt, provider: 'openrouter-test', model: this.cnImageTest.model, cost_amount: null };
   }
 
   private async generateImageDashScope(params: { prompt: string; size?: string; seed?: number }): Promise<{ url: string; revisedPrompt?: string; provider: string; model: string; cost_amount: number }> {

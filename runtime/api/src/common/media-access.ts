@@ -13,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import { loadProvenanceConfig } from './provenance/provenance.config';
 import { loadVideoPersistConfig } from '../modules/video/video-persist';
+import { imageStoreDir } from './object-persist';
 
 export const AI_MEDIA_FILE_RE = /^([a-f0-9]{32})\.(jpg|png|webp|avif|mp4|mov)$/;
 export const VIDEO_MEDIA_FILE_RE = /^([a-f0-9]{32})\.mp4$/;
@@ -38,7 +39,7 @@ function ownerPath(dir: string, file: string): string {
 
 export function mediaStoreDir(kind: MediaKind, env: Record<string, string | undefined> = process.env): string {
   if (kind === 'video') return loadVideoPersistConfig(env).storeDir;
-  return loadProvenanceConfig(env).mediaDir;
+  return imageStoreDir(env) || loadProvenanceConfig(env).mediaDir;
 }
 
 export async function rememberMediaOwner(
