@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { OfficialOauthService } from './official-oauth.service';
 
 export const PLATFORM_NAMES: Record<string, string> = {
   douyin: '抖音',
@@ -7,6 +8,7 @@ export const PLATFORM_NAMES: Record<string, string> = {
   bilibili: 'B站',
   weibo: '微博',
   kuaishou: '快手',
+  baijiahao: '百家号',
 };
 import { PrismaService } from '../../database/prisma.service';
 import { writeOperationAudit } from '../../common/operation-audit';
@@ -25,6 +27,7 @@ export class AccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantService: TenantService,
+    @Optional() private readonly oauth?: OfficialOauthService,
   ) {}
 
   async findAll(tenantId: string, options?: { platform?: string; status?: string }) {
@@ -84,11 +87,14 @@ export class AccountService {
    * 在拿到已认证的开放平台应用、并实现回调之前，如实说明未开通。
    * （红线：不接受账号密码、Cookie 或任何模拟登录方式。）
    */
-  async getAuthUrl(platform: string, tenantId?: string): Promise<never> {
+  async getAuthUrl(platform: string, tenantId?: string, userId?: string): Promise<{ auth_url: string }> {
     const name = PLATFORM_NAMES[platform];
     if (!name) throw new BadRequestException('不支持的平台');
     // 套餐的平台账号数已满时先说明上限（403），不让用户走完授权才发现绑不上。
     if (tenantId) await this.tenantService.assertCanBindAccount(tenantId);
+    if (this.oauth && tenantId && userId && (platform === 'bilibili' || platform === 'kuaishou' || platform === 'baijiahao')) {
+      return this.oauth.createAuthUrl(platform, tenantId, userId);
+    }
     throw new ServiceUnavailableException(
       `${name}开放平台授权尚未开通：需要已认证的开放平台应用与授权回调，开通前无法绑定账号`,
     );

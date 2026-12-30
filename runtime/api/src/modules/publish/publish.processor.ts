@@ -3,11 +3,13 @@ import { Process, Processor } from '@nestjs/bull';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Job } from 'bull';
+import { Optional } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { PublishJobData } from '../../queue/publish-queue.service';
 import { aiTextLabel, buildAiMediaMetadata, labelAiGeneratedText } from '../../common/ai-content-label';
 import { evaluateDomesticContent } from '../../common/domestic-content-compliance';
 import { domesticExplicitLabelBlock } from '../ai/compliance/rules/domestic-explicit-label';
+import { AdapterRegistry } from './adapters/adapter.registry';
 
 interface DispatchResult { state?: string; remotePostId?: string; remotePostUrl?: string; failureReason?: string }
 
@@ -22,7 +24,11 @@ class DispatchRefused extends Error {
 @Processor('publish-queue')
 export class PublishProcessor {
   private readonly logger = new Logger(PublishProcessor.name);
-  constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+    @Optional() private readonly adapters?: AdapterRegistry,
+  ) {}
 
   /** 国际版保持英文原文；国内版一律中文（失败原因会展示给用户）。 */
   private text(en: string, zh: string): string {
@@ -33,9 +39,12 @@ export class PublishProcessor {
   async dispatch(job: Job<PublishJobData>) {
     const webhookUrl = this.config.get<string>('PUBLISH_DISPATCH_WEBHOOK_URL', '');
     const webhookSecret = this.config.get<string>('PUBLISH_DISPATCH_WEBHOOK_SECRET', '');
-    if (!webhookUrl || !webhookSecret) throw new Error(this.text('Production publishing dispatcher is not configured', '发布分发通道未配置，任务无法发出'));
-    if (webhookSecret.length < 32) throw new Error(this.text('Publishing dispatcher secret must contain at least 32 characters', '发布分发通道的签名密钥至少需要 32 个字符'));
-    if (new URL(webhookUrl).protocol !== 'https:') throw new Error(this.text('Publishing dispatcher must use HTTPS', '发布分发通道必须使用 HTTPS'));
+    const officialFirst = this.config.get<string>('MARKET_REGION') !== 'global' && Boolean(this.adapters);
+    if (!officialFirst) {
+      if (!webhookUrl || !webhookSecret) throw new Error(this.text('Production publishing dispatcher is not configured', '发布分发通道未配置，任务无法发出'));
+      if (webhookSecret.length < 32) throw new Error(this.text('Publishing dispatcher secret must contain at least 32 characters', '发布分发通道的签名密钥至少需要 32 个字符'));
+      if (new URL(webhookUrl).protocol !== 'https:') throw new Error(this.text('Publishing dispatcher must use HTTPS', '发布分发通道必须使用 HTTPS'));
+    }
     const task = await this.prisma.publishTask.findFirst({
       where: { id: job.data.taskId },
       include: { content: true, platform_content: true, platform_account: { select: { id: true, platform: true, account_name: true, account_nickname: true, platform_account_id: true } } },
@@ -77,6 +86,53 @@ export class PublishProcessor {
       this.logger.warn(`Task ${task.id} changed state before dispatch; skipped`);
       return null;
     }
+
+    if (officialFirst && task.platform_account) {
+      try {
+        const adapter = this.adapters!.get(task.platform_account.platform);
+        if (adapter.isLive) {
+          const mediaUrls = Array.isArray(content?.media_urls) ? (content.media_urls as unknown[]).map(String) : [];
+          const created = await adapter.createPost({
+            platform: task.platform_account.platform,
+            contentId: content.id,
+            title: content.title,
+            body: outgoingBody,
+            bodyHtml: content.body_html,
+            hashtags: Array.isArray(content.tags) ? content.tags.map(String) : [],
+            coverUrl: content.cover_url,
+            mediaUrls,
+            extra: {
+              accountId: task.platform_account.id,
+              scheduledAt: task.scheduled_at?.toISOString(),
+              tid: Number(this.config.get('BILIBILI_DEFAULT_TID') || 21),
+            },
+          });
+          if (!created.ok || !created.data?.externalId) {
+            throw new Error(created.humanMessage || this.text('Official publish failed', '官方发布没有成功，请稍后重试'));
+          }
+          const queried = adapter.queryStatus ? await adapter.queryStatus(task.platform_account.id, created.data.externalId) : null;
+          const published = queried?.ok && queried.data?.status === 'published';
+          return this.prisma.publishTask.update({
+            where: { id: task.id },
+            data: {
+              status: published ? 'published' : 'submitted_unconfirmed',
+              platform_post_id: created.data.externalId,
+              completed_at: published ? new Date() : null,
+            },
+          });
+        }
+      } catch (error) {
+        if (!(error instanceof Error) || !/Adapter not found/.test(error.message)) {
+          const reason = error instanceof Error ? error.message : this.text('Official publish failed', '官方发布没有成功，请稍后重试');
+          await this.prisma.publishTask.update({ where: { id: task.id }, data: { status: 'failed', error_code: 'OFFICIAL_PUBLISH_FAILED', error_message: reason.slice(0, 500), completed_at: new Date() } });
+          throw error;
+        }
+      }
+    }
+
+    if (!webhookUrl || !webhookSecret) throw new Error(this.text('Production publishing dispatcher is not configured', '发布分发通道未配置，任务无法发出'));
+    if (webhookSecret.length < 32) throw new Error(this.text('Publishing dispatcher secret must contain at least 32 characters', '发布分发通道的签名密钥至少需要 32 个字符'));
+    if (new URL(webhookUrl).protocol !== 'https:') throw new Error(this.text('Publishing dispatcher must use HTTPS', '发布分发通道必须使用 HTTPS'));
 
     const payload = JSON.stringify({
       schemaVersion: 1, idempotencyKey: `contentflow:${task.id}`, taskId: task.id,

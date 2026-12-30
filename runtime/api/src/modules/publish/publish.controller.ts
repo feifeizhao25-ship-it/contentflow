@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Query, UseGuards, Request, Res, HttpCode } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Get, Body, Param, Query, UseGuards, Request, Res, HttpCode } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PublishService } from './publish.service';
@@ -40,6 +40,16 @@ export class PublishController {
   @ApiOperation({ summary: '发布通道：公众号是否已配置，以及人工确认平台' })
   channelStatus() {
     return this.publishService.channelStatus();
+  }
+
+  @Post('baijiahao/withdraw')
+  @ApiOperation({ summary: '撤回已发布的百家号图文' })
+  async withdrawBaijiahao(@Body() body: { articleId?: string }) {
+    const { BaijiahaoAdapter } = await import('./adapters/baijiahao.adapter');
+    const adapter = new BaijiahaoAdapter();
+    const result = await adapter.withdraw(String(body?.articleId || ''));
+    if (!result.ok) throw new BadRequestException(result.humanMessage || '文章撤回没有成功');
+    return result.data;
   }
 
   @Get('wechat-mp/comments')

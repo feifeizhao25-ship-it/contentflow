@@ -13,6 +13,7 @@ import { domesticExplicitLabelBlock } from '../ai/compliance/rules/domestic-expl
 import { canonicalPlatform } from '../../common/platform-canonical';
 import { MANUAL_DONE, MANUAL_PENDING, MANUAL_PLATFORMS, isManualPlatform, normalizeManualPostUrl } from './manual-publish';
 import { submitWechatFreePublish, wechatMpReady, WECHAT_MP_AUTH_HINT } from './wechat-mp-freepublish';
+import { officialChannelStatus } from './adapters/official-runtime';
 import { PUBLISH_LOG_MAX_ROWS, PublishTaskFilter, channelUnavailableReason, publishTaskWhere, publishTasksToCsv } from './publish-log';
 import { adaptBodyForPlatform } from '../ai/platform-adaptation';
 import { sanitizeHashtags, stripBlockedHashtags } from '../ai/hashtags';
@@ -277,6 +278,7 @@ export class PublishService {
     return {
       wechatMp: wechatMpReady(),
       manualPlatforms: Object.keys(MANUAL_PLATFORMS),
+      official: officialChannelStatus(),
     };
   }
 

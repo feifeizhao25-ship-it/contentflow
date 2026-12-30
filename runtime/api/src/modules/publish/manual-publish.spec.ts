@@ -175,6 +175,11 @@ describe('人工确认发布闭环', () => {
     process.env.BILIBILI_ENTERPRISE_AUTHORIZED = '1';
     expect(officialAutoPublishAllowed('douyin')).toBe(false);
     expect(officialAutoPublishAllowed('bilibili')).toBe(false);
+    process.env.BILIBILI_CLIENT_ID = 'cli';
+    process.env.BILIBILI_CLIENT_SECRET = 'sec';
+    expect(officialAutoPublishAllowed('bilibili')).toBe(true);
+    delete process.env.BILIBILI_CLIENT_ID;
+    delete process.env.BILIBILI_CLIENT_SECRET;
     expect(officialAutoPublishAllowed('weibo')).toBe(false);
     expect(officialAutoPublishAllowed('zhihu')).toBe(false);
     process.env.WECHAT_MP_APP_ID = 'wx-test';
