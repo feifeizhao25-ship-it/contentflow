@@ -34,6 +34,7 @@ import { FilingFooter } from './FilingFooter';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { CommandPalette } from './CommandPalette';
 import { stopSpeech } from '@/components/voice/VoiceControls';
+import { ExtensionMetricsRelay } from '@/components/extension/ExtensionMetricsRelay';
 
 const { Content } = Layout;
 
@@ -442,6 +443,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3 }}
                     >
+                        <ExtensionMetricsRelay />
                         {children}
                         <FilingFooter />
                     </motion.div>

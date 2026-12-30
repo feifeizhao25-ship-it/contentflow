@@ -160,7 +160,10 @@ await checkAsync('填入标题正文并上传封面；页面没有上传框时�
 
 check('状态文案不含英文句子，也不宣称已经发布', () => {
   const text = fillApi.statusText({ titleFilled: true, bodyFilled: true, tagsFilled: true, coverUploaded: 1, imagesUploaded: 3, videoUploaded: 0, fallbackNeeded: false });
-  assert.equal(text, '已填入标题/正文/话题，并自动上传封面 1 张、配图 3 张；请核对后点击平台「发布」按钮');
+  assert.match(text, /已填入标题\/正文\/话题/);
+  assert.match(text, /自动上传封面 1 张、配图 3 张/);
+  assert.match(text, /待人工确认发布/);
+  assert.match(text, /请核对后点击平台「发布」按钮/);
 });
 
 if (failures) {

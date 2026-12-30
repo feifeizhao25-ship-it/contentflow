@@ -2,20 +2,25 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>多端燕填单助手</title>
+  <title>多端燕浏览器助手</title>
   <style>
-    body { font-family: "PingFang SC", "Noto Sans SC", sans-serif; width: 340px; margin: 0; padding: 12px; color: #18181b; }
+    body { font-family: "PingFang SC", "Noto Sans SC", sans-serif; width: 360px; margin: 0; padding: 12px; color: #18181b; }
     h1 { font-size: 16px; margin: 0 0 8px; }
+    h2 { font-size: 13px; margin: 14px 0 6px; }
     p { font-size: 12px; color: #52525b; line-height: 1.5; }
     label { display: block; font-size: 12px; margin-top: 8px; }
     input, textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px; }
     button { margin-top: 10px; width: 100%; padding: 8px; background: #4f46e5; color: #fff; border: 0; border-radius: 8px; }
-    #status { margin-top: 8px; font-size: 12px; }
+    button.secondary { background: #3f3f46; }
+    #status, #progress, #metrics-status { margin-top: 8px; font-size: 12px; }
+    #progress-bar { width: 100%; height: 8px; background: #e4e4e7; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    #progress-fill { height: 8px; width: 0; background: #4f46e5; }
+    .steps { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: #3f3f46; }
   </style>
 </head>
 <body>
-  <h1>多端燕一键填单</h1>
-  <p>只填写当前已登录的发布页，并尝试把封面、配图和视频放进平台的上传框。不会替你点击发布，也不会读取平台密码或登录信息。阅读和互动数据请从平台后台导出后，回到多端燕用表格导入。</p>
+  <h1>多端燕浏览器助手</h1>
+  <p>只在你已登录的发布页用本地输入事件填入标题、正文和话题，并协助把封面、配图和视频放进平台上传框。不会替你点击发布，也不会读取、导出或上传任何平台登录信息。</p>
   <p id="install-status">当前状态：助手已打开。请确认你已登录对应平台发布页。</p>
   <label>标题<input id="title" /></label>
   <label>正文<textarea id="body" rows="5"></textarea></label>
@@ -24,7 +29,18 @@
   <label>配图地址<input id="images" placeholder="多张配图地址用空格分开" /></label>
   <label>视频地址<input id="video" placeholder="视频文件地址，可从多端燕一键带入" /></label>
   <button id="fill">填入当前发布页</button>
+  <button id="retry" class="secondary" type="button">重试填入</button>
+  <div id="progress-bar" aria-hidden="true"><div id="progress-fill"></div></div>
+  <div id="progress"></div>
+  <ol id="steps" class="steps"></ol>
   <div id="status"></div>
+
+  <h2>创作者数据回流</h2>
+  <p>打开平台创作者数据页后，由你主动点击采集。助手只读取当前页已经显示的阅读、点赞、评论、收藏和涨粉数字，再交给已登录的多端燕页面写入数据分析。不会自动抓取，也不会调用平台内部接口。</p>
+  <label>任务编号<input id="task-id" placeholder="已发布任务编号，可在多端燕发布中心查看" /></label>
+  <button id="collect">一键采集本页数据回传多端燕</button>
+  <button id="export-csv" class="secondary" type="button">导出本页标准表格</button>
+  <div id="metrics-status"></div>
   <script src="popup.js"></script>
 </body>
 </html>
