@@ -133,7 +133,7 @@
 | `KLING_ACCESS_KEY` / `KLING_SECRET_KEY` | 同上 | api-cn | 可灵。对应的 `FENFAXIA_KLING_*` 优先 |
 | `FENFAXIA_KLING_API_BASE` | `ai.service.ts` | api-cn | 留空则不调用可灵。只接受 https 且主机在境内后缀内 |
 | `WECHAT_MP_APP_ID` / `WECHAT_MP_APP_SECRET` | `wechat-mp-freepublish.ts`、`manual-publish.ts` | api-cn | 公众号 freepublish。缺一则不能代发 |
-| `WECHAT_OPEN_COMPONENT_APPID` / `WECHAT_OPEN_COMPONENT_SECRET` / `WECHAT_OPEN_VERIFY_TOKEN` / `WECHAT_OPEN_ENCODING_AES_KEY` / `WECHAT_OPEN_REDIRECT_URI` | `wechat-open.config.ts` | api-cn | 第三方平台多公众号授权。授权事件地址为 `/api/v1/wechat-open/component/event`。五把都空则不能扫码绑定，不报 500 |
+| `WECHAT_OPEN_COMPONENT_APPID` / `WECHAT_OPEN_COMPONENT_SECRET` / `WECHAT_OPEN_VERIFY_TOKEN` / `WECHAT_OPEN_ENCODING_AES_KEY` / `WECHAT_OPEN_REDIRECT_URI` | `wechat-open.config.ts` | api-cn | 第三方平台多公众号授权。授权事件地址为 `/api/v1/wechat-open/component/event`，消息与事件接收地址为 `/api/v1/wechat-open/component/event/$APPID$`。五把都空则不能扫码绑定，不报 500 |
 | `CN_ALIYUN_SMS_ENDPOINT` | 容器名 `ALIYUN_SMS_ENDPOINT` | api-cn | 留空用代码默认。非 https 或非 `*.aliyuncs.com` 视为未配置 |
 | `MINIMAX_API_BASE` / `MINIMAX_IMAGE_MODEL` / `MINIMAX_TTS_MODEL` | `minimax-provider.ts` | api-cn | 留空用代码默认，不在这里写模型名 |
 | `MINIMAX_VISION_API_BASE` / `MINIMAX_VISION_MODEL` | `image-recognize.ts` | api-cn | 国内拍照识别。地址留空则先用 `MINIMAX_API_BASE`，再用 `https://api.minimax.cn`。模型留空则用 `MiniMax-M3.1-Flash`。空字符串视为未设置 |

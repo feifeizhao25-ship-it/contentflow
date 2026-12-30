@@ -63,6 +63,10 @@ export class WechatOpenService {
     return this.platform.receivePush(input);
   }
 
+  receiveCallback(input: { timestamp?: string; nonce?: string; msgSignature?: string; raw?: string; body?: unknown }) {
+    return this.platform.receiveCallback(input);
+  }
+
   private async assertRealName(userId: string): Promise<void> {
     if (!isRealNameRequiredForPublish(process.env.REAL_NAME_REQUIRED_FOR_PUBLISH)) return;
     const user = await this.prisma.user.findUnique({
