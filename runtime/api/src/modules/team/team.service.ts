@@ -5,6 +5,7 @@ import { publicEmail } from '../auth/phone-account';
 import { seatLimit } from './seat-limit';
 import { RecordingTeamInviteMailer, TEAM_INVITE_MAILER, type TeamInviteMailer } from './team-invite.mailer';
 import { buildTeamOpsDashboard, teamOpsCsv } from './team-ops';
+import { buildTeamBoard, normalizeTeamBoardDays } from './team-board';
 
 /** 文档没有写过期时长。24 小时是待决定前的保守值。邀请只能使用一次。 */
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -76,6 +77,65 @@ export class TeamService {
   async opsDashboardCsv(tenantId: string) {
     const dashboard = await this.opsDashboard(tenantId);
     return { filename: '团队运营看板.csv', body: teamOpsCsv(dashboard) };
+  }
+
+  async outputBoard(tenantId: string, daysRaw?: unknown) {
+    const days = normalizeTeamBoardDays(daysRaw);
+    const members = await this.prisma.user.findMany({
+      where: { tenant_id: tenantId, status: 'active' },
+      select: { id: true, email: true, name: true, role: true },
+    });
+    const contents = await this.prisma.content.findMany({
+      where: { tenant_id: tenantId, status: { not: 'deleted' } },
+      select: { id: true, status: true, created_by: true, created_at: true },
+      take: 4000,
+    });
+    const tasks = await this.prisma.publishTask.findMany({
+      where: { tenant_id: tenantId },
+      select: {
+        content_id: true,
+        status: true,
+        created_by: true,
+        created_at: true,
+        platform_content: { select: { platform: true } },
+        platform_account: { select: { platform: true } },
+      },
+      take: 4000,
+    });
+    let exports: Array<{ platform: string; views: number; likes: number; comments: number; saves: number; published_at: Date | null; created_at: Date }> = [];
+    try {
+      exports = await (this.prisma as any).platformExportRecord.findMany({
+        where: { tenant_id: tenantId },
+        select: { platform: true, views: true, likes: true, comments: true, saves: true, published_at: true, created_at: true },
+        take: 4000,
+      });
+    } catch {
+      exports = [];
+    }
+    let interactions: Array<{ intent: string; status: string; occurred_at: Date }> = [];
+    try {
+      interactions = await (this.prisma as any).interactionMessage.findMany({
+        where: { tenant_id: tenantId },
+        select: { intent: true, status: true, occurred_at: true },
+        take: 4000,
+      });
+    } catch {
+      interactions = [];
+    }
+    return buildTeamBoard({
+      days,
+      members: members.map((row) => ({ ...row, email: publicEmail(row.email) })),
+      contents,
+      tasks: tasks.map((row) => ({
+        content_id: row.content_id,
+        status: row.status,
+        created_by: row.created_by,
+        created_at: row.created_at,
+        platform: row.platform_content?.platform ?? row.platform_account?.platform ?? null,
+      })),
+      exports: exports ?? [],
+      interactions: interactions ?? [],
+    });
   }
 
   async getMembers(tenantId: string) {

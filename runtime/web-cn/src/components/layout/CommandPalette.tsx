@@ -11,6 +11,8 @@ const JUMPS = [
   { href: '/publish', label: '去发布' },
   { href: '/schedule', label: '去日历' },
   { href: '/analytics', label: '去数据' },
+  { href: '/inbox', label: '去互动收件箱' },
+  { href: '/team-board', label: '去团队产出看板' },
   { href: '/settings', label: '去设置' },
   { href: '/persona', label: '去品牌人设' },
 ];

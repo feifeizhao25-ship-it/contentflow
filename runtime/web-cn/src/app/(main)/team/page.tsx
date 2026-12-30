@@ -439,6 +439,10 @@ function TeamContent() {
         <div className="min-w-0 overflow-x-hidden">
             <div className="mb-6 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <h1 className="m-0 text-2xl font-semibold">团队协作</h1>
+                <div className="flex flex-wrap gap-3 text-sm">
+                    <a className="font-medium text-indigo-800 underline" href="/team-board">打开团队产出看板</a>
+                    <a className="font-medium text-indigo-800 underline" href="/inbox">打开互动收件箱</a>
+                </div>
             </div>
 
             <Card>

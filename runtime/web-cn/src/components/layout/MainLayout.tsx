@@ -257,6 +257,28 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         {sidebarCollapsed ? "爆" : "爆款实验室"}
                     </Link>
                     <Link
+                        href="/inbox"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={clsx(
+                            "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
+                            sidebarCollapsed && "px-1 text-center",
+                            isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
+                        )}
+                    >
+                        {sidebarCollapsed ? "收" : "互动收件箱"}
+                    </Link>
+                    <Link
+                        href="/team-board"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={clsx(
+                            "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
+                            sidebarCollapsed && "px-1 text-center",
+                            isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
+                        )}
+                    >
+                        {sidebarCollapsed ? "产" : "团队产出看板"}
+                    </Link>
+                    <Link
                         href="/rules"
                         onClick={() => setMobileMenuOpen(false)}
                         className={clsx(
