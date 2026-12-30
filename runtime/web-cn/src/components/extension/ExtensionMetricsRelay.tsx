@@ -17,7 +17,7 @@ export function ExtensionMetricsRelay() {
             try {
                 payload = sanitizeExtensionMetrics(data.payload);
             } catch (error) {
-                const message = error instanceof Error ? error.message : '回传内容不正确';
+                const message = safeErrorText(error, '回传内容不正确');
                 setNotice(message);
                 window.postMessage({ source: 'fenfaxia-web', type: 'FENFAXIA_METRICS_RESULT', ok: false, message }, window.location.origin);
                 return;
