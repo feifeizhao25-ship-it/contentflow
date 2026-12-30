@@ -57,6 +57,7 @@ import { PhoneBinding } from '@/components/auth/PhoneBinding';
 import { NO_AUTO_RENEW_NOTE } from '@/lib/filing-slot';
 import { isWorkspaceAdmin } from '@/lib/catalog-review';
 import { WechatAccountPanel } from '@/components/wechat/WechatAccountPanel';
+import { InvoicePanel } from '@/components/billing/InvoicePanel';
 
 // antd 错误色 #ff4d4f 在白底上是 3.26:1。#cf1322 是 5.57:1。
 const dangerTextColor = '#cf1322';
@@ -87,6 +88,7 @@ export default function SettingsPage() {
     const { user, tenant, setUser } = useAppStore();
     const [loading, setLoading] = useState(false);
     const [planView, setPlanView] = useState<PlanView | null>(null);
+    const [settingsTab, setSettingsTab] = useState('profile');
     const [profileForm] = Form.useForm();
     const [tenantForm] = Form.useForm();
     const [scheduleForm] = Form.useForm();
@@ -418,6 +420,7 @@ export default function SettingsPage() {
                             )}
                             <Paragraph style={{ marginTop: 12, marginBottom: 0, color: '#64748b' }}>额度按北京时间自然月计算，每月 1 日恢复。</Paragraph>
                         </Card>
+                        {settingsTab === 'plan' ? <InvoicePanel /> : null}
                     </Space>
                 </div>
             ),
@@ -526,7 +529,10 @@ export default function SettingsPage() {
                 <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
                 <p style={{ marginTop: 8 }}><Link href="/persona">品牌人设与品牌资料</Link></p>
                 {isWorkspaceAdmin(user?.role) ? (
-                    <p style={{ marginTop: 8 }}><Link href="/admin/review">技能与规则人工审核</Link></p>
+                    <>
+                        <p style={{ marginTop: 8 }}><Link href="/admin/review">技能与规则人工审核</Link></p>
+                        <p style={{ marginTop: 8 }}><Link href="/admin/invoices">开票申请管理</Link></p>
+                    </>
                 ) : null}
                 <p style={{ marginTop: 8 }}><Link href="/studio?onboarding=1">重新打开新手引导</Link></p>
                 <NotifySwitches />
@@ -536,6 +542,8 @@ export default function SettingsPage() {
                 <Tabs
                     className="settings-tabs"
                     items={tabItems}
+                    activeKey={settingsTab}
+                    onChange={setSettingsTab}
                     size="large"
                     renderTabBar={(props) => (
                         <SettingsTabBar

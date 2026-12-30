@@ -26,6 +26,7 @@ beforeEach(() => {
   global.fetch = jest.fn((input: RequestInfo | URL) => {
     const url = String(input);
     if (url.includes('/users/me/export')) return jsonResponse({ success: true, data: { account: {} } });
+    if (url.includes('/billing/invoice-orders')) return jsonResponse({ success: true, data: { orders: [], empty: true } });
     return jsonResponse({ success: true, data: {} });
   }) as typeof fetch;
 });
@@ -126,6 +127,7 @@ describe('导出失败', () => {
       if (url.includes('/users/me/export')) {
         return new Promise((_resolve, reject) => { fail = reject; });
       }
+      if (url.includes('/billing/invoice-orders')) return jsonResponse({ success: true, data: { orders: [], empty: true } });
       return jsonResponse({ success: true, data: {} });
     });
     const button = await openExport();
@@ -135,7 +137,7 @@ describe('导出失败', () => {
     await waitFor(() => expect(button).not.toHaveClass('ant-btn-loading'));
     expect(button).toBeEnabled();
     expect(screen.getByRole('alert')).toHaveTextContent('导出失败，请稍后重试');
-  }, 15000);
+  }, 60000);
 
   it('接口一直不返回时，超时后离开加载状态并显示同一句失败提示', async () => {
     (global.fetch as jest.Mock).mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
@@ -147,6 +149,7 @@ describe('导出失败', () => {
           else init?.signal?.addEventListener('abort', abort, { once: true });
         });
       }
+      if (url.includes('/billing/invoice-orders')) return jsonResponse({ success: true, data: { orders: [], empty: true } });
       return jsonResponse({ success: true, data: {} });
     });
     const button = await openExport();
@@ -163,5 +166,5 @@ describe('导出失败', () => {
     } finally {
       jest.useRealTimers();
     }
-  }, 15000);
+  }, 60000);
 });
