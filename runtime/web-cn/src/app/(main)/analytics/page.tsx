@@ -103,8 +103,10 @@ export default function AnalyticsPage() {
                         options={[{ label: '本周', value: 'week' }, { label: '本月', value: 'month' }]}
                     />
                     <nav aria-label="本周报告下载" className="flex flex-wrap gap-3 text-sm">
-                        <a href="/api/v1/analytics/weekly-report.xlsx" onClick={(event) => void saveReport(event, '/analytics/weekly-report.xlsx', 'weekly-report.xlsx')}>下载本周表格</a>
-                        <a href="/api/v1/analytics/weekly-report.pdf" onClick={(event) => void saveReport(event, '/analytics/weekly-report.pdf', 'weekly-report.pdf')}>下载本周 PDF</a>
+                        <a className="font-medium text-indigo-800 underline" href="/api/v1/analytics/weekly-report.xlsx" onClick={(event) => void saveReport(event, '/analytics/weekly-report.xlsx', 'weekly-report.xlsx')}>下载本周表格</a>
+                        <a className="font-medium text-indigo-800 underline" href="/api/v1/analytics/weekly-report.pdf" onClick={(event) => void saveReport(event, '/analytics/weekly-report.pdf', 'weekly-report.pdf')}>下载本周 PDF</a>
+                        <a className="font-medium text-indigo-800 underline" href="/team-board">团队产出看板</a>
+                        <a className="font-medium text-indigo-800 underline" href="/inbox">互动收件箱</a>
                     </nav>
                     {downloadError && <p className="text-sm text-amber-700">{downloadError}</p>}
                 </div>

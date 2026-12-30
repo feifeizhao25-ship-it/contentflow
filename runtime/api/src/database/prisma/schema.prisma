@@ -56,6 +56,8 @@ model Tenant {
   video_storyboards  VideoStoryboard[]
   video_clip_jobs    VideoClipJob[]
   platform_export_records PlatformExportRecord[]
+  interaction_messages InteractionMessage[]
+  interaction_replies  InteractionReply[]
 
   @@index([slug])
   @@index([plan])
@@ -1660,4 +1662,56 @@ model VideoClipJob {
 
   @@index([tenant_id, created_at])
   @@map("video_clip_jobs")
+}
+
+/// 跨平台评论 / 私信。只保存用户导入或助手主动上报的真实互动，不抓取 Cookie，也不编造条目。
+model InteractionMessage {
+  id             String    @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  imported_by    String?
+  platform       String
+  kind           String
+  status         String    @default("unread")
+  intent         String    @default("normal")
+  author_name    String?
+  body           String
+  source_url     String?
+  external_id    String?
+  content_id     String?
+  occurred_at    DateTime
+  read_at        DateTime?
+  replied_at     DateTime?
+  high_intent_at DateTime?
+  dedupe_key     String
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  replies        InteractionReply[]
+
+  @@unique([tenant_id, platform, dedupe_key])
+  @@index([tenant_id, status])
+  @@index([tenant_id, platform])
+  @@index([tenant_id, intent])
+  @@index([tenant_id, occurred_at])
+  @@map("interaction_messages")
+}
+
+/// 互动回复草稿与人工确认记录。草稿不会自动对外发送。
+model InteractionReply {
+  id                String             @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  message_id        String
+  message           InteractionMessage @relation(fields: [message_id], references: [id], onDelete: Cascade)
+  created_by        String?
+  draft             String
+  source            String
+  compliance_level  String
+  compliance_hits   Json               @default("[]")
+  confirmed         Boolean            @default(false)
+  copied_at         DateTime?
+  created_at        DateTime           @default(now())
+
+  @@index([tenant_id, message_id])
+  @@map("interaction_replies")
 }

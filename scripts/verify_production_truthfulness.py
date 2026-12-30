@@ -150,6 +150,27 @@ require(
     "runtime/api/src/modules/video/clip.controller.ts",
     ("video/clips", "JwtAuthGuard"),
 )
+# P2-1：互动收件箱与团队产出看板只汇总真实导入数据，回复不得自动外发。
+require(
+    "runtime/api/src/modules/inbox/inbox.service.ts",
+    ("不会展示示例评论", "refuseAutoSend"),
+)
+require(
+    "runtime/api/src/modules/inbox/inbox.constants.ts",
+    ("不会自动对外发送",),
+)
+require(
+    "runtime/web-cn/src/app/(main)/inbox/page.tsx",
+    ("不会展示示例评论", "/inbox/import", "生成回复草稿"),
+)
+require(
+    "runtime/web-cn/src/app/(main)/team-board/page.tsx",
+    ("不会补演示数字", "/team/board?days="),
+)
+forbid(
+    "runtime/web-cn/src/app/(main)/inbox/page.tsx",
+    ("假评论", "演示私信", "示例评论列表"),
+)
 require(
     "runtime/api/src/modules/video/clip-stt.ts",
     ("https://api.minimaxi.com/v1/speech_to_text", "MINIMAX_CN_API_KEY", "asr-1.0"),
