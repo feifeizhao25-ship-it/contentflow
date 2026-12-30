@@ -54,6 +54,7 @@ model Tenant {
   compliance_setting TenantComplianceSetting?
   sensitive_words    TenantSensitiveWord[]
   video_storyboards  VideoStoryboard[]
+  video_clip_jobs    VideoClipJob[]
   platform_export_records PlatformExportRecord[]
 
   @@index([slug])
@@ -1634,4 +1635,29 @@ model VideoStoryboard {
 
   @@index([tenant_id, created_at])
   @@map("video_storyboards")
+}
+
+/// 长视频智能切片任务：保存转写时间轴、高光片段和竖屏成片地址。
+model VideoClipJob {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user_id          String
+  source_kind      String
+  source_job_id    String?
+  source_url       String?
+  source_name      String?
+  crop_mode        String   @default("center")
+  status           String
+  progress         Int      @default(0)
+  duration_seconds Float?
+  transcript       Json?
+  highlights       Json     @default("[]")
+  cost_cny         Float    @default(0)
+  error_message    String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  @@index([tenant_id, created_at])
+  @@map("video_clip_jobs")
 }

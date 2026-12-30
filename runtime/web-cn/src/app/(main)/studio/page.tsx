@@ -701,6 +701,7 @@ function StudioContent() {
 
           <ShortVideoPanel contentId={linkedContentId || undefined} promptHint={topic || script} articleTitle={selectedTitle || topic} articleBody={script} />
           <p className="text-[11px] text-zinc-700 mt-2">图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。数字人口播为企业定制版专属，尚未开通。</p>
+          <p className="text-[11px] text-zinc-700 mt-2">已有口播长视频时，可到 <Link href="/video-studio" className="text-indigo-600">AI 长转短智能切片</Link> 生成竖屏高光成片。</p>
         </Card>
 
         <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">

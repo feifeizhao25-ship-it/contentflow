@@ -158,6 +158,37 @@ async function downloadProviderVideo(url: string, cfg: VideoPersistConfig, opts:
   return { buffer: downloaded.buffer, mimeType: 'video/mp4' };
 }
 
+/** 把已经拿到的成片字节写入 OSS 或本地目录，供切片成片与用户上传复用。 */
+export async function persistVideoBuffer(buffer: Buffer, opts: PersistVideoOptions = {}): Promise<PersistedVideo | null> {
+  const env = opts.env ?? process.env;
+  const cfg = loadVideoPersistConfig(env);
+  if (!buffer?.length || buffer.length > cfg.maxBytes) return null;
+  try {
+    if (cfg.oss) {
+      try {
+        const url = await uploadVideoToOss(buffer, 'video/mp4', cfg.oss, opts);
+        return { url, bytes: buffer.length, mimeType: 'video/mp4', storage: 'oss' };
+      } catch {
+        // OSS 失败时落到本地目录，避免成片只留在临时目录。
+      }
+    }
+    const stored = await new VideoFileStore(cfg.storeDir).put(buffer);
+    if (opts.tenantId) {
+      const { rememberMediaOwner } = await import('../../common/media-access');
+      await rememberMediaOwner('video', stored.file, { tenantId: opts.tenantId, userId: opts.userId }, env).catch(() => undefined);
+    }
+    return {
+      url: localVideoPublicUrl(stored.file, cfg.publicBase),
+      bytes: stored.bytes,
+      mimeType: 'video/mp4',
+      storage: 'local',
+      file: stored.file,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Download a provider URL and store it on OSS (when configured) or local disk.
  * Returns null on any failure so the caller can keep the original URL without crashing.
