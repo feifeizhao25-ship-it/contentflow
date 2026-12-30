@@ -10,11 +10,14 @@ import {
   type WechatOpenCredentials,
 } from './wechat-open.config';
 import {
+  buildWechatTextReply,
   classifyWechatEvent,
   decryptWechatMessage,
+  encryptWechatReply,
   extractEncrypt,
   safeEqualHex,
   wechatSha1,
+  xmlText,
 } from './wechat-open.crypto';
 
 const API = 'https://api.weixin.qq.com';
@@ -128,6 +131,27 @@ export function toPublicAccount(row: StoredWechatAccount): PublicWechatAccount {
     bindMethod: row.authType === 'app_secret' ? '开发者凭证' : '扫码授权',
   };
 }
+
+export type WechatPushInput = {
+  timestamp?: string;
+  nonce?: string;
+  msgSignature?: string;
+  raw?: string;
+  body?: unknown;
+};
+
+export type WechatCallbackOk = {
+  ok: true;
+  reply: string;
+  xml?: boolean;
+  followUp?: () => Promise<void>;
+};
+
+export type WechatCallbackResult = WechatCallbackOk | WechatFail;
+
+const QUERY_AUTH_PREFIX = 'QUERY_AUTH_CODE:';
+const TESTCOMPONENT_TEXT = 'TESTCOMPONENT_MSG_TYPE_TEXT';
+const TESTCOMPONENT_REPLY = 'TESTCOMPONENT_MSG_TYPE_TEXT_callback';
 
 export function realNamePublishBlock(
   user: { status?: string; phone_verified?: boolean; real_name_verified?: boolean } | null,
@@ -254,7 +278,35 @@ export class WechatOpenPlatform {
     }
   }
 
-  async receivePush(input: { timestamp?: string; nonce?: string; msgSignature?: string; raw?: string; body?: unknown }): Promise<{ ok: true; stored: boolean } | WechatFail> {
+  async receivePush(input: WechatPushInput): Promise<{ ok: true; stored: boolean } | WechatFail> {
+    const opened = this.openPush(input);
+    if (!opened.ok) return opened;
+    const event = classifyWechatEvent(opened.message);
+    if (event.kind === 'ignore') return { ok: true, stored: false };
+    if (event.kind === 'invalid') return fail('微信推送里没有验证票据');
+    await this.storeTicket(event.ticket);
+    return { ok: true, stored: true };
+  }
+
+  /**
+   * 授权事件 URL 与 `$APPID$` 消息 URL 共用：票据落库回 success；
+   * 全网发布文本用例回加密 XML；QUERY_AUTH_CODE 先回空串再走客服接口。
+   */
+  async receiveCallback(input: WechatPushInput): Promise<WechatCallbackResult> {
+    const opened = this.openPush(input);
+    if (!opened.ok) return opened;
+    const infoType = xmlText(opened.message, 'InfoType');
+    if (infoType || xmlText(opened.message, 'ComponentVerifyTicket')) {
+      const stored = await this.receivePush(input);
+      if (!stored.ok) return stored;
+      return { ok: true, reply: 'success' };
+    }
+    return this.replyAuthorizerMessage(opened.message, opened.creds, input);
+  }
+
+  private openPush(input: WechatPushInput):
+    | { ok: true; message: string; creds: WechatOpenCredentials }
+    | WechatFail {
     const config = readWechatOpenConfig(this.ports.env);
     if (!config.configured) return fail(config.message);
     const raw = String(input.raw ?? '');
@@ -263,17 +315,58 @@ export class WechatOpenPlatform {
     const creds = config.credentials;
     const expected = wechatSha1([creds.token, String(input.timestamp ?? ''), String(input.nonce ?? ''), encrypt]);
     if (!safeEqualHex(expected, String(input.msgSignature ?? ''))) return fail('微信消息验签失败');
-    let message = '';
     try {
-      message = decryptWechatMessage(encrypt, creds.encodingAesKey, creds.appId).message;
+      const message = decryptWechatMessage(encrypt, creds.encodingAesKey, creds.appId).message;
+      return { ok: true, message, creds };
     } catch (error) {
       return fail(error instanceof Error && /[\u3400-\u9fff]/.test(error.message) ? error.message : '微信消息解密失败');
     }
-    const event = classifyWechatEvent(message);
-    if (event.kind === 'ignore') return { ok: true, stored: false };
-    if (event.kind === 'invalid') return fail('微信推送里没有验证票据');
-    await this.storeTicket(event.ticket);
-    return { ok: true, stored: true };
+  }
+
+  private replyAuthorizerMessage(
+    message: string,
+    creds: WechatOpenCredentials,
+    input: WechatPushInput,
+  ): WechatCallbackResult {
+    const content = xmlText(message, 'Content');
+    const fromUser = xmlText(message, 'FromUserName');
+    const toUser = xmlText(message, 'ToUserName');
+    if (content === TESTCOMPONENT_TEXT && fromUser && toUser) {
+      const timestamp = String(Math.floor(this.ports.now() / 1000));
+      const nonce = String(input.nonce ?? '') || randomBytes(8).toString('hex');
+      const plain = buildWechatTextReply(fromUser, toUser, TESTCOMPONENT_REPLY, Number(timestamp));
+      return {
+        ok: true,
+        xml: true,
+        reply: encryptWechatReply(plain, creds.appId, creds.encodingAesKey, creds.token, timestamp, nonce),
+      };
+    }
+    if (content.startsWith(QUERY_AUTH_PREFIX) && fromUser) {
+      const authCode = content.slice(QUERY_AUTH_PREFIX.length).trim();
+      return {
+        ok: true,
+        reply: '',
+        followUp: () => this.replyQueryAuthCode(creds, authCode, fromUser),
+      };
+    }
+    return { ok: true, reply: 'success' };
+  }
+
+  private async replyQueryAuthCode(creds: WechatOpenCredentials, authCode: string, openId: string): Promise<void> {
+    if (!authCode || !openId) return;
+    const component = await this.componentAccessToken(creds);
+    if (!component.ok) return;
+    const queried = await this.postJson(`${API}/cgi-bin/component/api_query_auth?component_access_token=${encodeURIComponent(component.token)}`, {
+      component_appid: creds.appId,
+      authorization_code: authCode,
+    });
+    const accessToken = String(queried?.authorization_info?.authorizer_access_token ?? '').trim();
+    if (!accessToken) return;
+    await this.postJson(`${API}/cgi-bin/message/custom/send?access_token=${encodeURIComponent(accessToken)}`, {
+      touser: openId,
+      msgtype: 'text',
+      text: { content: `${authCode}_from_api` },
+    });
   }
 
   async connectionStatus(tenantId: string): Promise<WechatPass<{ configured: boolean; legacyReady: boolean; message: string; accounts: PublicWechatAccount[] }>> {

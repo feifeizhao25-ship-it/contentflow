@@ -6,6 +6,13 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 /** Default JSON / urlencoded body limit. MiniMax HD image packs exceed Express's 100kb default. */
 export const DEFAULT_HTTP_BODY_LIMIT = '15mb';
 
+/**
+ * 微信开放平台推送是 XML。body-parser 的 type-is 会把
+ * `text/xml`、`application/xml` 以及带 `;charset=utf-8` 的同类头都匹配上。
+ * 只解析这些类型，JSON / urlencoded / 支付回调原始验签不受影响。
+ */
+export const WECHAT_XML_BODY_TYPES = ['text/xml', 'application/xml', '*/xml'];
+
 export function httpBodyLimit(): string {
   const raw = (process.env.HTTP_BODY_LIMIT || DEFAULT_HTTP_BODY_LIMIT).trim();
   return raw || DEFAULT_HTTP_BODY_LIMIT;
@@ -21,6 +28,11 @@ export function configureHttpBodyParser(app: INestApplication): void {
   const expressApp = app as NestExpressApplication;
   expressApp.useBodyParser('json', { limit });
   expressApp.useBodyParser('urlencoded', { extended: true, limit });
+  expressApp.useBodyParser('text', {
+    limit,
+    defaultCharset: 'utf-8',
+    type: WECHAT_XML_BODY_TYPES,
+  });
 }
 
 /**

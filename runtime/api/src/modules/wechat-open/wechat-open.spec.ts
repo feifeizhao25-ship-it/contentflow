@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { decryptSecret } from '../developer/webhook-delivery';
 import { WECHAT_OPEN_NOT_CONFIGURED } from './wechat-open.config';
-import { decryptWechatMessage, encryptWechatMessage, wechatSha1 } from './wechat-open.crypto';
+import { decryptWechatMessage, encryptWechatMessage, extractEncrypt, wechatSha1 } from './wechat-open.crypto';
 import { WechatOpenPlatform, realNamePublishBlock, type StoredWechatAccount, type WechatOpenPorts } from './wechat-open.platform';
 import { WechatOpenService } from './wechat-open.service';
 import { randomBytes } from 'crypto';
@@ -357,10 +357,60 @@ describe('微信开放平台第三方平台', () => {
     expect(decryptSecret(box.accounts[0].accessCipher!, ENCRYPTION_KEY)).toBe('secret-value-not-for-echo');
   });
 
-  it('服务可以装配，授权事件入口读取原始报文', () => {
+  it('服务可以装配，授权事件入口读取原始报文，并挂上 $APPID$ 子路径', () => {
     expect(WechatOpenService.name).toBe('WechatOpenService');
     const src = readFileSync(join(__dirname, 'wechat-open.event.controller.ts'), 'utf8');
     expect(src).toContain('rawBody');
-    expect(src).toContain("send('success')");
+    expect(src).toContain("send(result.reply || '')");
+    expect(src).toContain("@Get('event/:appid')");
+    expect(src).toContain("@Post('event/:appid')");
+  });
+
+  it('Encrypt 既可以从 XML 文本取出，也可以从 JSON 对象取出', () => {
+    const xml = '<xml><Encrypt><![CDATA[cipher-text]]></Encrypt></xml>';
+    expect(extractEncrypt('', xml)).toBe('cipher-text');
+    expect(extractEncrypt(xml, {})).toBe('cipher-text');
+    expect(extractEncrypt('', { Encrypt: 'cipher-text' })).toBe('cipher-text');
+    expect(extractEncrypt('', { xml: { Encrypt: 'cipher-text' } })).toBe('cipher-text');
+  });
+
+  it('全网发布文本消息回加密 callback，QUERY_AUTH_CODE 先回空串再走客服接口', async () => {
+    const box = harness(openEnv(aes), {
+      ...wechatHandlers,
+      'message/custom/send': () => ({ errcode: 0 }),
+    });
+    await pushTicket(box.platform, aes);
+    const textXml = `<xml><ToUserName><![CDATA[gh_test]]></ToUserName><FromUserName><![CDATA[ofan_test]]></FromUserName><CreateTime>1700000000</CreateTime><MsgType><![CDATA[text]]></MsgType><Content><![CDATA[TESTCOMPONENT_MSG_TYPE_TEXT]]></Content></xml>`;
+    const textEncrypt = encryptWechatMessage(textXml, APP_ID, aes);
+    const textPush = await box.platform.receiveCallback({
+      timestamp: '1700000000',
+      nonce: 'nonce-text',
+      msgSignature: wechatSha1([VERIFY, '1700000000', 'nonce-text', textEncrypt]),
+      raw: `<xml><Encrypt><![CDATA[${textEncrypt}]]></Encrypt></xml>`,
+    });
+    expect(textPush.ok).toBe(true);
+    if (textPush.ok) {
+      expect(textPush.xml).toBe(true);
+      const replyEncrypt = extractEncrypt(textPush.reply, '');
+      expect(decryptWechatMessage(replyEncrypt, aes, APP_ID).message).toContain('TESTCOMPONENT_MSG_TYPE_TEXT_callback');
+    }
+
+    const queryXml = `<xml><ToUserName><![CDATA[gh_test]]></ToUserName><FromUserName><![CDATA[ofan_test]]></FromUserName><CreateTime>1700000000</CreateTime><MsgType><![CDATA[text]]></MsgType><Content><![CDATA[QUERY_AUTH_CODE:query-auth-from-wechat]]></Content></xml>`;
+    const queryEncrypt = encryptWechatMessage(queryXml, APP_ID, aes);
+    const queryPush = await box.platform.receiveCallback({
+      timestamp: '1700000000',
+      nonce: 'nonce-query',
+      msgSignature: wechatSha1([VERIFY, '1700000000', 'nonce-query', queryEncrypt]),
+      raw: `<xml><Encrypt><![CDATA[${queryEncrypt}]]></Encrypt></xml>`,
+    });
+    expect(queryPush).toMatchObject({ ok: true, reply: '' });
+    if (queryPush.ok && queryPush.followUp) await queryPush.followUp();
+    const custom = box.fetchImpl.mock.calls.find((call) => String(call[0]).includes('message/custom/send'));
+    expect(custom).toBeTruthy();
+    expect(JSON.parse(String(custom?.[1]?.body))).toMatchObject({
+      touser: 'ofan_test',
+      msgtype: 'text',
+      text: { content: 'query-auth-from-wechat_from_api' },
+    });
   });
 });
