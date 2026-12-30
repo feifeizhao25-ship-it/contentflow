@@ -80,8 +80,19 @@ const LINK_HOSTS: Record<string, { name: string; hosts: readonly string[] }> = {
  * 企业授权环境变量不再把抖音或 B站 变成自动发布。
  */
 export function officialAutoPublishAllowed(platform: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (platform !== 'wechat_mp') return false;
-  return Boolean(String(env.WECHAT_MP_APP_ID ?? '').trim() && String(env.WECHAT_MP_APP_SECRET ?? '').trim());
+  if (platform === 'wechat_mp') {
+    return Boolean(String(env.WECHAT_MP_APP_ID ?? '').trim() && String(env.WECHAT_MP_APP_SECRET ?? '').trim());
+  }
+  if (platform === 'bilibili') {
+    return Boolean(String(env.BILIBILI_CLIENT_ID ?? '').trim() && String(env.BILIBILI_CLIENT_SECRET ?? '').trim());
+  }
+  if (platform === 'kuaishou') {
+    return Boolean(String(env.KUAISHOU_APP_ID ?? '').trim() && String(env.KUAISHOU_APP_SECRET ?? '').trim());
+  }
+  if (platform === 'baijiahao') {
+    return Boolean(String(env.BAIJIAHAO_APP_ID ?? '').trim() && String(env.BAIJIAHAO_APP_TOKEN ?? '').trim());
+  }
+  return false;
 }
 
 export const MANUAL_PENDING = 'manual_pending';

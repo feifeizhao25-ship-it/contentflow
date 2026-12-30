@@ -2,13 +2,11 @@
  * 平台适配器尚未接入开放平台（外部资质）：必须明确失败，且给用户的话是中文、不指向做不到的操作。
  * 原来的提示是「请先在『账号管理』中完成授权」——但授权入口同样尚未开放，用户会在两个页面之间打转。
  */
-import { BilibiliAdapter } from './bilibili.adapter';
 import { DouyinAdapter } from './douyin.adapter';
 
 const payload: any = { contentId: 'c1', accountId: 'a1', title: 't', body: 'b', mediaUrls: [] };
 
 describe.each([
-  ['bilibili', () => new BilibiliAdapter()],
   ['douyin', () => new DouyinAdapter()],
 ])('%s 适配器（未接入）', (_name, make) => {
   it('isLive=false，所有操作明确失败（绝不返回已发布）', async () => {

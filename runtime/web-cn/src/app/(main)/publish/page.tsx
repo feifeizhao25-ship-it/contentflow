@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'antd';
 import { message, modal } from '@/lib/antd-app';
 import { TaskFilterBar } from '@/components/publish/TaskFilterBar';
@@ -11,6 +11,8 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { EMPTY_PUBLISH_FILTER, downloadPublishLog, summarizeRetry, type PublishFilter } from '@/lib/publish-filter';
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
+import { channelModeLabel, type OfficialChannelRow } from '@/lib/official-channel';
+import { platformDisplay } from '@/lib/cn-display';
 
 function PublishHealthCheck() {
     const [text, setText] = React.useState('');
@@ -51,6 +53,16 @@ export default function PublishPage() {
     const [failedIds, setFailedIds] = useState<string[]>([]);
     const [retrying, setRetrying] = useState(false);
     const [exporting, setExporting] = useState(false);
+    const [channelRows, setChannelRows] = useState<OfficialChannelRow[]>([]);
+
+    useEffect(() => {
+        apiClient.get<any>('/publish/channels').then((res) => {
+            const rows = res?.official?.channels;
+            if (Array.isArray(rows)) setChannelRows(rows);
+        }).catch((error) => {
+            message.error(safeErrorText(error, '发布渠道状态暂时无法读取'));
+        });
+    }, []);
 
     const onLoaded = useCallback((tasks: PublishTaskRow[]) => {
         setFailedIds(tasks.filter((t) => t.status === 'failed').map((t) => t.id));
@@ -116,6 +128,12 @@ export default function PublishPage() {
             </div>
 
             <Alert type="info" showIcon message="各平台的发布方式" description={PUBLISH_CHANNEL_NOTICE} />
+            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm space-y-2">
+                <h2 className="font-bold">发布渠道状态</h2>
+                {channelRows.length ? channelRows.map((row) => (
+                    <p key={row.platform}><span className="font-medium">{platformDisplay(row.platform).name}</span>：{channelModeLabel(row.mode)}。{row.hint}</p>
+                )) : <p className="text-zinc-600">正在读取各平台当前模式…</p>}
+            </section>
             <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
             <ComplianceReviewNotice />
             <WechatTools />

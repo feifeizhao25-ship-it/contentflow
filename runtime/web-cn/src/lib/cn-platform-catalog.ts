@@ -11,6 +11,7 @@ export const CN_PLATFORM_CATALOG = [
   { id: 'zhihu', aliases: [], name: '知乎', icon: '🎓', color: '#0066ff', bind: true, manual: true },
   { id: 'weibo', aliases: [], name: '微博', icon: '📣', color: '#ff8200', bind: true, manual: true },
   { id: 'kuaishou', aliases: [], name: '快手', icon: '⚡', color: '#ff6600', bind: true, manual: true },
+  { id: 'baijiahao', aliases: ['baijia'], name: '百家号', icon: '📘', color: '#2932e1', bind: true, manual: true },
 ] as const;
 
 export type CnPlatform = (typeof CN_PLATFORM_CATALOG)[number];

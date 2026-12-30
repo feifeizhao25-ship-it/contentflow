@@ -221,12 +221,30 @@ for route in (
     require(route, ("notAvailableInChina",))
     forbid(route, ("FAL_API_KEY", "fal.run", "fal.ai", "NEXT_PUBLIC_FAL", "NEXT_PUBLIC_OPENROUTER"))
 
-for adapter in (
+require(
     "runtime/api/src/modules/publish/adapters/douyin.adapter.ts",
-    "runtime/api/src/modules/publish/adapters/bilibili.adapter.ts",
+    ("readonly isLive = false", "ADAPTER_NOT_INTEGRATED"),
+)
+forbid(
+    "runtime/api/src/modules/publish/adapters/douyin.adapter.ts",
+    ("av_mock", "bv_mock", "Math.random()", "status: 'published'"),
+)
+for adapter, needles in (
+    (
+        "runtime/api/src/modules/publish/adapters/bilibili.adapter.ts",
+        ("arcopen/fn/archive/video/init", "account-oauth2/v1/token", "OFFICIAL_API_UNCONFIGURED"),
+    ),
+    (
+        "runtime/api/src/modules/publish/adapters/kuaishou.adapter.ts",
+        ("openapi/photo/start_upload", "oauth2/access_token", "OFFICIAL_API_UNCONFIGURED"),
+    ),
+    (
+        "runtime/api/src/modules/publish/adapters/baijiahao.adapter.ts",
+        ("article/publish", "article/withdraw", "OFFICIAL_API_UNCONFIGURED"),
+    ),
 ):
-    require(adapter, ("readonly isLive = false", "ADAPTER_NOT_INTEGRATED"))
-    forbid(adapter, ("av_mock", "bv_mock", "Math.random()", "status: 'published'"))
+    require(adapter, needles)
+    forbid(adapter, ("av_mock", "bv_mock", "Math.random()"))
 
 for env_file in (
     "runtime/.env.production.example",

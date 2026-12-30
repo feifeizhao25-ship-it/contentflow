@@ -21,6 +21,7 @@ import { describeBoundAccounts } from '@/lib/page-data';
 import { accountConnectionLabel, accountDisplayName, accountInitial, accountRunLabel } from '@/lib/account-label';
 import { CN_PLATFORM_CATALOG, findCnPlatform, platformCapability } from '@/lib/cn-platform-catalog';
 import { WechatAccountPanel } from '@/components/wechat/WechatAccountPanel';
+import { channelModeLabel, findOfficialChannel, type OfficialChannelRow } from '@/lib/official-channel';
 
 interface PlatformAccount {
     id: string;
@@ -50,9 +51,22 @@ export default function AccountsPage() {
     const [authorizing, setAuthorizing] = useState<string | null>(null);
     const [accountLimit, setAccountLimit] = useState<number | null>(null);
     const [planExpired, setPlanExpired] = useState(false);
+    const [channelRows, setChannelRows] = useState<OfficialChannelRow[]>([]);
+    const [oauthError, setOauthError] = useState<string | null>(null);
 
     useEffect(() => {
         fetchAccounts();
+        fetch('/api/v1/publish/channels')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((envelope) => {
+                const rows = envelope?.data?.official?.channels;
+                if (Array.isArray(rows)) setChannelRows(rows);
+            })
+            .catch(() => undefined);
+        const params = new URLSearchParams(window.location.search);
+        const err = params.get('oauth_error');
+        if (err) setOauthError(safeErrorText(err, '授权没有完成，请重新发起授权'));
+        if (params.get('bound')) fetchAccounts();
         // 可绑定账号数以当前套餐为准（原来写死 5，而套餐是 1 / 10 / 30 / 不限）
         fetch('/api/v1/billing/subscription')
             .then((res) => (res.ok ? res.json() : null))
@@ -115,8 +129,8 @@ export default function AccountsPage() {
                 return;
             }
             message.info(apiErrorText(envelope) ?? '该平台授权暂未开通');
-        } catch {
-            message.error('网络连接失败，请稍后重试');
+        } catch (error) {
+            message.error(safeErrorText(error, '网络连接失败，请稍后重试'));
         } finally {
             setAuthorizing(null);
         }
@@ -154,6 +168,7 @@ export default function AccountsPage() {
                 <div>
                     <h1 className="text-3xl font-bold text-zinc-900 mb-2">账号管理</h1>
                     <p className="text-zinc-500">管理您的社交平台账号授权与状态</p>
+                    {oauthError ? <p className="mt-2 text-sm text-amber-800">{oauthError}</p> : null}
                 </div>
                 <div className="flex flex-col items-start gap-2">
                     <div className="glass-card px-4 py-2 rounded-xl flex items-center gap-3 border border-zinc-200 bg-white/50">
@@ -277,7 +292,7 @@ export default function AccountsPage() {
                                     >
                                         {platform.icon || platform.name[0]}
                                     </div>
-                                    <span className="text-zinc-700 font-medium group-hover:text-zinc-900 transition-colors">{platform.name}<span className="ml-2 text-xs text-zinc-500">{platform.key === 'wechat_mp' ? '官方接口发布，扫码授权' : `${platform.capability}，自动发布未开通`}</span></span>
+                                    <span className="text-zinc-700 font-medium group-hover:text-zinc-900 transition-colors">{platform.name}<span className="ml-2 text-xs text-zinc-500">{platform.key === 'wechat_mp' ? '官方接口发布，扫码授权' : channelModeLabel(findOfficialChannel(channelRows, platform.key)?.mode)}</span></span>
                                 </div>
                                 {authorizing === platform.key
                                     ? <ReloadOutlined aria-hidden spin className="text-zinc-400" />
