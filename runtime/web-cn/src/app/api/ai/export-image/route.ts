@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, toErrorResponse } from '../../_lib/provider';
+import { apiOrigin } from '../../../../lib/api-proxy';
 import { buildAiImageLabel, labelImageBuffer } from '../../../../lib/ai-image-label';
 
 export const runtime = 'nodejs';
@@ -21,8 +22,36 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 // 否则这个端点就是一个对内网的代理（SSRF 入口）。
 // 国内版的 AI 图片来自通义万相，结果存放在 DashScope 的阿里云 OSS 桶
 // （dashscope-result-<地域>.oss-<地域>.aliyuncs.com）。原来只放行 fal.ai 与 pollinations（境外）。
+const LOCAL_MEDIA_PATH = /^\/api\/v1\/(?:ai\/media|materials\/file)\/[a-f0-9]{32}\.(?:jpg|jpeg|png|webp|avif)$/i;
+
+function ossPublicHost(): string | null {
+  const raw = String(process.env.ALIYUN_OSS_PUBLIC_BASE_URL || process.env.ALIYUN_OSS_PUBLIC_BASE || '').trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function isAllowedImageHost(host: string): boolean {
-  return /^dashscope-result-[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(host);
+  if (/^dashscope-result-[a-z0-9-]+\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(host)) return true;
+  if (/\.aliyuncs\.com$/.test(host)) return true;
+  if (/\.volces\.com$/.test(host) || /\.volccdn\.com$/.test(host)) return true;
+  const ossHost = ossPublicHost();
+  return Boolean(ossHost && host === ossHost);
+}
+
+function localMediaPath(raw: string): string | null {
+  const value = String(raw || '').trim();
+  if (LOCAL_MEDIA_PATH.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (LOCAL_MEDIA_PATH.test(url.pathname)) return url.pathname;
+  } catch {
+    /* 相对路径以外再按绝对地址校验 */
+  }
+  return null;
 }
 
 function assertSafeImageUrl(raw: string): URL {
@@ -64,9 +93,15 @@ export async function GET(request: NextRequest) {
     if (!raw) {
       return NextResponse.json({ error: 'url 不能为空' }, { status: 400 });
     }
-    const safeUrl = assertSafeImageUrl(raw);
-
-    const upstream = await fetch(safeUrl, { cache: 'no-store', redirect: 'error' });
+    const localPath = localMediaPath(raw);
+    const token = request.cookies.get('ff_token')?.value;
+    const upstream = localPath
+      ? await fetch(`${apiOrigin()}${localPath}`, {
+          cache: 'no-store',
+          redirect: 'error',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        })
+      : await fetch(assertSafeImageUrl(raw), { cache: 'no-store', redirect: 'error' });
     if (!upstream.ok) {
       return NextResponse.json(
         { error: `图片源返回 ${upstream.status}` },

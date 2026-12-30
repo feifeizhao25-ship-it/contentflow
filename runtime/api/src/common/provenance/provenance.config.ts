@@ -18,7 +18,7 @@ import { isGlobalMarket } from '../i18n/market-text';
  *   C2PA_ALLOW_EPHEMERAL       use a throw-away self-signed cert generated at runtime when no key is configured.
  *                              Unset ⇒ allowed outside NODE_ENV=production only.
  *   MEDIA_STORE_DIR            where signed files are kept (default ./data/generated-media)
- *   MEDIA_STORE_TTL_DAYS       retention of signed files (default 30)
+ *   MEDIA_STORE_TTL_DAYS       retention of signed files (global default 30; CN default 0 = 不过期)
  *   MEDIA_PUBLIC_BASE_URL      absolute origin the signed-file URL is built on (default: relative /api/v1/ai/media/…)
  *   C2PA_MAX_MEDIA_BYTES       refuse to sign larger files (default 25 MiB)
  */
@@ -63,6 +63,12 @@ function positiveInt(raw: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
+function ttlDays(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || String(raw).trim() === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
 export function loadProvenanceConfig(env: NodeJS.ProcessEnv = process.env): ProvenanceConfig {
   const algRaw = String(env.C2PA_SIGNING_ALG ?? 'es256').trim().toLowerCase();
   const alg = (C2PA_SIGNING_ALGS as readonly string[]).includes(algRaw) ? (algRaw as C2paSigningAlg) : 'es256';
@@ -77,7 +83,8 @@ export function loadProvenanceConfig(env: NodeJS.ProcessEnv = process.env): Prov
     tsaUrl: String(env.C2PA_TSA_URL ?? '').trim() || undefined,
     allowEphemeral: parseFlag(env.C2PA_ALLOW_EPHEMERAL, env.NODE_ENV !== 'production'),
     mediaDir: String(env.MEDIA_STORE_DIR ?? '').trim() || path.join(process.cwd(), 'data', 'generated-media'),
-    mediaTtlDays: positiveInt(env.MEDIA_STORE_TTL_DAYS, 30),
+    // 国内版生成图要长期可访问：未显式配置时不过期。国际版 C2PA 签名文件仍默认保留 30 天。
+    mediaTtlDays: ttlDays(env.MEDIA_STORE_TTL_DAYS, isGlobalMarket(env) ? 30 : 0),
     mediaPublicBase: String(env.MEDIA_PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, ''),
     maxMediaBytes: positiveInt(env.C2PA_MAX_MEDIA_BYTES, 25 * 1024 * 1024),
     claimGenerator: 'ContentFlow',
