@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>多端燕桌面矩阵助手</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>多端燕桌面矩阵助手 v1.0</h1>
+      <p>每个账号使用独立本地会话。助手只填单和放入素材，最终发布由你亲自点击。不会导出平台登录信息。</p>
+    </header>
+    <main>
+      <section>
+        <h2>账号矩阵</h2>
+        <form id="account-form">
+          <input id="account-id" placeholder="账号编号，例如 shop-a" />
+          <input id="account-name" placeholder="账号名称" />
+          <input id="account-group" placeholder="分组，例如 主号组" />
+          <select id="account-platform">
+            <option value="xhs">小红书</option>
+            <option value="douyin">抖音</option>
+            <option value="weixin">视频号</option>
+            <option value="toutiao">今日头条</option>
+            <option value="zhihu">知乎</option>
+            <option value="bilibili">B站</option>
+          </select>
+          <button type="submit">添加账号</button>
+        </form>
+        <div id="account-list"></div>
+      </section>
+      <section>
+        <h2>交接包与本地素材</h2>
+        <p id="handoff-summary">还没有导入交接包。可从多端燕网页下载交接包，或通过本地协议导入。</p>
+        <div class="row">
+          <button id="import-handoff" type="button">导入交接包</button>
+          <button id="pick-files" type="button">选择本地视频或图片</button>
+          <button id="open-publish" type="button">打开当前账号发布页</button>
+          <button id="fill-page" type="button">填入当前发布页</button>
+        </div>
+        <p id="file-summary">尚未选择本地素材。</p>
+        <p id="progress">等待操作。</p>
+      </section>
+      <section>
+        <h2>同平台错峰排期</h2>
+        <label>同平台间隔（分钟） <input id="interval" type="number" min="5" max="180" value="15" /></label>
+        <button id="save-interval" type="button">保存间隔</button>
+        <button id="enqueue" type="button">把当前交接包加入错峰队列</button>
+        <div id="queue-list"></div>
+      </section>
+      <section>
+        <h2>人工确认发布台</h2>
+        <p>请在对应账号独立窗口核对标题、正文、话题和素材。确认无误后，由你亲自点击平台发布按钮。</p>
+        <div id="desk"></div>
+        <div class="row">
+          <button id="register-published" type="button">登记已发布</button>
+          <button id="open-analytics" type="button">打开数据页并采集可见指标</button>
+        </div>
+        <p id="metrics-summary"></p>
+      </section>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>

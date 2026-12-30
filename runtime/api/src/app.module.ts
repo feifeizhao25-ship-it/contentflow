@@ -32,6 +32,7 @@ import { AccountModule } from './modules/account/account.module';
 import { WechatOpenModule } from './modules/wechat-open/wechat-open.module';
 import { ComplianceCenterModule } from './modules/compliance-center/compliance-center.module';
 import { ExtensionModule } from './modules/extension/extension.module';
+import { DesktopHelperModule } from './modules/desktop-helper/desktop-helper.module';
 
 // Publish Module
 import { PublishModule } from './modules/publish/publish.module';
@@ -132,7 +133,7 @@ export function validateProductionConfig(config: Record<string, unknown>) {
 
 const DOMESTIC_ONLY_MODULES = [
   HotModule, CompetitorModule, GrowthModule, SelfImproveModule, LibraryModule, PointsModule,
-  RewardsModule, QuestModule, AchievementModule,
+  RewardsModule, QuestModule, AchievementModule, DesktopHelperModule,
 ];
 
 export function marketModulesFor(region: string | undefined) {

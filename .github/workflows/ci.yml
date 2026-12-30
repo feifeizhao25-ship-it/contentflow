@@ -127,6 +127,29 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://contentflow-ci.invalid
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-public-anon-key
 
+  desktop-helper-cn:
+    name: Desktop Helper CN (Electron)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runtime/desktop-helper-cn
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: runtime/desktop-helper-cn/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript compile, unit tests and build check
+        run: |
+          npm test
+          npm run build
+
   web-int:
     name: Web INT (Next.js)
     runs-on: ubuntu-latest

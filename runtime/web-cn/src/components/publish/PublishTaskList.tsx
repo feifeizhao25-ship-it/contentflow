@@ -19,6 +19,7 @@ import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { buildCopyText, downloadLabelledCover, isManualPlatform, manualPlatformName, manualPublishUrl, type ManualKit } from '@/lib/manual-publish';
 import { buildExtensionHandoff, postHandoffToExtension } from '@/lib/extension-handoff';
+import { buildDesktopHelperHandoff, downloadDesktopHelperHandoff, sendHandoffToDesktopHelper } from '@/lib/desktop-helper-handoff';
 import { displayFailureReason, isFilterActive, publishFilterQuery, type PublishFilter } from '@/lib/publish-filter';
 import { formatCnDate, platformDisplay } from '@/lib/cn-display';
 import { titleLimitNote } from '@/lib/title-limit';
@@ -186,6 +187,39 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
             message.success('素材已交给浏览器助手。请打开对应平台发布页，再点助手里的「填入当前发布页」。助手不会替你点击发布。');
         } catch (error) {
             message.error(safeErrorText(error, '交给浏览器助手失败，请稍后重试'));
+        }
+    };
+
+    const desktopHandoff = async (task: PublishTask) => {
+        const kit = await loadKit(task);
+        return buildDesktopHelperHandoff({
+            origin: window.location.origin,
+            platform: kit.platform || task.platform,
+            title: kit.title,
+            body: kit.body,
+            hashtags: kit.hashtags,
+            coverUrl: kit.coverImageUrl || kit.coverUrl,
+            images: kit.images,
+            videos: kit.videos,
+            taskId: task.id,
+        });
+    };
+
+    const downloadDesktopHandoff = async (task: PublishTask) => {
+        try {
+            downloadDesktopHelperHandoff(await desktopHandoff(task));
+            message.success('交接包已下载。请在多端燕桌面矩阵助手中导入，核对后由你亲自发布。');
+        } catch (error) {
+            message.error(safeErrorText(error, '下载桌面助手交接包失败，请稍后重试'));
+        }
+    };
+
+    const sendToDesktopHelper = async (task: PublishTask) => {
+        try {
+            const notice = await sendHandoffToDesktopHelper(await desktopHandoff(task));
+            message.success(notice);
+        } catch (error) {
+            message.error(safeErrorText(error, '桌面矩阵助手没有响应，请先在本机启动助手，或改为下载交接包'));
         }
     };
 
@@ -381,6 +415,8 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                         <Button size="small" title="把标题、正文和封面收在一起，你自己到平台粘贴发布" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>发布材料</Button>
                                         {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void sendToHelper(task); }}>一键填入发布页</Button>
+                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadDesktopHandoff(task); }}>下载桌面助手交接包</Button>
+                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void sendToDesktopHelper(task); }}>发送到桌面矩阵助手</Button>
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
                                         <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); void openManualConfirm(task); }}>我已手动发布</Button>
                                     </>

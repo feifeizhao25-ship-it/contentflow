@@ -17,6 +17,7 @@ const PROTECTED_SEGMENTS = new Set([
     'contents',
     'create',
     'dashboard',
+    'desktop-helper',
     'developer',
     'experience-week',
     'extension',
