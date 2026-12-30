@@ -75,7 +75,7 @@ export class TemplatePageReceiverService {
       stored: true,
       published: false,
       duplicate,
-      note: '已存进分发侠后台，未上线、未转发到任何外部平台',
+      note: '已存进多端燕后台，未上线、未转发到任何外部平台',
     };
   }
 

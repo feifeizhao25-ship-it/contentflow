@@ -1,4 +1,4 @@
-"""fix2 UI retest 分发侠: usage: fix2_ui_cf.py cn|gl before|after  (tabs: home/create/materials/review/me)"""
+"""fix2 UI retest 多端燕: usage: fix2_ui_cf.py cn|gl before|after  (tabs: home/create/materials/review/me)"""
 import asyncio, sys, json, urllib.request
 sys.path.insert(0, '/workspace/ui_full_test/run')
 import fw

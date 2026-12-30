@@ -1,4 +1,4 @@
-# 分发侠 权益对齐记录（2026-11-01，X8）
+# 多端燕 权益对齐记录（2026-11-01，X8）
 
 ## 已做
 - 国际站权益表 `runtime/web-int/src/lib/entitlements-int.json` 补齐 `aiTokenQuota`（此前只有平台数/发布条数），并由

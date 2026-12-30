@@ -52,7 +52,7 @@ describe('金标准问答', () => {
     const base = cases.find((x) => x.id === 'cf-g-001')!;
     expect(validateCase({ ...base, sources: [] })).toContain('answer_case_without_sources');
     expect(validateCase({ ...base, sources: [{ title: 't', issuer: 'i', url: 'http://example.com/x', retrieved_at: '2026-10-31' }] })).toContain('source_url_not_https');
-    expect(validateCase({ ...base, sources: [{ title: '本地模板', issuer: '分发侠技能库', url: 'https://example.com/not-read', read: 'local' }] })).toContain('local_source_must_not_carry_url');
+    expect(validateCase({ ...base, sources: [{ title: '本地模板', issuer: '多端燕技能库', url: 'https://example.com/not-read', read: 'local' }] })).toContain('local_source_must_not_carry_url');
     expect(validateCase({ ...base, lang: 'en' }).join()).toContain('lang_mismatch');
     expect(validateCase({ ...base, review_status: '已审核' })).toContain('reviewed_without_reviewer');
   });

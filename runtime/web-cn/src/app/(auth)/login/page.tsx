@@ -12,6 +12,7 @@ import { passwordVisibilityIcon } from '@/components/a11y/password-icon';
 import { SmsCodeInput } from '@/components/auth/SmsCodeInput';
 import { safeErrorText } from '@/lib/api-error';
 import { FilingFooter } from '@/components/layout/FilingFooter';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 
 export default function LoginPage() {
     const [loading, setLoading] = useState(false);
@@ -98,25 +99,9 @@ export default function LoginPage() {
                 }}
             >
                 <div style={{ textAlign: 'center', marginBottom: 32 }}>
-                    <div
-                        style={{
-                            width: 64,
-                            height: 64,
-                            borderRadius: 16,
-                            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 16px',
-                            fontSize: 32,
-                            fontWeight: 'bold',
-                            color: '#fff',
-                        }}
-                    >
-                        分
-                    </div>
+                    <BrandLogo size={64} alt="多端燕" className="mx-auto mb-4 h-16 w-16 rounded-2xl" />
                     <h1 style={{ fontSize: 28, fontWeight: 600, margin: 0 }}>欢迎回来</h1>
-                    <p style={{ color: '#6b7280', marginTop: 8 }}>登录到分发侠平台</p>
+                    <p style={{ color: '#6b7280', marginTop: 8 }}>登录到多端燕平台</p>
                 </div>
 
                 <Tabs

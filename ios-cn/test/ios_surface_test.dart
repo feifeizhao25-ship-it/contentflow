@@ -10,7 +10,7 @@ void main() {
   test('iOS 桌面名称、语言和相册说明写在 Info.plist', () {
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     expect(plist, contains('<key>CFBundleDisplayName</key>'));
-    expect(plist, contains('<string>分发侠</string>'));
+    expect(plist, contains('<string>多端燕</string>'));
     expect(plist, contains('<string>zh-Hans</string>'));
     expect(plist, contains('NSPhotoLibraryUsageDescription'));
     expect(plist, contains('NSCameraUsageDescription'));
@@ -47,7 +47,7 @@ void main() {
   test('页面使用 SafeArea，底部导航不会顶进横条', () {
     final main = File('lib/main.dart').readAsStringSync();
     expect(main, contains('SafeArea('));
-    expect(main, contains("title: '分发侠'"));
+    expect(main, contains("title: '多端燕'"));
     for (final screen in [
       'lib/features/today/today_screen.dart',
       'lib/features/auth/login_screen.dart',
@@ -71,7 +71,7 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('分发侠'), findsOneWidget);
+    expect(find.text('多端燕'), findsOneWidget);
     expect(find.text('欢迎登录'), findsOneWidget);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;

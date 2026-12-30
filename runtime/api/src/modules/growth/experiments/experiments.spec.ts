@@ -47,7 +47,7 @@ describe('外部集成默认关闭', () => {
   });
 
   it('GEO 默认不记录，也不抓取', () => {
-    expect(recordObservation({ week: '2026-W43', platform: 'doubao', surface: 'app', query: '分发侠', cited: false }).stored).toBe(false);
+    expect(recordObservation({ week: '2026-W43', platform: 'doubao', surface: 'app', query: '多端燕', cited: false }).stored).toBe(false);
     expect(() => pullFromProviders()).toThrow('不主动抓取');
   });
 

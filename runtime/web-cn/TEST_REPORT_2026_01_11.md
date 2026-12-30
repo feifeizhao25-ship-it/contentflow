@@ -1,6 +1,6 @@
 > **历史测试记录，不是当前国内版说明。** 下文把未测的 AI 调用写成 OpenRouter、SiliconFlow 和 Fal.ai。现行国内文本路由不走 OpenRouter（`runtime/api/src/modules/ai/market-routing.ts` 对 `cn` / `china` / `zh-cn` 固定 `useOpenRouter: false`），国内配图不走 Fal.ai，创作台「视频生成」为「暂未开放」。正文保留当时的测试结果。
 
-# 分发侠 (ContentFlow) - 项目测试报告
+# 多端燕 (ContentFlow) - 项目测试报告
 
 **测试日期**: 2026-01-11  
 **测试环境**: macOS, Node.js, Next.js 16.1.1  
@@ -354,7 +354,7 @@ Type error: Decorators are not valid here.
 
 ### 总体评价
 
-**分发侠 (ContentFlow)** 项目整体质量优秀，核心功能完整且运行稳定。
+**多端燕 (ContentFlow)** 项目整体质量优秀，核心功能完整且运行稳定。
 
 ### 优点 👍
 
@@ -416,7 +416,7 @@ npm run lint
 
 ## 📞 支持信息
 
-- **项目名称**: 分发侠 (ContentFlow)
+- **项目名称**: 多端燕 (ContentFlow)
 - **版本**: 0.1.0
 - **框架**: Next.js 16.1.1
 - **测试工具**: Playwright 1.57.0

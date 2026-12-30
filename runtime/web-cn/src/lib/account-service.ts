@@ -64,7 +64,7 @@ async function call(method: string, path: string, body: unknown, fetchImpl: Fetc
 
 export function exportFilename(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `分发侠-我的数据-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`;
+  return `多端燕-我的数据-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.json`;
 }
 
 /** 导出请求最长等待。接口挂起时不能让按钮一直转、页面像卡住。 */

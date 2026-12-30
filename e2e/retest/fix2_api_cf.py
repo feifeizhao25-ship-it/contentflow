@@ -1,4 +1,4 @@
-"""fix2 retest for 分发侠: base backend (:4289 cn / :4290 global) vs fix2 backend (:4294 cn / :4295 global)."""
+"""fix2 retest for 多端燕: base backend (:4289 cn / :4290 global) vs fix2 backend (:4294 cn / :4295 global)."""
 import sys, json, re, time, os
 sys.path.insert(0, '/workspace/ui_full_test/run')
 from cfapi import call

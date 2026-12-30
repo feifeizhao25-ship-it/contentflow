@@ -11,6 +11,7 @@ import { isValidChinaMobile, registerWithEmail, registerWithPhone, sendSmsCode }
 import { SmsCodeInput } from '@/components/auth/SmsCodeInput';
 import { safeErrorText } from '@/lib/api-error';
 import { FilingFooter } from '@/components/layout/FilingFooter';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { apiClient } from '@/lib/api-client';
 import { signupProfileBody } from '@/lib/signup-profile';
 import { parseSignupSourceOptions, signupSourceField, SignupSourceOption } from '@/lib/signup-source';
@@ -197,23 +198,7 @@ export default function RegisterPage() {
                 }}
             >
                 <div style={{ textAlign: 'center', marginBottom: 32 }}>
-                    <div
-                        style={{
-                            width: 64,
-                            height: 64,
-                            borderRadius: 16,
-                            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 16px',
-                            fontSize: 32,
-                            fontWeight: 'bold',
-                            color: '#fff',
-                        }}
-                    >
-                        分
-                    </div>
+                    <BrandLogo size={64} alt="多端燕" className="mx-auto mb-4 h-16 w-16 rounded-2xl" />
                     <h1 style={{ fontSize: 28, fontWeight: 600, margin: 0 }}>创建账号</h1>
                     <p style={{ color: '#6b7280', marginTop: 8 }}>开始您的内容分发之旅</p>
                 </div>

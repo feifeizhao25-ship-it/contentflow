@@ -1,7 +1,7 @@
 {
   "name": "fenfaxia-api",
   "version": "1.0.0",
-  "description": "分发侠后端API服务",
+  "description": "多端燕后端API服务",
   "private": true,
   "scripts": {
     "build": "nest build",

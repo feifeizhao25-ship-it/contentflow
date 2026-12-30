@@ -1,4 +1,4 @@
-/* 分发侠网页把发布素材交给助手。只接收标题、正文、话题和素材地址，不读取平台登录态。 */
+/* 多端燕网页把发布素材交给助手。只接收标题、正文、话题和素材地址，不读取平台登录态。 */
 window.addEventListener('message', (event) => {
   if (event.source !== window) return;
   const data = event.data;

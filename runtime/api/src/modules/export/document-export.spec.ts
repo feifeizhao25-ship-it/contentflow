@@ -23,7 +23,7 @@ function runTool(cmd: string, args: string[]): string {
 
 const DRAFT: ExportDraft = {
   title: '发布说明',
-  header: '分发侠',
+  header: '多端燕',
   sections: [
     { level: 1, heading: '核对清单', paragraphs: ['先看广告用语。（再看标识）然后由人工确认。'] },
     { level: 2, heading: '标识', paragraphs: ['AI生成内容标识要留在正文里。'] },
@@ -61,7 +61,7 @@ describe('稿件导出', () => {
       expect(documentXml).toContain('核对清单');
       const headerName = names.match(/word\/header\d*\.xml/)?.[0];
       expect(headerName).toBeTruthy();
-      expect(unzipText(file, headerName as string)).toContain('分发侠');
+      expect(unzipText(file, headerName as string)).toContain('多端燕');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -74,7 +74,7 @@ describe('稿件导出', () => {
     try {
       writeFileSync(file, pdf);
       const text = runTool('pdftotext', ['-layout', file, '-']);
-      expect(text).toContain('分发侠');
+      expect(text).toContain('多端燕');
       expect(text).toContain('发布说明');
       expect(text).toContain('目录');
       expect(text).toContain('核对清单');
@@ -88,7 +88,7 @@ describe('稿件导出', () => {
   it('AI 稿件缺少显式标识时不导出', async () => {
     const unlabeled: ExportDraft = {
       title: '发布说明',
-      header: '分发侠',
+      header: '多端燕',
       aiGenerated: true,
       sections: [{ level: 1, heading: '核对清单', paragraphs: ['先看用语，然后由人工确认。'] }],
     };

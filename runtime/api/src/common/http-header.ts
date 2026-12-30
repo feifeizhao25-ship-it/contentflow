@@ -1,7 +1,7 @@
 /**
  * HTTP 请求头只能是 Latin-1（ByteString）。把非 ASCII 的值直接放进 fetch 的 headers 会抛
  * "Cannot convert argument to a ByteString"，国际版的全部 AI 生成曾因此 100% 失败
- * （`X-Title: '分发侠'`）。
+ * （`X-Title: '多端燕'`）。
  */
 
 /** 去掉控制字符与非 ASCII，保证可以安全放进请求头；全被去掉时返回 fallback。 */

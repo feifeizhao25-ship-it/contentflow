@@ -4,6 +4,7 @@ import registry from '@/lib/entitlements.json';
 import { buildFallbackPlans, comingSoonEntitlements, type EntitlementsRegistry, type TierId } from '@/lib/entitlements';
 import { HomePlanCards } from '@/components/home/HomePlanCards';
 import { FilingFooter } from '@/components/layout/FilingFooter';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 
 export default async function Home() {
   // 已登录（有 ff_token）时，首页不再显示「登录 / 免费注册」，而是「进入工作台」。
@@ -25,7 +26,7 @@ export default async function Home() {
     <div className="min-h-screen bg-[#f7f8fc] text-slate-950">
       <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="flex items-center gap-2 font-black"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white">分</span><span className="text-lg">分发侠</span></Link>
+          <Link href="/" className="flex items-center gap-2 font-black"><BrandLogo size={36} className="h-9 w-9 rounded-xl" /><span className="text-lg">多端燕</span></Link>
           <nav className="hidden items-center gap-7 text-sm text-slate-600 md:flex"><Link href="#capabilities" className="hover:text-indigo-600">核心能力</Link><Link href="#workflow" className="hover:text-indigo-600">发布流程</Link><Link href="#plans" className="hover:text-indigo-600">会员方案</Link></nav>
           <div className="flex items-center gap-2">{signedIn ? <Link href="/studio" className="whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-indigo-500">进入工作台</Link> : <><Link href="/login" className="whitespace-nowrap px-2 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-600">登录</Link><Link href="/register" className="whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-indigo-500">免费注册</Link></>}</div>
         </div>
@@ -43,7 +44,7 @@ export default async function Home() {
         <section className="bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-16 text-white"><div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 md:flex-row md:items-center"><div><h2 className="text-3xl font-black">今天先减少一次重复发布。</h2><p className="mt-2 text-indigo-100">免费体验基础内容创建与发布检查，按需升级团队协作。</p></div><Link href={signedIn ? '/studio' : '/register'} className="rounded-xl bg-white px-6 py-3 font-black text-indigo-700">{signedIn ? '进入工作台' : '免费注册'}</Link></div></section>
       </main>
 
-      <div className="bg-slate-950 px-4 py-10 text-sm text-slate-400"><div className="mx-auto flex max-w-6xl flex-col justify-between gap-5 sm:flex-row"><div><p className="font-black text-white">分发侠</p><p className="mt-1">AI 驱动、人工可控的全渠道内容工作台</p></div><div className="flex gap-5">{signedIn ? <Link href="/studio" className="hover:text-white">进入工作台</Link> : <><Link href="/login" className="hover:text-white">登录</Link><Link href="/register" className="hover:text-white">注册</Link></>}</div></div></div>
+      <div className="bg-slate-950 px-4 py-10 text-sm text-slate-400"><div className="mx-auto flex max-w-6xl flex-col justify-between gap-5 sm:flex-row"><div><p className="font-black text-white">多端燕</p><p className="mt-1">AI 驱动、人工可控的全渠道内容工作台</p></div><div className="flex gap-5">{signedIn ? <Link href="/studio" className="hover:text-white">进入工作台</Link> : <><Link href="/login" className="hover:text-white">登录</Link><Link href="/register" className="hover:text-white">注册</Link></>}</div></div></div>
       <div className="mx-auto max-w-6xl px-4 pb-8"><FilingFooter /></div>
     </div>
   );

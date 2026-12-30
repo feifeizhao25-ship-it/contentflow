@@ -111,13 +111,13 @@ def test_daily_run_does_not_automate_tier_b(tmp_path, clock):
 def test_signed_package_expires_and_records_url(tmp_path, clock):
     store = Store(tmp_path / "state.db")
     svc = PackageService(store, "p" * 40, "pkg.example.cn", clock)
-    record = svc.create("fenfaxia", "xiaohongshu", "分发侠", "标题", "正文", ["规则"], [{"kind": "image", "url": "https://cdn.example.cn/a.png"}])
+    record = svc.create("fenfaxia", "xiaohongshu", "多端燕", "标题", "正文", ["规则"], [{"kind": "image", "url": "https://cdn.example.cn/a.png"}])
     exp, sig = record["exp"], record["sig"]
     status, page = svc.render(record["id"], exp, sig)
     assert status == 200
     assert "复制正文" in page
     assert "【本内容由 AI 生成】" in page
-    assert "分发侠" in page
+    assert "多端燕" in page
     code, payload = svc.mark_published(record["id"], exp, sig, "https://www.xiaohongshu.com/explore/1")
     assert code == 200 and payload["ok"]
     saved = store.get("metric", record["id"])

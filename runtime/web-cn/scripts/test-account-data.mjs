@@ -37,7 +37,7 @@ await check('导出：走本人的导出接口，返回可保存的 JSON 文本�
   }, new Date(2026, 8, 29));
   assert.equal(calls[0].url, '/api/v1/users/me/export');
   assert.equal(calls[0].init.method, 'GET');
-  assert.equal(filename, '分发侠-我的数据-20260929.json');
+  assert.equal(filename, '多端燕-我的数据-20260929.json');
   assert.equal(JSON.parse(text).account.email, 'a@example.com');
 });
 
@@ -108,7 +108,7 @@ await check('保存失败会抛出，页面据此提示失败，而不是假装�
 });
 
 await check('文件名按日期生成', () => {
-  assert.equal(exportFilename(new Date(2026, 0, 5)), '分发侠-我的数据-20260105.json');
+  assert.equal(exportFilename(new Date(2026, 0, 5)), '多端燕-我的数据-20260105.json');
 });
 
 await check('导出：断网立即提示「导出失败，请稍后重试」', async () => {

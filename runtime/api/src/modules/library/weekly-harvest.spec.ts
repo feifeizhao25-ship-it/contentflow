@@ -88,7 +88,7 @@ describe('weekly knowledge harvest', () => {
     expect(pdf.url).toContain('1001A_Influencer%20Guide_508.pdf');
 
     const blob = treeText(out);
-    expect(blob).toContain('# 分发侠周知识候选差异');
+    expect(blob).toContain('# 多端燕周知识候选差异');
     expect(blob).toContain('## Disclosure references');
     expect(blob).toContain('## 国内现行官方文书');
     expect(blob).not.toMatch(/disclosures-101-social-media-influencers|activity-community-rules|douyin\.com|xiaohongshu\.com|mp\.weixin\.qq\.com|weixin\.qq\.com/);

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'crypto';
 
 /**
- * 分发侠自有渠道「模板页」的发布接收口：运营中枢 ops/airui_ops/publish.py 的
+ * 多端燕自有渠道「模板页」的发布接收口：运营中枢 ops/airui_ops/publish.py 的
  * fenfaxia_template_pages 渠道会 POST 到 {fenfaxia.api_base}/growth/publish/template-page。
  *
  * 这里只做判断，不碰数据库，也没有任何外呼。收到的内容只存进库，不上线、不转发到任何平台。

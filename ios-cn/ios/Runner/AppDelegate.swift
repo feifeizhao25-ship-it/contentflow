@@ -3,7 +3,7 @@ import Flutter
 import Speech
 import UIKit
 
-/// On-device speech for 分发侠. The mic and the speaker stay on the phone;
+/// On-device speech for 多端燕. The mic and the speaker stay on the phone;
 /// nothing is sent to a speech vendor from this app.
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterStreamHandler, AVSpeechSynthesizerDelegate, FlutterImplicitEngineDelegate {

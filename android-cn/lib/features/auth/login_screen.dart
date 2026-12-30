@@ -251,7 +251,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              '分发侠',
+                              '多端燕',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: wide ? 18 : 14,

@@ -76,7 +76,7 @@ test('设备上的登录、热点和发布日期', async ({ page }, info) => {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText('欢迎回来').first()).toBeVisible();
   const login = await shoot(page, info.project.name, 'login');
-  expect(login.text).toContain('分发侠');
+  expect(login.text).toContain('多端燕');
 
   await page.goto('/hot', { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(/12\.8万/).first()).toBeVisible();

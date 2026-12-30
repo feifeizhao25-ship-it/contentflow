@@ -94,7 +94,7 @@ export default function AnalyticsPage() {
             <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
                     <h1 className="text-2xl font-black">数据分析</h1>
-                    <p className="mt-1 text-sm leading-6 text-zinc-500">只统计分发侠里的自有数据：发布任务、内容与 AI 生成记录。时间按北京时间计算。</p>
+                    <p className="mt-1 text-sm leading-6 text-zinc-500">只统计多端燕里的自有数据：发布任务、内容与 AI 生成记录。时间按北京时间计算。</p>
                 </div>
                 <div className="flex min-w-0 flex-col gap-2 sm:items-end">
                     <Segmented

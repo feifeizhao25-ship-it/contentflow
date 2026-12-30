@@ -15,10 +15,10 @@ export default function ExtensionGuidePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-      <h1 className="text-2xl font-black">分发侠一键填单浏览器助手</h1>
+      <h1 className="text-2xl font-black">多端燕一键填单浏览器助手</h1>
       <p className="text-sm text-zinc-600">适用于谷歌浏览器、微软 Edge 和 360 极速浏览器。助手只在你已登录的发布页填入标题、正文、话题，并协助上传封面、配图和视频。最终发布由你亲自点击，不会代发，也不会读取密码或平台登录信息。</p>
       {error ? <p className="text-sm text-amber-800">{error}</p> : null}
-      <Button type="primary" onClick={() => void apiClient.download('/extension/package.zip', '分发侠填单助手.zip')}>一键下载扩展压缩包</Button>
+      <Button type="primary" onClick={() => void apiClient.download('/extension/package.zip', '多端燕填单助手.zip')}>一键下载扩展压缩包</Button>
       <p className="text-sm">适用浏览器：{(guide?.browsers ?? ['谷歌浏览器', '微软 Edge', '360 极速浏览器']).join('、')}</p>
       <ol className="list-decimal space-y-2 pl-5 text-sm">
         {(guide?.steps ?? []).map((step) => <li key={step}>{step}</li>)}

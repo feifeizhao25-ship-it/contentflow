@@ -1,5 +1,5 @@
 /**
- * 持续改进（分发侠 / TypeScript 版，与 Python 三个产品里的 golden / stale / radar_stage / monthly_report 同一套口径）。
+ * 持续改进（多端燕 / TypeScript 版，与 Python 三个产品里的 golden / stale / radar_stage / monthly_report 同一套口径）。
  *
  * 四件事，全部默认关闭（SIL_ENABLED=0 时 runContinuousIfEnabled 什么都不做）：
  *  1 金标准问答（golden）：每个技能 / 规则 / 知识条目都有带出处的题，离线确定性打分，只产出报告和待办，不是发布闸；
@@ -399,7 +399,7 @@ export interface MonthlyInputs {
 }
 
 export function renderMonthlyMd(m: MonthlyInputs): string {
-  const L: string[] = [`# 分发侠 持续改进月报 ${m.month}`, '', '> 所有新增内容均为“待审核”，没有任何专家签字；本报告不代表任何内容已被批准。', ''];
+  const L: string[] = [`# 多端燕 持续改进月报 ${m.month}`, '', '> 所有新增内容均为“待审核”，没有任何专家签字；本报告不代表任何内容已被批准。', ''];
   L.push('## 1 本月变更（来自变更日志）', '');
   L.push(...(m.changes.length ? m.changes.map((c) => `- ${c.t} ${c.id} → ${c.to}${c.target ? `（${c.target}）` : ''}`) : ['- 本月没有变更']), '');
   L.push('## 2 金标准问答分数', '');

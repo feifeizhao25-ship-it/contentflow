@@ -1,6 +1,6 @@
 # 艾瑞见时运营中枢
 
-这是 OpenClaw 在一台常驻服务器上跑的运营程序，同时服务顺时、见己、分发侠。它不引用任何产品代码。产品需要数据时走 HTTP。以后可以把整个 `ops/` 目录拆成独立仓库。
+这是 OpenClaw 在一台常驻服务器上跑的运营程序，同时服务顺时、见己、多端燕。它不引用任何产品代码。产品需要数据时走 HTTP。以后可以把整个 `ops/` 目录拆成独立仓库。
 
 人只在企业微信里点同意或拒绝。群机器人只发通知，不能当作审批。
 
@@ -32,7 +32,7 @@ install -m 600 /dev/null /etc/airui-growth/secrets.env
 
 每一行是 `变量名=值`。下面只列变量名，不要把真实值写进仓库、日志或聊天记录。
 
-OpenClaw 主机（与分发侠产品服务器的密钥分开）：
+OpenClaw 主机（与多端燕产品服务器的密钥分开）：
 
 - 审批：`WECOM_SECRET`、`WECOM_TOKEN`、`WECOM_AES_KEY`
 - 通知：`WECOM_WEBHOOK_KEY`
@@ -44,7 +44,7 @@ OpenClaw 主机（与分发侠产品服务器的密钥分开）：
 
 `FAL_KEY`、`FAL_API_KEY`、`OPENROUTER_API_KEY` 以及任何 `FAL_` / `OPENROUTER` 变量会被忽略，不参与调用。
 
-分发侠产品服务器另用一套名字：`FENFAXIA_DEEPSEEK_API_KEY`、`FENFAXIA_DASHSCOPE_API_KEY`、`FENFAXIA_ARK_API_KEY`、`FENFAXIA_KLING_ACCESS_KEY`、`FENFAXIA_KLING_SECRET_KEY`。旧的 `DEEPSEEK_API_KEY`、`QWEN_API_KEY`、`DASHSCOPE_API_KEY` 仍可作为别名。国际版（`MARKET_REGION` 不是国内）仍可使用原来的境外图片通道；国内版会清空那把密钥。
+多端燕产品服务器另用一套名字：`FENFAXIA_DEEPSEEK_API_KEY`、`FENFAXIA_DASHSCOPE_API_KEY`、`FENFAXIA_ARK_API_KEY`、`FENFAXIA_KLING_ACCESS_KEY`、`FENFAXIA_KLING_SECRET_KEY`。旧的 `DEEPSEEK_API_KEY`、`QWEN_API_KEY`、`DASHSCOPE_API_KEY` 仍可作为别名。国际版（`MARKET_REGION` 不是国内）仍可使用原来的境外图片通道；国内版会清空那把密钥。
 
 ## 命令
 
@@ -79,7 +79,7 @@ ops ... serve --host 127.0.0.1 --port 8080
 
 ## 发布档位
 
-- A 档可以自动发：官网 / SEO、分发侠模板页、百度普通收录、已订阅用户的站内卡片 / 推送 / 邮件。产品接口还没接上的通道会打上 stub，即使 HTTP 返回 200 也不算已发布。
+- A 档可以自动发：官网 / SEO、多端燕模板页、百度普通收录、已订阅用户的站内卡片 / 推送 / 邮件。产品接口还没接上的通道会打上 stub，即使 HTTP 返回 200 也不算已发布。
 - B 档只生成手机发布包：小红书、公众号、视频号、知乎、抖音、B 站。程序不登录、不代发。人复制正文、下载素材、自己发出去，再点「已发布」并交回链接。
 - C 档是见己。四道门（法务签署、年龄门槛、心理审核签署、重新同意）全部为真之前，禁止任何发布。
 
@@ -95,9 +95,9 @@ ops ... serve --host 127.0.0.1 --port 8080
 
 - 企业微信自建应用的 corpid、agentid、secret、回调 token、EncodingAESKey，以及审批模板 ID（`WECOM_TPL_CONTENT`、`WECOM_TPL_BUSINESS`、`WECOM_TPL_COMPLIANCE`、`WECOM_TPL_PROMOTION`、`WECOM_TPL_SWITCH`、`WECOM_TPL_INCIDENT`）和模板里的控件 ID
 - 群机器人 webhook key（只做通知）
-- DeepSeek、百炼、方舟三把 OpenClaw 密钥，以及分发侠产品服务器上的 `FENFAXIA_*` 密钥
+- DeepSeek、百炼、方舟三把 OpenClaw 密钥，以及多端燕产品服务器上的 `FENFAXIA_*` 密钥
 - `PKG_PREVIEW_SIGNING_KEY`、`BAIDU_PUSH_TOKEN`
-- 顺时、分发侠给 OpenClaw 的管理令牌，以及各产品真实的 HTTP 基址
+- 顺时、多端燕给 OpenClaw 的管理令牌，以及各产品真实的 HTTP 基址
 
 ## 这次没有在真实环境核对的部分
 
@@ -107,7 +107,7 @@ ops ... serve --host 127.0.0.1 --port 8080
 - 文档 12 的营销名 `qwen-image` 与官方现行 ID `qwen-image-2.0` 不一致，调用使用官方 ID，可用配置覆盖。
 - DeepSeek 定价页与文档 12 的数字不一致。产品侧价目仍按已经锁定的高峰价；运营中枢按文档 12 的基准价，高峰加倍。
 - 豆包、Seedance、可灵、万相、CosyVoice 的备案号，以及 CosyVoice 预置音色 ID。音色 ID 为空时不合成语音。
-- 顺时 / 分发侠的站内卡片、订阅推送、小程序订阅消息、邮件、企微社群广播接口。代码里是 stub，返回 200 也不会记成已发布。
+- 顺时 / 多端燕的站内卡片、订阅推送、小程序订阅消息、邮件、企微社群广播接口。代码里是 stub，返回 200 也不会记成已发布。
 - 企业微信审批模板的控件 ID 需要在管理后台建好模板后回填。
 - DeepSeek 高峰价是否因法定节假日减免。这里没有假日表，工作日时段一律按高峰计。
 - 国际版的 FAL / OpenRouter 路径保留给非国内市场。国内版不会走它们。
