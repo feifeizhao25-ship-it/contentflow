@@ -1,4 +1,6 @@
 # Signed media (C2PA) produced at runtime — never commit generated files.
 generated-media/
+persisted-images/
+persisted-videos/
 # 知识持续改进的运行状态与待审核队列（运行时生成）
 knowledge-refresh/state/

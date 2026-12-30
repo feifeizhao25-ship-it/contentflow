@@ -89,7 +89,7 @@ check('首页只有一个页脚，七个公开页都能看到六个备案位', (
   ];
   for (const rel of direct) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.equal((src.match(/<FilingFooter\s*\/>/g) || []).length, 1, rel);
+    assert.equal((src.match(/<FilingFooter[\s/>]/g) || []).length, 1, rel);
   }
   const pricing = fs.readFileSync(path.join(ROOT, 'src/app/(main)/pricing/page.tsx'), 'utf8');
   assert.doesNotMatch(pricing, /FilingFooter/);

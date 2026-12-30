@@ -116,6 +116,8 @@ services:
       VIDEO_STORE_DIR: ${VIDEO_STORE_DIR:-/app/data/persisted-videos}
       VIDEO_PUBLIC_BASE_URL: ${VIDEO_PUBLIC_BASE_URL:-}
       MEDIA_PUBLIC_BASE_URL: ${MEDIA_PUBLIC_BASE_URL:-https://${CN_DOMAIN}}
+      IMAGE_STORE_DIR: ${IMAGE_STORE_DIR:-/app/data/generated-media}
+      MEDIA_STORE_DIR: ${MEDIA_STORE_DIR:-/app/data/generated-media}
       VIDEO_MAX_BYTES: ${VIDEO_MAX_BYTES:-}
       VIDEO_DOWNLOAD_TIMEOUT_MS: ${VIDEO_DOWNLOAD_TIMEOUT_MS:-}
       MINIMAX_API_BASE: ${MINIMAX_API_BASE:-}

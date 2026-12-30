@@ -1,7 +1,10 @@
-import { createHmac, createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fetchRemoteMedia, RemoteMediaError, sniffMediaType } from '../../common/provenance/remote-media';
+import { loadOssConfig, uploadObjectToOss, type OssConfig } from '../../common/object-persist';
+
+export { loadOssConfig, signOssPut, type OssConfig } from '../../common/object-persist';
 
 export const VIDEO_MEDIA_PATH = '/api/v1/video/media';
 export const VIDEO_FILE_RE = /^([a-f0-9]{32})\.mp4$/;
@@ -14,15 +17,6 @@ export interface VideoPersistConfig {
   maxBytes: number;
   timeoutMs: number;
   oss: OssConfig | null;
-}
-
-export interface OssConfig {
-  accessKeyId: string;
-  accessKeySecret: string;
-  bucket: string;
-  endpoint: string;
-  publicBase: string;
-  prefix: string;
 }
 
 export interface PersistedVideo {
@@ -50,27 +44,6 @@ function trim(value: string | undefined): string {
 function positiveInt(raw: string | undefined, fallback: number): number {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
-}
-
-function ossEndpoint(env: Record<string, string | undefined>): string {
-  const explicit = trim(env.ALIYUN_OSS_ENDPOINT).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-  if (explicit) return explicit;
-  const region = trim(env.ALIYUN_OSS_REGION).replace(/^https?:\/\//i, '');
-  if (!region) return '';
-  if (region.includes('.')) return region.replace(/\/+$/, '');
-  const host = region.startsWith('oss-') ? region : `oss-${region}`;
-  return `${host}.aliyuncs.com`;
-}
-
-export function loadOssConfig(env: Record<string, string | undefined> = process.env): OssConfig | null {
-  const accessKeyId = trim(env.ALIYUN_OSS_ACCESS_KEY_ID);
-  const accessKeySecret = trim(env.ALIYUN_OSS_ACCESS_KEY_SECRET);
-  const bucket = trim(env.ALIYUN_OSS_BUCKET);
-  const endpoint = ossEndpoint(env);
-  if (!accessKeyId || !accessKeySecret || !bucket || !endpoint) return null;
-  const publicBase = (trim(env.ALIYUN_OSS_PUBLIC_BASE_URL) || trim(env.ALIYUN_OSS_PUBLIC_BASE)).replace(/\/+$/, '') || `https://${bucket}.${endpoint}`;
-  const prefix = trim(env.ALIYUN_OSS_PREFIX).replace(/^\/+|\/+$/g, '') || 'videos';
-  return { accessKeyId, accessKeySecret, bucket, endpoint, publicBase, prefix };
 }
 
 export function loadVideoPersistConfig(env: Record<string, string | undefined> = process.env): VideoPersistConfig {
@@ -161,27 +134,6 @@ export class VideoFileStore {
   }
 }
 
-function rfc1123(date: Date): string {
-  return date.toUTCString();
-}
-
-/** Aliyun OSS V1 signature for PutObject. Exported for unit tests; never log the secret or the signed string. */
-export function signOssPut(opts: {
-  secret: string;
-  bucket: string;
-  objectKey: string;
-  contentType: string;
-  contentMd5: string;
-  date: string;
-  acl?: string;
-}): string {
-  const acl = opts.acl ?? 'public-read';
-  const canonicalHeaders = `x-oss-object-acl:${acl}\n`;
-  const resource = `/${opts.bucket}/${opts.objectKey}`;
-  const stringToSign = `PUT\n${opts.contentMd5}\n${opts.contentType}\n${opts.date}\n${canonicalHeaders}${resource}`;
-  return createHmac('sha1', opts.secret).update(stringToSign).digest('base64');
-}
-
 export async function uploadVideoToOss(
   buffer: Buffer,
   mimeType: string,
@@ -189,32 +141,7 @@ export async function uploadVideoToOss(
   opts: PersistVideoOptions = {},
 ): Promise<string> {
   const objectKey = `${oss.prefix}/${randomBytes(16).toString('hex')}.mp4`;
-  const date = rfc1123(opts.now ? opts.now() : new Date());
-  const contentMd5 = createHash('md5').update(buffer).digest('base64');
-  const signature = signOssPut({
-    secret: oss.accessKeySecret,
-    bucket: oss.bucket,
-    objectKey,
-    contentType: mimeType,
-    contentMd5,
-    date,
-  });
-  const url = `https://${oss.bucket}.${oss.endpoint}/${objectKey}`;
-  const fetchImpl = opts.fetchImpl ?? fetch;
-  const res = await fetchImpl(url, {
-    method: 'PUT',
-    headers: {
-      Date: date,
-      'Content-Type': mimeType,
-      'Content-MD5': contentMd5,
-      'Content-Length': String(buffer.length),
-      'x-oss-object-acl': 'public-read',
-      Authorization: `OSS ${oss.accessKeyId}:${signature}`,
-    },
-    body: new Uint8Array(buffer),
-  });
-  if (!res.ok) throw new Error(`oss upload failed (${res.status})`);
-  return `${oss.publicBase}/${objectKey}`;
+  return uploadObjectToOss(buffer, mimeType, oss, objectKey, opts);
 }
 
 async function downloadProviderVideo(url: string, cfg: VideoPersistConfig, opts: PersistVideoOptions): Promise<{ buffer: Buffer; mimeType: string }> {

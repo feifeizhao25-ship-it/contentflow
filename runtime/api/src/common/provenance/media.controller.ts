@@ -36,7 +36,8 @@ export class MediaController {
     const access = await mediaFileAccess(this.prisma, principal.tenantId, file, 'ai');
     if (access === 'forbidden') throw new ForbiddenException('无权访问该素材');
     if (access !== 'ok') throw new NotFoundException();
-    const media = await this.provenance.mediaStore().get(file);
+    const { readPersistedImage } = await import('../object-persist');
+    const media = (await readPersistedImage(file)) || (await this.provenance.mediaStore().get(file));
     if (!media) throw new NotFoundException();
     res.setHeader('Content-Type', media.mimeType);
     res.setHeader('Content-Length', String(media.buffer.length));

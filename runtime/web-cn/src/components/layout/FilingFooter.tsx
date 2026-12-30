@@ -11,7 +11,17 @@ function PsbFilingIcon() {
   );
 }
 
-function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefined; kind: 'icp' | 'psb' | 'text' }) {
+function FilingSlot({
+  label,
+  raw,
+  kind,
+  linkClass,
+}: {
+  label: string;
+  raw: string | undefined;
+  kind: 'icp' | 'psb' | 'text';
+  linkClass: string;
+}) {
   const number = configuredFilingNumber(raw);
   if (!number) return null;
   const text = `${label} ${number}`;
@@ -19,7 +29,7 @@ function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefin
     return (
       <span>
         {' · '}
-        <a href={ICP_FILING_URL} target="_blank" rel="noopener noreferrer" className="hover:text-zinc-800">{text}</a>
+        <a href={ICP_FILING_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>{text}</a>
       </span>
     );
   }
@@ -27,7 +37,7 @@ function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefin
     return (
       <span>
         {' · '}
-        <a href={psbFilingHref(number, process.env.NEXT_PUBLIC_MPS_FILING_CODE)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-zinc-800">
+        <a href={psbFilingHref(number, process.env.NEXT_PUBLIC_MPS_FILING_CODE)} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${linkClass}`}>
           <PsbFilingIcon />
           {text}
         </a>
@@ -38,7 +48,11 @@ function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefin
 }
 
 /** 六个备案位。没配置或值为「待填入」时隐藏该槽位，不写假编号，也不展示占位文字。 */
-export function FilingFooter() {
+export function FilingFooter({ tone = 'default' }: { tone?: 'default' | 'onDark' }) {
+  const onDark = tone === 'onDark';
+  const linkClass = onDark
+    ? 'text-slate-50 underline decoration-white/60 underline-offset-4 transition-colors hover:text-white hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+    : 'hover:text-zinc-800';
   const icp = process.env.NEXT_PUBLIC_ICP_FILING;
   const psb = configuredPsbFilingNumber(process.env.NEXT_PUBLIC_MPS_FILING, process.env.NEXT_PUBLIC_PSB_FILING) ?? undefined;
   const slots = [
@@ -50,18 +64,18 @@ export function FilingFooter() {
     ['已备案大模型清单', process.env.NEXT_PUBLIC_MODEL_FILING_LIST, 'text'],
   ] as const;
   return (
-    <footer className="mt-8 border-t border-zinc-200 px-1 py-4 text-sm text-zinc-500">
-      <Link href="/terms" className="hover:text-zinc-800">用户协议</Link>
+    <footer className={onDark ? 'mt-8 border-t border-white/35 px-1 py-4 text-sm text-slate-50' : 'mt-8 border-t border-zinc-200 px-1 py-4 text-sm text-zinc-500'}>
+      <Link href="/terms" className={linkClass}>用户协议</Link>
       <span aria-hidden> · </span>
-      <Link href="/privacy" className="hover:text-zinc-800">隐私政策</Link>
+      <Link href="/privacy" className={linkClass}>隐私政策</Link>
       <span aria-hidden> · </span>
-      <Link href="/help" className="hover:text-zinc-800">帮助</Link>
+      <Link href="/help" className={linkClass}>帮助</Link>
       <span aria-hidden> · </span>
-      <Link href="/report" className="hover:text-zinc-800">举报投诉</Link>
+      <Link href="/report" className={linkClass}>举报投诉</Link>
       <span aria-hidden> · </span>
-      <Link href="/accounts" className="hover:text-zinc-800">撤销平台授权</Link>
+      <Link href="/accounts" className={linkClass}>撤销平台授权</Link>
       {slots.map(([label, raw, kind]) => (
-        <FilingSlot key={label} label={label} raw={raw} kind={kind} />
+        <FilingSlot key={label} label={label} raw={raw} kind={kind} linkClass={linkClass} />
       ))}
     </footer>
   );

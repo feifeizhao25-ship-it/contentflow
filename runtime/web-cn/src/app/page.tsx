@@ -6,6 +6,14 @@ import { HomePlanCards } from '@/components/home/HomePlanCards';
 import { FilingFooter } from '@/components/layout/FilingFooter';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 
+const HERO_STEPS = ['检查平台规则与敏感表达', '确认引用来源和采集日期', '逐平台预览标题、封面与正文', '批准后进入排期队列'];
+const HERO_PLATFORMS = [
+  ['小红书', '3:4 封面'],
+  ['抖音', '9:16 口播'],
+  ['公众号', '头图正文'],
+  ['B站', '16:9 封面'],
+];
+
 export default async function Home() {
   // 已登录（有 ff_token）时，首页不再显示「登录 / 免费注册」，而是「进入工作台」。
   const signedIn = Boolean((await cookies()).get('ff_token')?.value);
@@ -25,7 +33,7 @@ export default async function Home() {
   return (
     <div className="min-h-screen bg-[#f7f8fc] text-slate-950">
       <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2 font-black"><BrandLogo size={36} className="h-9 w-9 rounded-xl" /><span className="text-lg">多端燕</span></Link>
           <nav className="hidden items-center gap-7 text-sm text-slate-600 md:flex"><Link href="#capabilities" className="hover:text-indigo-600">核心能力</Link><Link href="#workflow" className="hover:text-indigo-600">发布流程</Link><Link href="#plans" className="hover:text-indigo-600">会员方案</Link></nav>
           <div className="flex items-center gap-2">{signedIn ? <Link href="/studio" className="whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-indigo-500">进入工作台</Link> : <><Link href="/login" className="whitespace-nowrap px-2 py-2 text-sm font-semibold text-slate-600 hover:text-indigo-600">登录</Link><Link href="/register" className="whitespace-nowrap rounded-xl bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white hover:bg-indigo-500">免费注册</Link></>}</div>
@@ -33,7 +41,61 @@ export default async function Home() {
       </header>
 
       <main>
-        <section className="relative overflow-hidden px-4 pb-20 pt-16 sm:pt-24"><div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_18%,rgba(99,102,241,.18),transparent_32%),radial-gradient(circle_at_18%_70%,rgba(168,85,247,.12),transparent_32%)]" /><div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.08fr_.92fr]"><div><p className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700">面向中国内容团队的 AI 发布工作台</p><h1 className="mt-6 text-3xl font-black leading-tight [text-wrap:balance] sm:text-5xl lg:text-6xl">内容只做一次，<br /><span className="text-indigo-600">每个平台都认真对待。</span></h1><p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">从选题、创作、平台适配到审核、排期和复盘，把重复劳动交给系统，把品牌判断留给人。</p><div className="mt-8 flex flex-col gap-3 sm:flex-row">{signedIn ? <Link href="/studio" className="rounded-xl bg-indigo-600 px-6 py-3 text-center font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-500">进入工作台</Link> : <><Link href="/register" className="rounded-xl bg-indigo-600 px-6 py-3 text-center font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-500">免费建立第一个工作区</Link><Link href="/login" className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-center font-bold text-slate-700 hover:border-indigo-300">已有账号，直接登录</Link></>}</div><p className="mt-4 text-sm text-slate-500">发布前人工确认 · 无真实数据不做确定归因 · 不承诺流量或收益结果</p></div><div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl shadow-indigo-100"><div className="flex items-center justify-between border-b border-slate-100 pb-4"><div><p className="text-sm text-slate-500">工作流程示例</p><p className="mt-1 text-xl font-black">先处理最重要的一件事</p></div><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">待人工确认</span></div><div className="mt-5 space-y-3">{['检查平台规则与敏感表达', '确认引用来源和采集日期', '逐平台预览标题、封面与正文', '批准后进入排期队列'].map((item, index) => <div key={item} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-black text-indigo-700">{index + 1}</span><span className="text-sm font-medium text-slate-700">{item}</span></div>)}</div></div></div></section>
+        <section className="relative overflow-hidden px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 xl:pb-24 xl:pt-20">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_16%,rgba(99,102,241,.18),transparent_34%),radial-gradient(circle_at_12%_78%,rgba(168,85,247,.12),transparent_32%)]" />
+          <div className="relative mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-2 lg:gap-10 xl:gap-12">
+            <div className="min-w-0">
+              <p className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700">面向中国内容团队的 AI 发布工作台</p>
+              <h1 className="mt-5 text-3xl font-black leading-tight [text-wrap:balance] sm:text-5xl xl:text-[3.4rem]">内容只做一次，<br /><span className="text-indigo-600">每个平台都认真对待。</span></h1>
+              <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600">从选题、创作、平台适配到审核、排期和复盘，把重复劳动交给系统，把品牌判断留给人。</p>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                {signedIn ? (
+                  <Link href="/studio" className="rounded-xl bg-indigo-600 px-6 py-3 text-center font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-500">进入工作台</Link>
+                ) : (
+                  <>
+                    <Link href="/register" className="rounded-xl bg-indigo-600 px-6 py-3 text-center font-bold text-white shadow-lg shadow-indigo-200 hover:bg-indigo-500">免费建立第一个工作区</Link>
+                    <Link href="/login" className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-center font-bold text-slate-700 hover:border-indigo-300">已有账号，直接登录</Link>
+                  </>
+                )}
+              </div>
+              <p className="mt-4 text-sm text-slate-500">发布前人工确认 · 无真实数据不做确定归因 · 不承诺流量或收益结果</p>
+            </div>
+
+            <div className="min-w-0 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl shadow-indigo-100 sm:p-6">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <p className="text-sm text-slate-500">工作流程示例</p>
+                  <p className="mt-1 text-xl font-black">先处理最重要的一件事</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">待人工确认</span>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {HERO_PLATFORMS.map(([name, hint]) => (
+                  <div key={name} className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2">
+                    <p className="text-sm font-black text-indigo-800">{name}</p>
+                    <p className="mt-0.5 text-xs text-indigo-600">{hint}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 space-y-2.5">
+                {HERO_STEPS.map((item, index) => (
+                  <div key={item} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-black text-indigo-700">{index + 1}</span>
+                    <span className="text-sm font-medium text-slate-700">{item}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                {[['选题', '今日待办'], ['审核', '人工确认'], ['排期', '多平台队列']].map(([title, hint]) => (
+                  <div key={title} className="rounded-xl bg-slate-950 px-2 py-3 text-white">
+                    <p className="text-sm font-black">{title}</p>
+                    <p className="mt-1 text-[11px] text-slate-300">{hint}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
 
         <section id="capabilities" className="border-y border-slate-200 bg-white px-4 py-20"><div className="mx-auto max-w-6xl"><p className="text-sm font-black tracking-widest text-indigo-600">核心能力</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">不是堆功能，而是打通可控的发布闭环</h2><div className="mt-10 grid gap-5 md:grid-cols-2">{capabilities.map(([title, body], index) => <article key={title} className="rounded-2xl border border-slate-200 p-6"><span className="text-sm font-black text-indigo-600">0{index + 1}</span><h3 className="mt-3 text-xl font-black">{title}</h3><p className="mt-3 leading-7 text-slate-600">{body}</p></article>)}</div><p className="mt-6 text-xs text-slate-500">标「即将上线」的权益暂未开通，开通前不影响当前价格。</p></div></section>
 
