@@ -116,6 +116,14 @@ describe('支付回调（HTTP 层）', () => {
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(res.text).not.toBe('success');
     });
+
+    it('重复的合法通知仍应答 success，由入账层按事件编号幂等', async () => {
+      billing.markPaid.mockResolvedValue({ duplicate: true });
+      const res = await post(notify());
+      expect(res.status).toBe(200);
+      expect(res.text).toBe('success');
+      expect(billing.markPaid).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('微信支付 /billing/callbacks/wechat', () => {

@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'crypto';
 import { CN_PLANS } from './plans.constant';
 import { BadRequestException, ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import { BillingService } from './billing.service';
@@ -447,5 +448,64 @@ describe('BillingService', () => {
     } finally {
       global.fetch = originalFetch;
     }
+  });
+
+  it('does not create an Alipay order when merchant credentials are missing', async () => {
+    delete process.env.ALIPAY_APP_ID;
+    delete process.env.ALIPAY_PRIVATE_KEY;
+    delete process.env.ALIPAY_PUBLIC_KEY;
+    delete process.env.ALIPAY_SELLER_ID;
+    delete process.env.ALIPAY_NOTIFY_URL;
+    delete process.env.ALIPAY_RETURN_URL;
+    const db = prisma();
+    await expect(new BillingService(db).createOrder('tenant-1', {
+      planId: 'pro', billingCycle: 'monthly', paymentMethod: 'alipay',
+    }, 'alipay-off-123')).rejects.toThrow('支付宝尚未开通，未创建订单');
+    expect(db.paymentOrder.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a prorated Alipay upgrade order and signs the payable difference', async () => {
+    const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    process.env.ALIPAY_APP_ID = '2026000000000000';
+    process.env.ALIPAY_PRIVATE_KEY = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    process.env.ALIPAY_PUBLIC_KEY = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    process.env.ALIPAY_SELLER_ID = 'seller-1';
+    process.env.ALIPAY_NOTIFY_URL = 'https://api.example.cn/api/v1/billing/callbacks/alipay';
+    process.env.ALIPAY_RETURN_URL = 'https://app.example.cn/payment/result';
+    let saved: any;
+    const db = prisma({
+      subscription: { findUnique: jest.fn().mockResolvedValue(activeCreator()) },
+      paymentOrder: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockImplementation(({ data }) => (saved = { id: 'order-id', ...data })),
+        update: jest.fn().mockImplementation(({ data }) => (saved = { ...saved, ...data })),
+      },
+    });
+    const order = await new BillingService(db).createOrder('tenant-1', {
+      planId: 'pro', billingCycle: 'monthly', paymentMethod: 'alipay', payScene: 'page',
+    }, 'alipay-upgrade-1');
+    expect(order.isUpgrade).toBe(true);
+    expect(order.amount).toBeLessThan(40.1);
+    expect(order.paymentUrl).toContain('https://openapi.alipay.com/gateway.do');
+    expect(decodeURIComponent(order.paymentUrl)).toContain(`"total_amount":"${Number(order.amount).toFixed(2)}"`);
+    expect(decodeURIComponent(order.paymentUrl)).not.toContain('"total_amount":"99.00"');
+  });
+
+  it('treats a repeated Alipay payment event as already processed', async () => {
+    const duplicate = { provider: 'alipay', provider_event_id: 'ALI1:TRADE_SUCCESS', order_no: 'CF1' };
+    const tx = {
+      paymentWebhookEvent: { findUnique: jest.fn().mockResolvedValue(duplicate), create: jest.fn() },
+      paymentOrder: { findUnique: jest.fn(), updateMany: jest.fn() },
+      subscription: { upsert: jest.fn() },
+      tenant: { update: jest.fn() },
+    };
+    const db = prisma({ $transaction: jest.fn((callback) => callback(tx)) });
+    const result = await new BillingService(db).markPaid({
+      orderNo: 'CF1', provider: 'alipay', providerEventId: 'ALI1:TRADE_SUCCESS',
+      providerOrderNo: 'ALI1', paidAmount: 40, payloadHash: 'sha256', signatureValid: true,
+    });
+    expect(result).toEqual({ duplicate: true, event: duplicate });
+    expect(tx.subscription.upsert).not.toHaveBeenCalled();
+    expect(tx.tenant.update).not.toHaveBeenCalled();
   });
 });

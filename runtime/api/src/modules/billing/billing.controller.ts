@@ -9,11 +9,11 @@ import { claimProTrial } from './cn-pro-trial';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { BillingCycle, BillingService, PaymentMethod } from './billing.service';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import type { Response } from 'express';
 import type { Request as ExpressRequest } from 'express';
-import { verifyAlipayNotify } from './alipay.adapter';
+import { alipayMerchantConfigured, verifyAlipayNotify } from './alipay.adapter';
+import { BillingCycle, BillingService, PaymentMethod, type AlipayPayScene } from './billing.service';
 import { decryptWeChatNotify, verifyWeChatNotifySignature } from './wechat-pay.adapter';
 
 const RENEWAL_NOTICE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -155,7 +155,7 @@ export class BillingController {
   @ApiOperation({ summary: '当前支付通道是否已配置。未配置时如实返回，不假装可扣款' })
   paymentStatus() {
     const wechat = Boolean(process.env.WECHAT_PAY_MCH_ID && process.env.WECHAT_PAY_APP_ID && process.env.WECHAT_PAY_PRIVATE_KEY);
-    const alipay = Boolean(process.env.ALIPAY_APP_ID && process.env.ALIPAY_PRIVATE_KEY && process.env.ALIPAY_PUBLIC_KEY);
+    const alipay = alipayMerchantConfigured();
     const apple = Boolean(process.env.APPLE_IAP_SHARED_SECRET);
     return {
       wechat,
@@ -165,7 +165,7 @@ export class BillingController {
       notice: wechat || alipay || apple
         ? '已接通的通道会走真实支付下单。'
         : '支付商户资料尚未配置，当前不能真实扣款。',
-      alipayNotice: alipay ? '支付宝已配置。' : '支付宝待 ICP 与商户资料放行后开通。',
+      alipayNotice: alipay ? '支付宝已开通。' : '支付宝尚未开通。商户资料配置完成后即可使用，当前不会发起支付宝扣款。',
       appleNotice: apple ? '苹果内购共享密钥已配置。' : '苹果内购共享密钥尚未配置，未核验票据，也未开通套餐。',
     };
   }
@@ -310,10 +310,11 @@ export class BillingController {
   async createOrder(
     @Request() req: any,
     @Headers('idempotency-key') idempotencyKey: string,
-    @Body() body: { planId: string; billingCycle: BillingCycle; paymentMethod: PaymentMethod },
+    @Body() body: { planId: string; billingCycle: BillingCycle; paymentMethod: PaymentMethod; payScene?: AlipayPayScene },
   ) {
     await this.requireBillingManager(req);
-    return this.billingService.createOrder(req.user.tenantId, body, idempotencyKey);
+    const userAgent = typeof req.headers?.['user-agent'] === 'string' ? req.headers['user-agent'] : undefined;
+    return this.billingService.createOrder(req.user.tenantId, { ...body, userAgent }, idempotencyKey);
   }
 
   @Post('subscription/cancel')

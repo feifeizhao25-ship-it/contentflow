@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { queryPayment, closePayment } from './payment-reconciliation';
+import { queryPayment, closePayment, refundPayment } from './payment-reconciliation';
 import { subscriptionPeriodEnd } from './subscription-period';
 import {
   BadRequestException,
@@ -11,7 +11,7 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { CN_PLANS, LEGACY_CN_PLANS, CN_PLAN_VERSION, ChinaPlanDefinition } from './plans.constant';
 import { appleProductFor } from './apple-iap-products';
-import { createAlipayPagePay } from './alipay.adapter';
+import { alipayMerchantConfigured, createAlipayPagePay, createAlipayWapPay, resolveAlipayPayScene } from './alipay.adapter';
 import { createWeChatNativePay } from './wechat-pay.adapter';
 import {
   moneyNumber,
@@ -22,6 +22,7 @@ import {
 
 export type BillingCycle = 'monthly' | 'yearly';
 export type PaymentMethod = 'wechat' | 'alipay' | 'bank_transfer';
+export type AlipayPayScene = 'page' | 'wap';
 
 const PAYABLE_ORDER_STATES: string[] = ['pending'];
 
@@ -41,7 +42,7 @@ export class BillingService {
 
   async createOrder(
     tenantId: string,
-    input: { planId: string; billingCycle: BillingCycle; paymentMethod: PaymentMethod },
+    input: { planId: string; billingCycle: BillingCycle; paymentMethod: PaymentMethod; payScene?: AlipayPayScene; userAgent?: string },
     idempotencyKey: string,
   ) {
     if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
@@ -124,7 +125,9 @@ export class BillingService {
     if (input.paymentMethod === 'bank_transfer') return this.presentOrder({ ...order, paymentUrl: null });
     try {
       const payment = input.paymentMethod === 'alipay'
-        ? createAlipayPagePay({ orderNo, amount, subject: plan.name })
+        ? (resolveAlipayPayScene({ payScene: input.payScene, userAgent: input.userAgent }) === 'wap'
+          ? createAlipayWapPay({ orderNo, amount, subject: plan.name })
+          : createAlipayPagePay({ orderNo, amount, subject: plan.name }))
         : await createWeChatNativePay({ orderNo, amount, description: plan.name });
       // Keep the already committed order even if the provider or this write fails.
       // A later signed callback can still reconcile this exact merchant order.
@@ -231,13 +234,17 @@ export class BillingService {
       }
       return;
     }
-    const configured = method === 'wechat'
-      ? process.env.WECHAT_PAY_MCH_ID && process.env.WECHAT_PAY_APP_ID
+    if (method === 'wechat') {
+      const configured = process.env.WECHAT_PAY_MCH_ID && process.env.WECHAT_PAY_APP_ID
         && process.env.WECHAT_PAY_PRIVATE_KEY && process.env.WECHAT_PAY_SERIAL_NO
         && process.env.WECHAT_PAY_API_V3_KEY && process.env.WECHAT_PAY_NOTIFY_URL
-        && process.env.WECHAT_PAY_PLATFORM_PUBLIC_KEY && process.env.WECHAT_PAY_PLATFORM_SERIAL_NO
-      : process.env.ALIPAY_APP_ID && process.env.ALIPAY_PRIVATE_KEY && process.env.ALIPAY_PUBLIC_KEY;
-    if (!configured) throw new ServiceUnavailableException(`${method} 商户资料尚未配置，未创建订单`);
+        && process.env.WECHAT_PAY_PLATFORM_PUBLIC_KEY && process.env.WECHAT_PAY_PLATFORM_SERIAL_NO;
+      if (!configured) throw new ServiceUnavailableException('wechat 商户资料尚未配置，未创建订单');
+      return;
+    }
+    if (!alipayMerchantConfigured()) {
+      throw new ServiceUnavailableException('支付宝尚未开通，未创建订单');
+    }
   }
 
   async requestCancellation(tenantId: string) {
@@ -401,6 +408,17 @@ export class BillingService {
       data: { status: 'refund_pending' },
     });
     if (changed.count !== 1) throw new ConflictException('订单状态已变化，请刷新后重试');
+    // 商户资料未配齐时保持退款处理中，不向支付宝发起真实退款，也不假装已退。
+    if (order.payment_method === 'alipay' && alipayMerchantConfigured()) {
+      try {
+        const refundNo = `${orderNo}-refund`;
+        const refunded = await refundPayment('alipay', orderNo, moneyNumber(order.amount), refundNo);
+        return this.markRefunded(orderNo, refunded.refundNo);
+      } catch (error) {
+        if (error instanceof ConflictException || error instanceof BadRequestException) throw error;
+        throw new ServiceUnavailableException('支付宝退款尚未确认，订单保持退款处理中，请稍后核对');
+      }
+    }
     return this.prisma.paymentOrder.findUnique({ where: { order_no: orderNo } });
   }
 

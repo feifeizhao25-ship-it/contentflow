@@ -6,6 +6,7 @@ export const NO_AUTO_RENEW_NOTE = '当前没有自动续费，不会按周期扣
 
 export const ICP_FILING_URL = 'https://beian.miit.gov.cn/';
 export const PSB_FILING_URL = 'https://beian.mps.gov.cn/#/query/webSearch';
+export const MPS_FILING_URL = 'https://beian.mps.gov.cn/';
 
 /** 没配置，或值本身就是占位「待填入」。这种值不能当成备案号。 */
 export function isPendingFiling(raw: string | null | undefined): boolean {
@@ -39,8 +40,17 @@ export function psbRecordCode(number: string): string | null {
   return runs.reduce((best, item) => (item.length > best.length ? item : best));
 }
 
-export function psbFilingHref(number: string): string {
-  const code = psbRecordCode(number);
-  if (!code) return PSB_FILING_URL;
+export function psbFilingHref(number: string, explicitCode?: string | null): string {
+  const configured = String(explicitCode ?? '').trim();
+  const code = /^\d{5,20}$/.test(configured) ? configured : psbRecordCode(number);
+  if (!code) return MPS_FILING_URL;
   return `${PSB_FILING_URL}?code=${encodeURIComponent(code)}`;
+}
+
+/** 公安联网备案号：优先 MPS 变量，其次沿用既有 PSB 变量。都空则不展示。 */
+export function configuredPsbFilingNumber(
+  mpsFiling?: string | null,
+  psbFiling?: string | null,
+): string | null {
+  return configuredFilingNumber(mpsFiling) ?? configuredFilingNumber(psbFiling);
 }

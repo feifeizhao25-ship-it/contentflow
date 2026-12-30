@@ -6,6 +6,10 @@ export type PaymentState = {
   transactionId?: string;
   amount?: number;
 };
+export type RefundState = {
+  refundNo: string;
+  fundChange?: string;
+};
 function alipay() {
   const appId = process.env.ALIPAY_APP_ID;
   const privateKey = process.env.ALIPAY_PRIVATE_KEY;
@@ -50,4 +54,31 @@ export async function closePayment(provider: string, orderNo: string): Promise<v
     return;
   }
   throw new Error('不支持自动关闭该支付渠道');
+}
+
+/** 支付宝统一收单退款。out_request_no 用订单号派生，重复请求保持幂等。微信支付退款仍走原人工核对流程。 */
+export async function refundPayment(provider: string, orderNo: string, amount: number, refundNo: string): Promise<RefundState> {
+  if (provider !== 'alipay') throw new Error('该支付方式需要人工退款');
+  if (!(amount > 0) || !refundNo) throw new Error('支付宝退款参数不完整');
+  const result = await alipay().exec('alipay.trade.refund', {
+    bizContent: {
+      out_trade_no: orderNo,
+      refund_amount: amount.toFixed(2),
+      out_request_no: refundNo,
+    },
+  }, { validateSign: true });
+  if (result.code !== '10000' || result.out_trade_no !== orderNo) throw new Error('支付宝退款未确认');
+  const confirmed = String(result.trade_no || refundNo);
+  return { refundNo: confirmed, fundChange: result.fund_change as string | undefined };
+}
+
+export async function queryRefund(provider: string, orderNo: string, refundNo: string): Promise<RefundState | null> {
+  if (provider !== 'alipay') throw new Error('该支付方式需要人工退款核对');
+  const result = await alipay().exec('alipay.trade.fastpay.refund.query', {
+    bizContent: { out_trade_no: orderNo, out_request_no: refundNo },
+  }, { validateSign: true });
+  if (result.code !== '10000') throw new Error('支付宝退款查询未确认');
+  if (result.out_trade_no && result.out_trade_no !== orderNo) throw new Error('支付宝退款查询订单不匹配');
+  if (!result.refund_amount && result.refund_status !== 'REFUND_SUCCESS') return null;
+  return { refundNo: String(result.trade_no || refundNo) };
 }

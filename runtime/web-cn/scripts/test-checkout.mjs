@@ -14,6 +14,8 @@ import {
   fetchUpgradeQuotes,
   reconcileCheckoutOrder,
   isActivated,
+  detectAlipayPayScene,
+  fetchPaymentStatus,
   isAlipayReturn,
   newIdempotencyKey,
   planCardState,
@@ -52,6 +54,19 @@ await check('order is created by the backend with an idempotency key and no clie
     orderNo: 'CF1', amount: 99, originalAmount: 99, creditAmount: 0, isUpgrade: false, remainingDays: 0,
     paymentMethod: 'wechat', paymentUrl: 'weixin://wxpay/bizpayurl?pr=abc',
   });
+});
+
+await check('alipay checkout sends payScene and never sends an amount', async () => {
+  const calls = [];
+  await createCheckoutOrder(
+    { planId: 'pro', billingCycle: 'monthly', paymentMethod: 'alipay', payScene: 'wap' },
+    'cf-web-alipay-1',
+    async (url, init) => {
+      calls.push({ url, init });
+      return json(201, { success: true, data: { order_no: 'CF2', amount: '40', paymentUrl: 'https://openapi.alipay.com/gateway.do?x=1' } });
+    },
+  );
+  assert.deepEqual(JSON.parse(calls[0].init.body), { planId: 'pro', billingCycle: 'monthly', paymentMethod: 'alipay', payScene: 'wap' });
 });
 
 await check('upgrade quotes come from the backend and the modal copy shows the credit', async () => {
@@ -240,10 +255,23 @@ await check('polling without orderNo does not call reconcile', async () => {
   assert.equal(urls.some((url) => url.includes('/reconcile')), false);
 });
 
-await check('alipay synchronous return is recognised', () => {
+await check('alipay synchronous return is recognised for page and wap pay', () => {
   const p = new URLSearchParams('out_trade_no=CF1&method=alipay.trade.page.pay.return&sign=x');
   assert.equal(isAlipayReturn(p), true);
+  assert.equal(isAlipayReturn(new URLSearchParams('out_trade_no=CF1&method=alipay.trade.wap.pay.return')), true);
   assert.equal(isAlipayReturn(new URLSearchParams('plan=pro')), false);
+  assert.equal(detectAlipayPayScene('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'), 'wap');
+  assert.equal(detectAlipayPayScene('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), 'page');
+});
+
+await check('payment status comes from the backend and keeps Alipay closed when unconfigured', async () => {
+  const status = await fetchPaymentStatus(async (url) => {
+    assert.equal(url, '/api/v1/billing/payment-status');
+    return json(200, { data: { wechat: true, alipay: false, notice: '已接通的通道会走真实支付下单。', alipayNotice: '支付宝尚未开通。商户资料配置完成后即可使用，当前不会发起支付宝扣款。' } });
+  });
+  assert.equal(status.wechat, true);
+  assert.equal(status.alipay, false);
+  assert.match(status.alipayNotice, /尚未开通/);
 });
 
 await check('signed-in plan cards show current, renewal, included, and upgrade states', () => {
@@ -296,6 +324,8 @@ await check('signed-in plan cards show current, renewal, included, and upgrade s
 await check('pricing page creates orders instead of always sending users to login', () => {
   const page = fs.readFileSync(path.join(ROOT, 'src/app/(main)/pricing/page.tsx'), 'utf8');
   assert.match(page, /createCheckoutOrder\(/);
+  assert.match(page, /fetchPaymentStatus\(/);
+  assert.match(page, /detectAlipayPayScene\(/);
   assert.match(page, /fetchUpgradeQuotes\(/);
   assert.match(page, /fetchSubscriptionSnapshot\(/);
   assert.match(page, /planCardState\(/);

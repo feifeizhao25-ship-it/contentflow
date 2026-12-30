@@ -2,7 +2,12 @@ import { BillingService } from './billing.service';
 import { createAlipayPagePay } from './alipay.adapter';
 import { createWeChatNativePay } from './wechat-pay.adapter';
 
-jest.mock('./alipay.adapter', () => ({ createAlipayPagePay: jest.fn() }));
+jest.mock('./alipay.adapter', () => ({
+  createAlipayPagePay: jest.fn(),
+  createAlipayWapPay: jest.fn(),
+  resolveAlipayPayScene: jest.fn(() => 'page'),
+  alipayMerchantConfigured: jest.fn(() => true),
+}));
 jest.mock('./wechat-pay.adapter', () => ({ createWeChatNativePay: jest.fn() }));
 
 describe('retrying a checkout', () => {
