@@ -23,9 +23,11 @@ import {
     checkoutAction,
     createCheckoutOrder,
     fetchUpgradeQuotes,
+    fetchPaymentStatus,
     formatCny,
     reconcileCheckoutOrder,
     fetchSubscriptionSnapshot,
+    detectAlipayPayScene,
     isAlipayReturn,
     newIdempotencyKey,
     planCardState,
@@ -33,6 +35,7 @@ import {
     formatExpiryDate,
     upgradePriceCopy,
     waitForActivation,
+    type PaymentChannelStatus,
     type PaymentMethod,
     type SubscriptionSnapshot,
     type UpgradeQuote,
@@ -124,6 +127,19 @@ function PricingContent() {
         void loadPlans();
     }, []);
 
+    useEffect(() => {
+        let cancelled = false;
+        void fetchPaymentStatus().then((status) => {
+            if (cancelled) return;
+            setPayChannels(status);
+            if (!status.wechat && status.alipay) setPayMethod('alipay');
+            if (status.wechat) setPayMethod('wechat');
+        }).catch(() => {
+            if (!cancelled) setPayChannels({ wechat: false, alipay: false, notice: '支付通道状态暂时无法确认。', alipayNotice: '支付宝尚未开通。' });
+        });
+        return function stop() { cancelled = true; };
+    }, []);
+
     const refreshMembership = useCallback(async () => {
         if (!(await readSignedIn())) {
             setUpgradeQuotes({});
@@ -209,6 +225,7 @@ function PricingContent() {
     // 原来无论是否登录，点「申请开通」一律跳登录页，登录回来还是这个按钮：没有任何路径能付款。
     const [checkoutPlan, setCheckoutPlan] = useState<{ id: string; name: string; price: number | null; quote?: UpgradeQuote; renewing?: boolean; renewalDate?: string | null } | null>(null);
     const [payMethod, setPayMethod] = useState<PaymentMethod>('wechat');
+    const [payChannels, setPayChannels] = useState<PaymentChannelStatus | null>(null);
     const [checkout, setCheckout] = useState<CheckoutState>({ step: 'choose' });
     const idempotencyKey = useRef<string>('');
     const baseline = useRef<SubscriptionSnapshot | null>(null);
@@ -320,7 +337,12 @@ function PricingContent() {
         setCheckout({ step: 'creating' });
         try {
             const order = await createCheckoutOrder(
-                { planId: checkoutPlan.id, billingCycle: isYearly ? 'yearly' : 'monthly', paymentMethod: payMethod },
+                {
+                    planId: checkoutPlan.id,
+                    billingCycle: isYearly ? 'yearly' : 'monthly',
+                    paymentMethod: payMethod,
+                    payScene: payMethod === 'alipay' ? detectAlipayPayScene() : undefined,
+                },
                 idempotencyKey.current,
             );
             const action = checkoutAction(order);
@@ -570,19 +592,34 @@ function PricingContent() {
                                 <p className="text-zinc-600">应付金额以订单为准：<span className="text-2xl font-black">¥{checkoutPlan.price}</span> / {isYearly ? '年（月价 × 10，送 2 个月）' : '月'}</p>
                             )}
                             <Radio.Group value={payMethod} onChange={(e) => setPayMethod(e.target.value)} disabled={checkout.step === 'creating'}>
-                                <Radio.Button value="wechat">微信支付</Radio.Button>
-                                <Radio.Button value="alipay">支付宝</Radio.Button>
+                                {payChannels?.wechat !== false && <Radio.Button value="wechat">微信支付</Radio.Button>}
+                                {payChannels?.alipay !== false && <Radio.Button value="alipay">支付宝</Radio.Button>}
                             </Radio.Group>
                             <p className="text-xs text-zinc-500">
-                                当前支付方式：微信支付、支付宝。商户资料接通后走真实扣款；未配置时下单会明确失败，不会假装已支付。
+                                {payChannels
+                                    ? [
+                                        payChannels.wechat ? '微信支付已开通' : '微信支付尚未开通',
+                                        payChannels.alipay ? '支付宝已开通' : (payChannels.alipayNotice || '支付宝尚未开通'),
+                                      ].join('。') + '。未开通的通道不会发起扣款，也不会假装已支付。'
+                                    : '正在确认可用的支付方式…'}
                             </p>
+                            {payChannels && !payChannels.wechat && !payChannels.alipay && (
+                                <Alert type="warning" showIcon message="当前没有已开通的在线支付通道" description={payChannels.notice || '支付商户资料尚未配置，当前不能真实扣款。'} />
+                            )}
                             {checkoutPlan?.quote ? (
                                 <p className="text-xs text-zinc-600">原价 ¥{formatCny(checkoutPlan.quote.originalAmount)} − 剩余时长抵扣 ¥{formatCny(checkoutPlan.quote.creditAmount)} = 实付 ¥{formatCny(checkoutPlan.quote.payableAmount)}</p>
                             ) : null}
                             <p className="text-xs text-zinc-400">
                                 只有工作区所有者或管理员可以购买。付款成功后由支付平台通知服务端开通，通常几秒内到账。
                             </p>
-                            <Button type="primary" block size="large" loading={checkout.step === 'creating'} onClick={confirmPayment}>
+                            <Button
+                                type="primary"
+                                block
+                                size="large"
+                                loading={checkout.step === 'creating'}
+                                disabled={!payChannels || (payMethod === 'wechat' && !payChannels.wechat) || (payMethod === 'alipay' && !payChannels.alipay) || (!payChannels.wechat && !payChannels.alipay)}
+                                onClick={confirmPayment}
+                            >
                                 确认并支付
                             </Button>
                         </div>
@@ -593,10 +630,14 @@ function PricingContent() {
                             <p className="text-xs text-zinc-400">订单号 {checkout.orderNo} · 支付完成后本窗口会自动更新</p>
                         </div>
                     ) : checkout.step === 'redirecting' ? (
-                        <p className="text-zinc-600">正在前往支付宝收银台…</p>
+                        <div className="space-y-2">
+                            <p className="text-zinc-600">正在前往支付宝收银台…</p>
+                            <p className="text-xs text-zinc-400">付款完成后会回到本页，并自动核对会员是否到账。</p>
+                        </div>
                     ) : checkout.step === 'waiting' ? (
                         <div className="space-y-2">
                             <p className="text-zinc-600">正在确认支付结果，请稍候…</p>
+                            <p className="text-xs text-zinc-400">支付平台通知到达后会立即开通会员。如已付款，可稍后点重新核对。</p>
                             {checkout.orderNo && <p className="text-xs text-zinc-400">订单号 {checkout.orderNo}</p>}
                         </div>
                     ) : checkout.step === 'done' ? (

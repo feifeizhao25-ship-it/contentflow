@@ -9,8 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ICP_FILING_URL,
+  MPS_FILING_URL,
   PSB_FILING_URL,
   configuredFilingNumber,
+  configuredPsbFilingNumber,
   filingSlot,
   isPendingFiling,
   psbFilingHref,
@@ -42,7 +44,11 @@ check('全 0 占位号可以识别，并生成固定外链', () => {
   assert.equal(ICP_FILING_URL, 'https://beian.miit.gov.cn/');
   assert.equal(psbRecordCode(PSB), '00000000000000');
   assert.equal(psbFilingHref(PSB), `${PSB_FILING_URL}?code=00000000000000`);
-  assert.equal(psbFilingHref('备案占位ABCDE'), PSB_FILING_URL);
+  assert.equal(psbFilingHref('备案占位ABCDE'), MPS_FILING_URL);
+  assert.equal(psbFilingHref(PSB, '11010802000000'), `${PSB_FILING_URL}?code=11010802000000`);
+  assert.equal(configuredPsbFilingNumber('', ''), null);
+  assert.equal(configuredPsbFilingNumber(PSB, ''), PSB);
+  assert.equal(configuredPsbFilingNumber('', PSB), PSB);
 });
 
 check('页脚源码把 ICP 和公安备案做成外链，未配置则隐藏槽位', () => {
@@ -53,7 +59,9 @@ check('页脚源码把 ICP 和公安备案做成外链，未配置则隐藏槽�
   assert.match(footer, /configuredFilingNumber/);
   assert.doesNotMatch(footer, /待填入：/);
   assert.match(footer, /ICP_FILING_URL/);
-  assert.match(footer, /psbFilingHref\(number\)/);
+  assert.match(footer, /psbFilingHref\(number/);
+  assert.match(footer, /NEXT_PUBLIC_MPS_FILING/);
+  assert.match(footer, /NEXT_PUBLIC_ICP_FILING/);
   assert.match(footer, /target="_blank"/);
   assert.match(footer, /rel="noopener noreferrer"/);
   const slot = fs.readFileSync(path.join(ROOT, 'src/lib/filing-slot.ts'), 'utf8');

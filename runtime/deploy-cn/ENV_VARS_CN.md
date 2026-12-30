@@ -102,6 +102,8 @@
 | 变量 | 说明 |
 | --- | --- |
 | `NEXT_PUBLIC_PSB_FILING` | 公安联网备案号 |
+| `NEXT_PUBLIC_MPS_FILING` | 公安联网备案号预留别名。留空则回退 `NEXT_PUBLIC_PSB_FILING`；都空则页脚不展示 |
+| `NEXT_PUBLIC_MPS_FILING_CODE` | 公安备案查询用数字编号。留空则从备案号里取数字；没有数字则只链到 https://beian.mps.gov.cn/ |
 | `NEXT_PUBLIC_ICP_LICENSE` | ICP 经营许可证号 |
 | `NEXT_PUBLIC_MODEL_FILING_LIST` | 已备案大模型清单与备案号 |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | 客服邮箱 |
@@ -142,7 +144,7 @@
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | `next.config.mjs`（仅构建） | web-cn 的 build args | 令牌留空则不上传 source map。不要写进运行环境 |
 | `NEXT_PUBLIC_SHOW_PENDING_LIBRARY` | `rule-library.ts`（构建时写入） | web-cn 的 build args 与 environment | 只有 `true` 才显示待审核规则。留空 = 关闭 |
 | `CN_ICP_FILING` | 容器名 `NEXT_PUBLIC_ICP_FILING` | web-cn 的 build args 与 environment | ICP 备案号。留空则页脚显示「待填入」。`NEXT_PUBLIC_ICP_FILING` 是别名 |
-| `NEXT_PUBLIC_ALGORITHM_FILING` / `NEXT_PUBLIC_GENERATIVE_AI_FILING` / `NEXT_PUBLIC_PSB_FILING` / `NEXT_PUBLIC_ICP_LICENSE` / `NEXT_PUBLIC_MODEL_FILING_LIST` | `FilingFooter.tsx`（构建时写入） | web-cn 的 build args 与 environment | 其余五个备案位。留空显示「待填入」 |
+| `NEXT_PUBLIC_ALGORITHM_FILING` / `NEXT_PUBLIC_GENERATIVE_AI_FILING` / `NEXT_PUBLIC_PSB_FILING` / `NEXT_PUBLIC_MPS_FILING` / `NEXT_PUBLIC_MPS_FILING_CODE` / `NEXT_PUBLIC_ICP_LICENSE` / `NEXT_PUBLIC_MODEL_FILING_LIST` | `FilingFooter.tsx`（构建时写入） | web-cn 的 build args 与 environment | 其余备案位。留空则隐藏该槽位，不展示占位文字 |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` / `NEXT_PUBLIC_SUPPORT_WECOM_URL` / `NEXT_PUBLIC_SUPPORT_HOTLINE` | `help/page.tsx`（构建时写入） | web-cn 的 build args 与 environment | 三个客服渠道。留空则帮助页引导使用站内工单 |
 | `DATABASE_URL` | `prisma.service.ts` | api-cn | 留空则连容器内 `postgres-cn`。设置后覆盖为外部 PostgreSQL，例如阿里云 RDS |
 | `CN_TTS_VOICE_FEMALE` / `CN_TTS_VOICE_MALE` | `media-plan.ts` | api-cn | 留空则用代码预设音色，不在 compose 里写音色编号 |

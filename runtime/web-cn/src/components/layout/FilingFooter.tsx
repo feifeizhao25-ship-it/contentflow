@@ -1,14 +1,5 @@
 import Link from 'next/link';
-import { configuredFilingNumber, ICP_FILING_URL, psbFilingHref } from '@/lib/filing-slot';
-
-const SLOTS = [
-  ['ICP 备案号', process.env.NEXT_PUBLIC_ICP_FILING, 'icp'],
-  ['算法备案', process.env.NEXT_PUBLIC_ALGORITHM_FILING, 'text'],
-  ['生成式人工智能备案', process.env.NEXT_PUBLIC_GENERATIVE_AI_FILING, 'text'],
-  ['公安联网备案', process.env.NEXT_PUBLIC_PSB_FILING, 'psb'],
-  ['ICP 经营许可证', process.env.NEXT_PUBLIC_ICP_LICENSE, 'text'],
-  ['已备案大模型清单', process.env.NEXT_PUBLIC_MODEL_FILING_LIST, 'text'],
-] as const;
+import { configuredFilingNumber, configuredPsbFilingNumber, ICP_FILING_URL, psbFilingHref } from '@/lib/filing-slot';
 
 /** 公安联网备案的内联警徽。不请求外链图片。 */
 function PsbFilingIcon() {
@@ -36,7 +27,7 @@ function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefin
     return (
       <span>
         {' · '}
-        <a href={psbFilingHref(number)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-zinc-800">
+        <a href={psbFilingHref(number, process.env.NEXT_PUBLIC_MPS_FILING_CODE)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-zinc-800">
           <PsbFilingIcon />
           {text}
         </a>
@@ -48,6 +39,16 @@ function FilingSlot({ label, raw, kind }: { label: string; raw: string | undefin
 
 /** 六个备案位。没配置或值为「待填入」时隐藏该槽位，不写假编号，也不展示占位文字。 */
 export function FilingFooter() {
+  const icp = process.env.NEXT_PUBLIC_ICP_FILING;
+  const psb = configuredPsbFilingNumber(process.env.NEXT_PUBLIC_MPS_FILING, process.env.NEXT_PUBLIC_PSB_FILING) ?? undefined;
+  const slots = [
+    ['ICP 备案号', icp, 'icp'],
+    ['公安联网备案', psb, 'psb'],
+    ['算法备案', process.env.NEXT_PUBLIC_ALGORITHM_FILING, 'text'],
+    ['生成式人工智能备案', process.env.NEXT_PUBLIC_GENERATIVE_AI_FILING, 'text'],
+    ['ICP 经营许可证', process.env.NEXT_PUBLIC_ICP_LICENSE, 'text'],
+    ['已备案大模型清单', process.env.NEXT_PUBLIC_MODEL_FILING_LIST, 'text'],
+  ] as const;
   return (
     <footer className="mt-8 border-t border-zinc-200 px-1 py-4 text-sm text-zinc-500">
       <Link href="/terms" className="hover:text-zinc-800">用户协议</Link>
@@ -59,7 +60,7 @@ export function FilingFooter() {
       <Link href="/report" className="hover:text-zinc-800">举报投诉</Link>
       <span aria-hidden> · </span>
       <Link href="/accounts" className="hover:text-zinc-800">撤销平台授权</Link>
-      {SLOTS.map(([label, raw, kind]) => (
+      {slots.map(([label, raw, kind]) => (
         <FilingSlot key={label} label={label} raw={raw} kind={kind} />
       ))}
     </footer>

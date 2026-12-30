@@ -198,6 +198,23 @@ describe('BillingController', () => {
     });
   });
 
+  it('reports Alipay as closed until the full merchant set is configured', () => {
+    const original = { ...process.env };
+    delete process.env.ALIPAY_APP_ID;
+    delete process.env.ALIPAY_PRIVATE_KEY;
+    delete process.env.ALIPAY_PUBLIC_KEY;
+    delete process.env.ALIPAY_SELLER_ID;
+    delete process.env.ALIPAY_NOTIFY_URL;
+    delete process.env.ALIPAY_RETURN_URL;
+    try {
+      const status = new BillingController({} as any, {} as any).paymentStatus();
+      expect(status.alipay).toBe(false);
+      expect(status.alipayNotice).toContain('支付宝尚未开通');
+    } finally {
+      process.env = original;
+    }
+  });
+
   it('returns a server-computed upgrade quote for the authenticated tenant', async () => {
     const billing = {
       quoteUpgradeForTenant: jest.fn().mockResolvedValue({

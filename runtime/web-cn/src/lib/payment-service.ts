@@ -11,11 +11,20 @@ import { randomUuid } from './random-uuid';
 
 export type PaymentMethod = 'wechat' | 'alipay';
 export type BillingCycle = 'monthly' | 'yearly';
+export type AlipayPayScene = 'page' | 'wap';
 
 export interface CheckoutRequest {
   planId: string;
   billingCycle: BillingCycle;
   paymentMethod: PaymentMethod;
+  payScene?: AlipayPayScene;
+}
+
+export interface PaymentChannelStatus {
+  wechat: boolean;
+  alipay: boolean;
+  notice: string;
+  alipayNotice: string;
 }
 
 export interface CheckoutOrder {
@@ -191,6 +200,7 @@ export async function createCheckoutOrder(
       planId: request.planId,
       billingCycle: request.billingCycle,
       paymentMethod: request.paymentMethod,
+      ...(request.paymentMethod === 'alipay' && request.payScene ? { payScene: request.payScene } : {}),
     }),
   });
   const order = await readEnvelope(response);
@@ -326,9 +336,30 @@ export async function waitForActivation(
   return false;
 }
 
+/** 手机浏览器走手机网站支付，电脑走电脑网站支付。 */
+export function detectAlipayPayScene(userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : ''): AlipayPayScene {
+  return /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MicroMessenger/i.test(userAgent) ? 'wap' : 'page';
+}
+
+export async function fetchPaymentStatus(fetchImpl: FetchLike = defaultFetch): Promise<PaymentChannelStatus> {
+  const response = await fetchImpl('/api/v1/billing/payment-status', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  });
+  const data = await readEnvelope(response);
+  return {
+    wechat: Boolean(data?.wechat),
+    alipay: Boolean(data?.alipay),
+    notice: typeof data?.notice === 'string' ? data.notice : '',
+    alipayNotice: typeof data?.alipayNotice === 'string' ? data.alipayNotice : '支付宝尚未开通。',
+  };
+}
+
 /** 支付宝付款后会带着 out_trade_no 等参数回到 ALIPAY_RETURN_URL（应设为本站 /pricing）。 */
 export function isAlipayReturn(params: { get(name: string): string | null }): boolean {
-  return Boolean(params.get('out_trade_no')) && params.get('method') === 'alipay.trade.page.pay.return';
+  const method = params.get('method') || '';
+  return Boolean(params.get('out_trade_no'))
+    && (method === 'alipay.trade.page.pay.return' || method === 'alipay.trade.wap.pay.return');
 }
 
 /** 主动查询仍由后端验签和开通权益，浏览器不能提交付款金额或付款状态。 */
