@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
 import '../../core/error_text.dart';
 import '../../core/friendly_error.dart';
+import '../invoice/invoice_screen.dart';
 
 /// 套餐与用量：全部来自服务端 GET /billing/subscription，没有本地推算或占位数字。
 final subscriptionStatusProvider = FutureProvider.autoDispose<SubscriptionStatus>((ref) {
@@ -177,6 +178,7 @@ class _Body extends ConsumerWidget {
     }
     try {
       final statusMap = await ref.read(apiClientProvider).getPaymentStatus();
+      if (!context.mounted) return;
       if (statusMap['wechat'] != true) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${statusMap['notice'] ?? '微信支付尚未配置，未创建订单'}')));
         return;
@@ -188,6 +190,7 @@ class _Body extends ConsumerWidget {
             idempotencyKey: 'and-${DateTime.now().millisecondsSinceEpoch}',
           );
       final orderNo = billingOrderNo(order);
+      if (!context.mounted) return;
       if (orderNo.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('没有返回订单号，未发起扣款。请稍后重试。')));
         return;
@@ -336,6 +339,12 @@ class _Body extends ConsumerWidget {
               if (quotes.hasError) const Padding(padding: EdgeInsets.only(top: 8), child: Text('暂时无法读取升级补差价，请稍后重试')),
               const SizedBox(height: 8),
               SelectableText('网页端支付地址：${AppConfig.pricingUrl}'),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                key: const ValueKey('plan-invoice-entry'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoiceScreen())),
+                child: const Text('查看已支付订单并申请开票'),
+              ),
             ]),
           ),
         ),

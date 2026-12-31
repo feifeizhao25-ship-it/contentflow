@@ -6,6 +6,11 @@ import '../../data/models.dart';
 import 'plan_usage_screen.dart';
 import '../video/ai_short_video.dart';
 import '../phase1/phase1_hub.dart';
+import '../viral_lab/viral_lab_screen.dart';
+import '../inbox/inbox_screen.dart';
+import '../team/team_board_screen.dart';
+import '../invoice/invoice_screen.dart';
+import '../invoice/invoice_admin_screen.dart';
 import '../../core/error_text.dart';
 import '../../config/cn_config.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
@@ -122,6 +127,52 @@ class AccountScreen extends ConsumerWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Phase1HubScreen())),
           ),
         ),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(
+            context,
+            Icons.local_fire_department_outlined,
+            '爆款实验室',
+            '诊断文案评分，并复刻到草稿箱',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ViralLabScreen())),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(
+            context,
+            Icons.inbox_outlined,
+            '互动收件箱',
+            '评论和私信只存草稿，不会自动外发',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InboxScreen())),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(
+            context,
+            Icons.leaderboard_outlined,
+            '团队产出看板',
+            '查看本工作区成员产出和内容状态',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeamBoardScreen())),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _buildMenuItem(
+            context,
+            Icons.receipt_long_outlined,
+            '申请开票',
+            '已支付订单可申请数电发票',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoiceScreen())),
+          ),
+        ),
+        if (user.canManageWorkspace)
+          SliverToBoxAdapter(
+            child: _buildMenuItem(
+              context,
+              Icons.fact_check_outlined,
+              '开票审核',
+              '只处理当前工作区的开票申请',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoiceAdminScreen())),
+            ),
+          ),
 
         SliverToBoxAdapter(child: _buildSectionTitle('设置')),
         SliverToBoxAdapter(

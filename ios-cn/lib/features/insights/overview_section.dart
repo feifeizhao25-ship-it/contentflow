@@ -35,7 +35,7 @@ class _OverviewSectionState extends ConsumerState<OverviewSection> {
         ),
         const SizedBox(height: 12),
         async.when(
-          loading: () => const Padding(padding: EdgeInsets.all(24), child: const CfLoading()),
+          loading: () => const Padding(padding: EdgeInsets.all(24), child: CfLoading()),
           error: (_, __) => const Padding(
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Text('数据暂时没加载出来，下拉刷新再试一次。', style: TextStyle(fontSize: 14, height: 1.5)),
