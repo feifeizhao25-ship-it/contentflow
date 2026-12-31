@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../core/providers.dart';
+import '../../core/refresh_workspace.dart';
 import '../../core/error_text.dart';
 import '../../data/api_exception.dart';
 import 'china_mobile.dart';
@@ -134,6 +135,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref.read(apiClientProvider).loginWithSms(phone: phone, code: code);
       if (!mounted) return;
+      clearAccountCaches(ref);
       ref.invalidate(authStateProvider);
       ScaffoldMessenger.of(
         context,
@@ -174,6 +176,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
 
       if (!mounted) return;
+      clearAccountCaches(ref);
       ref.invalidate(authStateProvider);
       ScaffoldMessenger.of(
         context,
@@ -230,6 +233,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             _error = null;
                           }),
                           onRegistered: () {
+                            clearAccountCaches(ref);
                             ref.invalidate(authStateProvider);
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('注册成功，已登录')),

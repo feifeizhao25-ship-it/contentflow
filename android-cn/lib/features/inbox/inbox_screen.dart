@@ -90,7 +90,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 children: [
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: CfHeroBanner(
+                    child: WorkspaceBanner(
                       asset: 'assets/images/cf_empty_tasks.webp',
                       title: '跨平台互动收件箱',
                       subtitle: '汇总评论与私信。回复只保存草稿，必须由你在对应平台人工确认后发出。',

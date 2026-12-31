@@ -15,6 +15,7 @@ import { BrandLogo } from '@/components/brand/BrandLogo';
 import { apiClient } from '@/lib/api-client';
 import { signupProfileBody } from '@/lib/signup-profile';
 import { parseSignupSourceOptions, signupSourceField, SignupSourceOption } from '@/lib/signup-source';
+import { useAppStore } from '@/store/appStore';
 
 
 
@@ -54,6 +55,8 @@ export default function RegisterPage() {
                 ...signupSourceField(values.signupSource, sourceOptions),
             });
             await saveSignupAnswers(values);
+            useAppStore.setState({ user: null, tenant: null });
+            void useAppStore.getState().initializeAuth();
             message.success('注册成功');
             router.push('/studio');
         } catch (error) {
@@ -78,6 +81,8 @@ export default function RegisterPage() {
                 ...signupSourceField(values.signupSource, sourceOptions),
             });
             await saveSignupAnswers(values);
+            useAppStore.setState({ user: null, tenant: null });
+            void useAppStore.getState().initializeAuth();
             message.success('注册成功');
             router.push('/studio');
         } catch (error) {

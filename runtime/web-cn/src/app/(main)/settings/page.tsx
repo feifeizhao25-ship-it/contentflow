@@ -224,6 +224,7 @@ export default function SettingsPage() {
         }
         // 账号已注销：清 cookie 并回到登录页
         await logout();
+        useAppStore.setState({ user: null, tenant: null });
     };
 
     const tabItems = [

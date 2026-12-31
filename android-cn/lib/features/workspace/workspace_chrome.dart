@@ -1,6 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/illustrated.dart';
+
+/// 工作区页顶部横幅。文字落在左侧纯色区，插画靠右，中间用浅色渐变隔开。
+class WorkspaceBanner extends StatelessWidget {
+  const WorkspaceBanner({
+    super.key,
+    required this.asset,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String asset;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return CfHeroBanner(asset: asset, title: title, subtitle: subtitle);
+  }
+}
 
 /// 安卓端使用系统返回和应用栏，筛选做成可点的芯片。
 const bool kCnIosChrome = false;

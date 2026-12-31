@@ -91,6 +91,16 @@ await check('logout clears the server cookie', async () => {
   assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), ['POST /api/auth/logout']);
 });
 
+await check('logout also drops the cached browser identity', async () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/lib/session.ts'), 'utf8');
+  assert.match(src, /localStorage\.removeItem\('user_info'\)/);
+  const layoutLogout = fs.readFileSync(path.join(ROOT, 'src/components/layout/MainLayout.tsx'), 'utf8');
+  assert.match(layoutLogout, /useAppStore\.setState\(\{ user: null, tenant: null \}\)/);
+  const layout = fs.readFileSync(path.join(ROOT, 'src/components/layout/MainLayout.tsx'), 'utf8');
+  assert.match(layout, /void initializeAuth\(\)/);
+  assert.doesNotMatch(layout, /if \(!useAppStore\.getState\(\)\.user\) void initializeAuth\(\)/);
+});
+
 const materials = await import('../src/lib/materials-service.ts');
 
 await check('materials are listed from the backend', async () => {

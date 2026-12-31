@@ -83,20 +83,41 @@ class CfHeroBanner extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: height),
             child: Stack(alignment: Alignment.centerLeft, children: [
-              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: primary.withValues(alpha: 0.12)))),
-              Positioned.fill(
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(color: AppColors.card(context)))),
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 148,
                 child: Image.asset(asset, fit: BoxFit.cover, alignment: Alignment.centerRight,
                     errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        AppColors.card(context),
+                        AppColors.card(context).withValues(alpha: 0.96),
+                        AppColors.card(context).withValues(alpha: 0.72),
+                        AppColors.card(context).withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.46, 0.68, 1],
+                    ),
+                  ),
+                ),
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 120, 14),
+                padding: const EdgeInsets.fromLTRB(18, 14, 132, 14),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: TextStyle(fontSize: 24, height: 1.3, fontWeight: FontWeight.w800, color: primary)),
                     const SizedBox(height: 4),
-                    Text(subtitle, style: const TextStyle(fontSize: 14, height: 1.5, color: Color(0xFF3F3F46))),
+                    Text(subtitle, style: TextStyle(fontSize: 14, height: 1.5, color: Theme.of(context).colorScheme.onSurface)),
                   ],
                 ),
               ),

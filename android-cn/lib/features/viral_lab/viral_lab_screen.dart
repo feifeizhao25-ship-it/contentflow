@@ -145,6 +145,8 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
     try {
       final result = await ref.read(apiClientProvider).replicaViralLab(active.id, _platforms.toList());
       if (!mounted) return;
+      ref.invalidate(contentDraftsProvider);
+      ref.invalidate(assetsProvider);
       setState(() {
         _drafts = result.drafts;
         _notice = result.notice;
@@ -160,6 +162,7 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
   }
 
   void _openDrafts() {
+    ref.invalidate(contentDraftsProvider);
     ref.read(showDraftsProvider.notifier).state = true;
     ref.read(currentTabProvider.notifier).state = 2;
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -177,7 +180,7 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  const CfHeroBanner(
+                  const WorkspaceBanner(
                     asset: 'assets/images/cf_ai_result.webp',
                     title: '爆款诊断与一键复刻',
                     subtitle: '粘贴文案或选择已有作品，查看各维度评分和优化建议。复刻结果只写入草稿箱，不会自动发布。',
@@ -348,7 +351,7 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
           const SizedBox(height: 4),
           Text(report.engineLabel.isEmpty ? '规则引擎离线分析' : report.engineLabel, style: TextStyle(color: AppColors.muted(context))),
           const SizedBox(height: 12),
-          if (report.radar.isNotEmpty) Center(child: SizedBox(width: 220, height: 220, child: CustomPaint(painter: _RadarPainter(report.radar)))),
+          if (report.radar.isNotEmpty) Center(child: SizedBox(width: 280, height: 280, child: CustomPaint(painter: _RadarPainter(report.radar)))),
           _scoreLine('综合潜力', report.overallScore),
           _scoreLine('开头吸引', report.hookScore),
           _scoreLine('标题', report.titleScore),
@@ -385,6 +388,22 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
       ),
     );
   }
+}
+
+String radarShortLabel(String label) {
+  const known = {
+    '开头吸引': '开头',
+    '开头': '开头',
+    '标题': '标题',
+    '结构': '结构',
+    '平台适配': '适配',
+    '适配': '适配',
+    '综合潜力': '潜力',
+    '潜力': '潜力',
+  };
+  final text = label.trim();
+  if (text.isEmpty) return '';
+  return known[text] ?? (text.length <= 2 ? text : text.substring(0, 2));
 }
 
 class _RadarPainter extends CustomPainter {
@@ -437,6 +456,23 @@ class _RadarPainter extends CustomPainter {
     shape.close();
     canvas.drawPath(shape, fill);
     canvas.drawPath(shape, stroke);
+
+    for (var i = 0; i < points.length; i++) {
+      final label = radarShortLabel(points[i].label);
+      if (label.isEmpty) continue;
+      final angle = -math.pi / 2 + (i * 2 * math.pi) / count;
+      final anchor = Offset(
+        center.dx + (radius + 18) * math.cos(angle),
+        center.dy + (radius + 18) * math.sin(angle),
+      );
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF3F3F46))),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final dx = (anchor.dx - painter.width / 2).clamp(0.0, size.width - painter.width);
+      final dy = (anchor.dy - painter.height / 2).clamp(0.0, size.height - painter.height);
+      painter.paint(canvas, Offset(dx, dy));
+    }
   }
 
   @override

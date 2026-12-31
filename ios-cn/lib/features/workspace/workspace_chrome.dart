@@ -2,6 +2,26 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/illustrated.dart';
+
+/// 工作区页顶部横幅。文字落在左侧纯色区，插画靠右，中间用浅色渐变隔开。
+class WorkspaceBanner extends StatelessWidget {
+  const WorkspaceBanner({
+    super.key,
+    required this.asset,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String asset;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return CfHeroBanner(asset: asset, title: title, subtitle: subtitle);
+  }
+}
 
 /// iOS 端使用大标题和分段控件，返回按钮走系统导航习惯。
 const bool kCnIosChrome = true;

@@ -74,7 +74,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  const CfHeroBanner(
+                  const WorkspaceBanner(
                     asset: 'assets/images/cf_create_hero.webp',
                     title: '已支付订单开票',
                     subtitle: '只有已支付订单可以申请数电发票。未支付或已退款订单不能申请，审核中的申请不能重复提交。',

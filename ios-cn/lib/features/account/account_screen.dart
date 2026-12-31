@@ -2,6 +2,7 @@ import '../../core/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
+import '../../core/refresh_workspace.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
 import '../video/ai_short_video.dart';
@@ -430,6 +431,7 @@ class AccountScreen extends ConsumerWidget {
       builder: (_) => const DeleteAccountDialog(),
     );
     if (deleted != true) return;
+    clearAccountCaches(ref);
     ref.invalidate(authStateProvider);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('账号已注销')));
@@ -457,6 +459,7 @@ class AccountScreen extends ConsumerWidget {
                     onPressed: () async {
                       Navigator.pop(context);
                       await ref.read(apiClientProvider).clearToken();
+                      clearAccountCaches(ref);
                       ref.invalidate(authStateProvider);
                       if (context.mounted) {
                         ScaffoldMessenger.of(

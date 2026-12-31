@@ -71,11 +71,12 @@ export async function fetchCurrentUser(): Promise<{ profile: Profile; tenant: Te
     };
 }
 
-/** 退出登录：清掉 httpOnly 的 ff_token 与 refresh cookie（只有服务端能清）。 */
+/** 退出登录：清掉 httpOnly 的 ff_token 与 refresh cookie（只有服务端能清），并丢掉前端缓存的身份。 */
 export async function logout(): Promise<void> {
     try {
         await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } finally {
+        if (typeof window !== 'undefined') window.localStorage.removeItem('user_info');
         const { navigateApp } = await import('./app-navigation');
         navigateApp('/login');
     }

@@ -114,7 +114,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
             apiClient.get('/billing/subscription', { redirectOn401: false })
                 .then((r) => { if (alive) setPlan(planBadge(r)); })
                 .catch(() => { if (alive) setPlan(planBadge(null)); });
-            if (!useAppStore.getState().user) void initializeAuth();
+            void initializeAuth();
         })();
         return () => { alive = false; };
     }, [pathname, initializeAuth]);
@@ -157,6 +157,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 // 登录态是 httpOnly 的 ff_token，只有服务端能清（原来调的是 Supabase 退出，cookie 还在）。
                 const { logout } = await import('@/lib/session');
                 await logout();
+                useAppStore.setState({ user: null, tenant: null });
             }
         },
     ];
