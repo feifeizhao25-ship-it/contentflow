@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers.dart';
 import '../../core/cn_format.dart';
 import '../../data/models.dart';
+import '../viral_lab/viral_lab_screen.dart';
+import '../inbox/inbox_screen.dart';
+import '../team/team_board_screen.dart';
 import 'overview_section.dart';
 import 'data_return_wizard.dart';
 import '../../core/error_text.dart';
@@ -28,6 +31,7 @@ class InsightsScreen extends ConsumerWidget {
             slivers: [
               // Header
               SliverToBoxAdapter(child: _buildHeader(context)),
+              SliverToBoxAdapter(child: _buildWorkspaceShortcuts(context)),
 
               // Own-data overview (GET /analytics/overview)
               const SliverToBoxAdapter(child: OverviewSection()),
@@ -114,7 +118,7 @@ class InsightsScreen extends ConsumerWidget {
                         ),
                       ),
                 loading: () => const SliverToBoxAdapter(
-                  child: const CfLoading(),
+                  child: CfLoading(),
                 ),
                 error: (e, _) =>
                     SliverToBoxAdapter(child: Center(child: Text(friendlyError(e)))),
@@ -161,6 +165,33 @@ class InsightsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildWorkspaceShortcuts(BuildContext context) {
+    Widget tile(IconData icon, String title, String subtitle, Widget page) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: Material(
+          color: AppColors.card(context),
+          borderRadius: BorderRadius.circular(16),
+          child: ListTile(
+            leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+            title: Text(title),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        tile(Icons.local_fire_department_outlined, '爆款实验室', '诊断表现并复刻到草稿箱', const ViralLabScreen()),
+        tile(Icons.inbox_outlined, '互动收件箱', '评论和私信只存草稿', const InboxScreen()),
+        tile(Icons.leaderboard_outlined, '团队产出看板', '查看本工作区真实产出', const TeamBoardScreen()),
+      ],
     );
   }
 

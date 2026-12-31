@@ -17,6 +17,8 @@ const ROUTES: Route[] = [
   { app: 'cn', path: '/studio', name: 'workspace home', signedInShell: true },
   { app: 'cn', path: '/pricing', name: 'plans' },
   { app: 'cn', path: '/settings', name: 'settings', signedInShell: true },
+  { app: 'cn', path: '/inbox', name: 'inbox', signedInShell: true },
+  { app: 'cn', path: '/team-board', name: 'team board', signedInShell: true },
   { app: 'int', path: '/login', name: 'login' },
   { app: 'int', path: '/register', name: 'signup' },
   { app: 'int', path: '/', name: 'workspace home' },

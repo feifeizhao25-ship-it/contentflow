@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Param, Body, UseGuards, Request, Res } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Body, Query, UseGuards, Request, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TeamService } from './team.service';
@@ -28,6 +28,12 @@ export class TeamController {
   @ApiOperation({ summary: '团队 / MCN 运营看板，只汇总本工作区真实产出' })
   async opsDashboard(@Request() req: any) {
     return this.teamService.opsDashboard(req.user.tenantId);
+  }
+
+  @Get('board')
+  @ApiOperation({ summary: '团队或个人工作空间产出看板，按 7 / 30 / 90 天汇总真实数字' })
+  async outputBoard(@Request() req: any, @Query('days') days?: string) {
+    return this.teamService.outputBoard(req.user.tenantId, days);
   }
 
   @Get('ops-dashboard.csv')

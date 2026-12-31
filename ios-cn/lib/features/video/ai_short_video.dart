@@ -228,7 +228,7 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
               error: (error, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('服务暂不可用，点击重试'),
+                  Text(friendlyError(error, fallback: '服务暂不可用，点击重试')),
                   TextButton(
                     key: const ValueKey('ai-short-video-retry'),
                     onPressed: _reload,

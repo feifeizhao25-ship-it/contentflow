@@ -64,15 +64,81 @@ export function decryptWechatMessage(encrypt: string, encodingAesKey: string, ex
   return { message, appId };
 }
 
-export function extractEncrypt(raw: string, body: unknown): string {
-  if (body && typeof body === 'object') {
-    const record = body as Record<string, unknown>;
-    const value = record.Encrypt ?? record.encrypt;
-    if (typeof value === 'string' && value.trim()) return value.trim();
-  }
-  const cdata = /<Encrypt><!\[CDATA\[([\s\S]*?)\]\]><\/Encrypt>/.exec(raw)?.[1];
-  const plain = /<Encrypt>([^<]+)<\/Encrypt>/.exec(raw)?.[1];
+function encryptFromXml(xml: string): string {
+  const cdata = /<Encrypt><!\[CDATA\[([\s\S]*?)\]\]><\/Encrypt>/.exec(xml)?.[1];
+  const plain = /<Encrypt>([^<]+)<\/Encrypt>/.exec(xml)?.[1];
   return (cdata ?? plain ?? '').trim();
+}
+
+function encryptFromRecord(record: Record<string, unknown>): string {
+  const direct = record.Encrypt ?? record.encrypt;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+  const nested = record.xml;
+  if (nested && typeof nested === 'object') {
+    const inner = nested as Record<string, unknown>;
+    const value = inner.Encrypt ?? inner.encrypt;
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) return value[0].trim();
+  }
+  return '';
+}
+
+/** 从原始 XML 文本、JSON 对象或已解析的 XML 字符串里取出 Encrypt 密文。 */
+export function extractEncrypt(raw: string, body: unknown): string {
+  if (typeof body === 'string' && body.trim()) {
+    const fromBody = encryptFromXml(body);
+    if (fromBody) return fromBody;
+  }
+  if (Buffer.isBuffer(body) && body.length) {
+    const fromBuffer = encryptFromXml(body.toString('utf8'));
+    if (fromBuffer) return fromBuffer;
+  }
+  if (body && typeof body === 'object') {
+    const fromObject = encryptFromRecord(body as Record<string, unknown>);
+    if (fromObject) return fromObject;
+  }
+  return encryptFromXml(String(raw ?? ''));
+}
+
+/** 控制器读取推送原文：优先 rawBody，其次 XML 文本 body。 */
+export function readWechatPushRaw(rawBody: Buffer | undefined, body: unknown): string {
+  if (rawBody && rawBody.length) return rawBody.toString('utf8');
+  if (typeof body === 'string') return body;
+  if (Buffer.isBuffer(body)) return body.toString('utf8');
+  return '';
+}
+
+export function isSafeWechatAppId(appId: string): boolean {
+  return /^[A-Za-z0-9_-]{2,64}$/.test(String(appId ?? '').trim());
+}
+
+export function buildWechatTextReply(toUser: string, fromUser: string, content: string, createTime: number): string {
+  return (
+    `<xml><ToUserName><![CDATA[${toUser}]]></ToUserName>` +
+    `<FromUserName><![CDATA[${fromUser}]]></FromUserName>` +
+    `<CreateTime>${createTime}</CreateTime>` +
+    `<MsgType><![CDATA[text]]></MsgType>` +
+    `<Content><![CDATA[${content}]]></Content></xml>`
+  );
+}
+
+/** 安全模式回包：Encrypt + MsgSignature + TimeStamp + Nonce。 */
+export function encryptWechatReply(
+  plain: string,
+  appId: string,
+  encodingAesKey: string,
+  token: string,
+  timestamp: string,
+  nonce: string,
+): string {
+  const encrypt = encryptWechatMessage(plain, appId, encodingAesKey);
+  const msgSignature = wechatSha1([token, timestamp, nonce, encrypt]);
+  return (
+    `<xml><Encrypt><![CDATA[${encrypt}]]></Encrypt>` +
+    `<MsgSignature><![CDATA[${msgSignature}]]></MsgSignature>` +
+    `<TimeStamp>${timestamp}</TimeStamp>` +
+    `<Nonce><![CDATA[${nonce}]]></Nonce></xml>`
+  );
 }
 
 export function xmlText(xml: string, tag: string): string {

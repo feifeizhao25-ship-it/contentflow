@@ -8,6 +8,7 @@ import '../../config/cn_config.dart';
 import '../../core/billing_order_fields.dart';
 import '../../core/error_text.dart';
 import '../../core/friendly_error.dart';
+import '../invoice/invoice_screen.dart';
 import '../../core/plan_names.dart';
 import '../../core/providers.dart';
 import '../../data/subscription_status.dart';
@@ -358,6 +359,12 @@ class _Body extends ConsumerWidget {
               if (quotes.hasError) const Padding(padding: EdgeInsets.only(top: 8), child: Text('暂时无法读取升级补差价，请稍后重试')),
               const SizedBox(height: 8),
               SelectableText('网页端支付地址：${AppConfig.pricingUrl}'),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                key: const ValueKey('plan-invoice-entry'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoiceScreen())),
+                child: const Text('查看已支付订单并申请开票'),
+              ),
             ]),
           ),
         ),

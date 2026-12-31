@@ -100,15 +100,19 @@ await check('热点页：没有写死的热点兜底，走 /hot/list 与 /ai/ana
 });
 
 await check('套餐与用量：用真实的工作区限额与用量，日期来自套餐到期时间', () => {
+  const expiresAt = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000);
+  expiresAt.setUTCHours(0, 0, 0, 0);
+  const expiresIso = expiresAt.toISOString();
+  const expiresLabel = `${expiresAt.getUTCFullYear()}年${expiresAt.getUTCMonth() + 1}月${expiresAt.getUTCDate()}日`;
   const plan = describePlan({
-    plan: 'pro', plan_expires_at: '2026-12-31T00:00:00.000Z',
+    plan: 'pro', plan_expires_at: expiresIso,
     limits: { max_accounts: 5, max_publishes_monthly: 300, max_storage_gb: 10 },
     usage_stats: { accounts_count: 2, publishes_this_month: 41, storage_used_mb: 512, ai_calls_this_month: 17 },
   }, { monthlyQuota: 2500000, usedQuota: 1234 });
   assert.equal(plan.name, '专业版');
   assert.equal(plan.statusText, '使用中');
   assert.equal(plan.accountNotice, '');
-  assert.match(plan.renewText, /2026年12月31日/);
+  assert.match(plan.renewText, new RegExp(expiresLabel));
   assert.doesNotMatch(plan.renewText, /已到期/);
   assert.deepEqual(plan.usage.map((u) => [u.title, u.current, u.limit]), [
     ['账号绑定', 2, 5], ['本月发布', 41, 300], ['存储空间', 0.5, 10], ['本月生成额度', 1234, 2500000],
@@ -121,7 +125,7 @@ await check('套餐与用量：用真实的工作区限额与用量，日期来�
 await check('商务版未确认额度：页面不展示令牌或平台账号数字', () => {
   const plan = describePlan({
     plan: 'enterprise',
-    plan_expires_at: '2026-12-31T00:00:00.000Z',
+    plan_expires_at: new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString(),
     limits: { max_accounts: 100, max_publishes_monthly: 5000, max_storage_gb: 50 },
     usage_stats: { accounts_count: 2, publishes_this_month: 3, storage_used_mb: 100 },
   }, { quotaStatus: 'unconfirmed', monthlyQuota: 40000000, usedQuota: 10 });

@@ -42,10 +42,14 @@ function renderInApp(node: ReactNode) {
 }
 
 beforeEach(() => {
-  global.fetch = jest.fn(() => Promise.resolve(new Response(JSON.stringify({ success: true, data: {} }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  }))) as typeof fetch;
+  global.fetch = jest.fn((input: RequestInfo | URL) => {
+    const url = String(input);
+    const data = url.includes('/billing/invoice-orders') ? { orders: [], empty: true } : {};
+    return Promise.resolve(new Response(JSON.stringify({ success: true, data }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }));
+  }) as typeof fetch;
   useAppStore.setState({
     user: {
       id: '11111111-1111-4111-8111-111111111111',

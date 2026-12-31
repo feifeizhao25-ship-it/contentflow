@@ -75,6 +75,14 @@ await check('apiClient：后端的中文业务原因（error.message）能显示
   await assert.rejects(() => apiClient.get('/x'), (e) => e.message === '发布次数已达上限，请升级套餐');
 });
 
+await check('apiClient：未登录 401 提示请先登录，不说成服务故障', async () => {
+  globalThis.fetch = async () => json(401, envelope('Unauthorized', 'UNAUTHORIZED'));
+  await assert.rejects(
+    () => apiClient.get('/users/me', { redirectOn401: false }),
+    (e) => e.message === '请先登录' && e.status === 401,
+  );
+});
+
 await check('apiClient：英文原因与非 JSON 响应用中文兜底', async () => {
   globalThis.fetch = async () => json(500, envelope('Internal server error'));
   await assert.rejects(() => apiClient.get('/x'), (e) => e.message === '服务响应异常，请稍后重试');

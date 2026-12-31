@@ -130,9 +130,19 @@ export default function PublishPage() {
             <Alert type="info" showIcon message="各平台的发布方式" description={PUBLISH_CHANNEL_NOTICE} />
             <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm space-y-2">
                 <h2 className="font-bold">发布渠道状态</h2>
-                {channelRows.length ? channelRows.map((row) => (
-                    <p key={row.platform}><span className="font-medium">{platformDisplay(row.platform).name}</span>：{channelModeLabel(row.mode)}。{row.hint}</p>
-                )) : <p className="text-zinc-600">正在读取各平台当前模式…</p>}
+                {channelRows.length ? (
+                    <>
+                        {channelRows.map((row) => (
+                            <p key={row.platform}>
+                                <span className="font-medium">{platformDisplay(row.platform).name}</span>
+                                ：{channelModeLabel(row.mode)}
+                            </p>
+                        ))}
+                        {[...new Set(channelRows.map((row) => row.hint).filter(Boolean))].map((hint) => (
+                            <p key={hint} className="text-zinc-600">{hint}</p>
+                        ))}
+                    </>
+                ) : <p className="text-zinc-600">正在读取各平台当前模式…</p>}
             </section>
             <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
             <ComplianceReviewNotice />

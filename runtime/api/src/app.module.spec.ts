@@ -1,6 +1,8 @@
 import { AchievementModule } from './modules/achievement/achievement.module';
 import { CompetitorModule } from './modules/competitor/competitor.module';
 import { DesktopHelperModule } from './modules/desktop-helper/desktop-helper.module';
+import { ViralLabModule } from './modules/viral-lab/viral-lab.module';
+import { InboxModule } from './modules/inbox/inbox.module';
 import { GrowthModule } from './modules/growth/growth.module';
 import { SelfImproveModule } from './modules/growth/self-improve/self-improve.module';
 import { HotModule } from './modules/hot/hot.module';
@@ -22,6 +24,8 @@ describe('market module isolation', () => {
     QuestModule,
     AchievementModule,
     DesktopHelperModule,
+    ViralLabModule,
+    InboxModule,
   ];
 
   it('does not register domestic-only controllers in the global API', () => {

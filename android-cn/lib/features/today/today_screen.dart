@@ -45,7 +45,7 @@ class TodayScreen extends ConsumerWidget {
                 data: (schedules) =>
                     _buildScheduleList(context, schedules),
                 loading: () => const SliverToBoxAdapter(
-                  child: const CfLoading(),
+                  child: CfLoading(),
                 ),
                 error: (e, _) =>
                     SliverToBoxAdapter(child: Center(child: Text(friendlyError(e)))),
@@ -59,7 +59,7 @@ class TodayScreen extends ConsumerWidget {
                   child: _buildAnalyticsSummary(context, summary),
                 ),
                 loading: () => const SliverToBoxAdapter(
-                  child: const CfLoading(),
+                  child: CfLoading(),
                 ),
                 error: (e, _) => const SliverToBoxAdapter(
                   child: Padding(

@@ -82,7 +82,7 @@ class ApiException implements Exception {
       case 400:
         return '提交的内容不符合要求，请修改主题后重试';
       case 401:
-        return '登录已失效，请重新登录';
+        return '请先登录';
       case 402:
       case 403:
         return '当前套餐或权限不足，请在网页端查看套餐';

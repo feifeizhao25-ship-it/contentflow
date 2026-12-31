@@ -10,6 +10,7 @@ import { LibraryService } from './library.service';
 import { LibraryStore } from './store';
 import * as review from './live/review';
 import { FakeUser, fakePrisma, tmpStore } from './test-helpers';
+import { dayStr, shanghaiToday } from './live/util';
 
 describe('资料库接口 /api/v1/library', () => {
   let app: INestApplication;
@@ -27,7 +28,8 @@ describe('资料库接口 /api/v1/library', () => {
     store = tmpStore();
     const doc = store.loadDoc();
     const ctx = { doc, state: store.loadState(), log: store.log, now: () => new Date() };
-    for (const e of doc.entries.slice(0, 9)) review.approve(ctx, e.id, '测试审核人', '2026-10-01'); // 无来源快照：不写 reviewed_hash
+    const today = dayStr(shanghaiToday(new Date()));
+    for (const e of doc.entries.slice(0, 9)) review.approve(ctx, e.id, '测试审核人', today); // 无来源快照：不写 reviewed_hash
     store.saveDoc(doc);
     const moduleRef = await Test.createTestingModule({
       controllers: [LibraryController],

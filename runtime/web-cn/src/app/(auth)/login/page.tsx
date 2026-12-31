@@ -13,6 +13,7 @@ import { SmsCodeInput } from '@/components/auth/SmsCodeInput';
 import { safeErrorText } from '@/lib/api-error';
 import { FilingFooter } from '@/components/layout/FilingFooter';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { useAppStore } from '@/store/appStore';
 
 export default function LoginPage() {
     const [loading, setLoading] = useState(false);
@@ -23,6 +24,8 @@ export default function LoginPage() {
 
     const finish = (user: unknown) => {
         localStorage.setItem('user_info', JSON.stringify(user));
+        useAppStore.setState({ user: null, tenant: null });
+        void useAppStore.getState().initializeAuth();
         message.success('登录成功！');
         const params = new URLSearchParams(window.location.search);
         const stored = window.sessionStorage.getItem('ff_login_redirect');

@@ -24,6 +24,7 @@ const PROTECTED_SEGMENTS = new Set([
     'growth',
     'knowledge-review',
     'hot',
+    'inbox',
     'materials',
     'monetization',
     'my-videos',
@@ -37,8 +38,10 @@ const PROTECTED_SEGMENTS = new Set([
     'settings',
     'studio',
     'team',
+    'team-board',
     'traffic-sandwich',
     'video-studio',
+    'viral-lab',
 ]);
 
 export async function proxy(request: NextRequest) {

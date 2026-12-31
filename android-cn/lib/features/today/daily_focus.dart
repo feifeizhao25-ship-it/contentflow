@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/error_text.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 
@@ -89,11 +90,12 @@ class DailyFocusCard extends ConsumerWidget {
         now: (clock ?? DateTime.now)(),
       );
       if (anyFailed && focus == null) {
+        final failed = all.firstWhere((item) => item.hasError);
         body = Column(
           key: const ValueKey('daily-focus-error'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('服务暂不可用，点击重试', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(friendlyError(failed.error, fallback: '服务暂不可用，点击重试'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             TextButton(
               key: const ValueKey('daily-focus-retry'),

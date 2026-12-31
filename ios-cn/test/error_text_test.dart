@@ -13,7 +13,7 @@ void main() {
 
   test('后端给的中文提示原样显示；401 提示重新登录', () {
     expect(friendlyError(ApiException('本月 AI 额度已用完', statusCode: 429)), '本月 AI 额度已用完');
-    expect(friendlyError(ApiException('Unauthorized', statusCode: 401)), '登录已失效，请重新登录');
+    expect(friendlyError(ApiException('Unauthorized', statusCode: 401)), '请先登录');
     expect(friendlyError(ApiException('密码不正确', statusCode: 401)), '密码不正确');
   });
 

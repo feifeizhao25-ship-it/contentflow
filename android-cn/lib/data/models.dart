@@ -670,6 +670,7 @@ class User {
   final String? phone;
   final String? avatar;
   final String plan; // free, pro, enterprise
+  final String role;
   final int apiUsage;
   final int apiLimit;
   final int storageUsage;
@@ -682,11 +683,27 @@ class User {
     this.phone,
     this.avatar,
     required this.plan,
+    this.role = 'member',
     required this.apiUsage,
     required this.apiLimit,
     required this.storageUsage,
     required this.storageLimit,
   });
+
+  bool get canManageWorkspace => role == 'owner' || role == 'admin';
+
+  String get roleLabel {
+    switch (role) {
+      case 'owner':
+        return '所有者';
+      case 'admin':
+        return '管理员';
+      case 'editor':
+        return '编辑';
+      default:
+        return '成员';
+    }
+  }
 
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
@@ -696,6 +713,7 @@ class User {
       phone: json['phone']?.toString(),
       avatar: json['avatar'] ?? json['avatar_url'],
       plan: planIdFromUserJson(json),
+      role: (json['role'] ?? 'member').toString(),
       apiUsage: json['api_usage'] ?? 0,
       apiLimit: json['api_limit'] ?? 1000,
       storageUsage: json['storage_usage'] ?? 0,

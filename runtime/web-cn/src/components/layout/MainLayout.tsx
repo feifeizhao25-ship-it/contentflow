@@ -114,7 +114,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
             apiClient.get('/billing/subscription', { redirectOn401: false })
                 .then((r) => { if (alive) setPlan(planBadge(r)); })
                 .catch(() => { if (alive) setPlan(planBadge(null)); });
-            if (!useAppStore.getState().user) void initializeAuth();
+            void initializeAuth();
         })();
         return () => { alive = false; };
     }, [pathname, initializeAuth]);
@@ -157,6 +157,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 // 登录态是 httpOnly 的 ff_token，只有服务端能清（原来调的是 Supabase 退出，cookie 还在）。
                 const { logout } = await import('@/lib/session');
                 await logout();
+                useAppStore.setState({ user: null, tenant: null });
             }
         },
     ];
@@ -243,6 +244,42 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         />
                     </ConfigProvider>
                     <Link
+                        href="/viral-lab"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={clsx(
+                            "mx-3 mb-3 block rounded-lg border px-3 py-2 text-sm font-semibold",
+                            sidebarCollapsed && "px-1 text-center",
+                            pathname === '/viral-lab' ? "border-zinc-900" : "border-zinc-300",
+                        )}
+                        style={isDarkMode
+                            ? { color: '#fafafa', backgroundColor: pathname === '/viral-lab' ? '#3f3f46' : 'transparent' }
+                            : { color: '#18181b', backgroundColor: pathname === '/viral-lab' ? '#e4e4e7' : '#ffffff' }}
+                    >
+                        {sidebarCollapsed ? "爆" : "爆款实验室"}
+                    </Link>
+                    <Link
+                        href="/inbox"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={clsx(
+                            "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
+                            sidebarCollapsed && "px-1 text-center",
+                            isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
+                        )}
+                    >
+                        {sidebarCollapsed ? "收" : "互动收件箱"}
+                    </Link>
+                    <Link
+                        href="/team-board"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={clsx(
+                            "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
+                            sidebarCollapsed && "px-1 text-center",
+                            isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
+                        )}
+                    >
+                        {sidebarCollapsed ? "产" : "团队产出看板"}
+                    </Link>
+                    <Link
                         href="/rules"
                         onClick={() => setMobileMenuOpen(false)}
                         className={clsx(
@@ -254,6 +291,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         {sidebarCollapsed ? "规" : "规则库"}
                     </Link>
                     {isWorkspaceAdmin(user?.role) ? (
+                        <>
                         <Link
                             href="/admin/review"
                             onClick={() => setMobileMenuOpen(false)}
@@ -265,6 +303,18 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         >
                             {sidebarCollapsed ? "审" : "人工审核"}
                         </Link>
+                        <Link
+                            href="/admin/invoices"
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={clsx(
+                                "mx-3 mb-3 block rounded-lg px-3 py-2 text-sm font-medium",
+                                sidebarCollapsed && "px-1 text-center",
+                                isDarkMode ? "text-zinc-100 hover:bg-zinc-800" : "text-zinc-800 hover:bg-zinc-100",
+                            )}
+                        >
+                            {sidebarCollapsed ? "票" : "开票申请"}
+                        </Link>
+                        </>
                     ) : null}
                 </div>
 

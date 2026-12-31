@@ -5,6 +5,7 @@ import 'api_exception.dart';
 import 'models.dart';
 import 'subscription_status.dart';
 import 'token_storage.dart';
+import 'workspace_models.dart';
 
 /// The pack is built from several sequential model calls, so this one request may legitimately
 /// take longer than the 30 s default used everywhere else.
@@ -534,6 +535,216 @@ class ApiClient {
     return _handle(
       () => _dio.post('/billing/orders/reconcile', data: {'orderNo': orderNo}),
       (payload) => _extractMap(payload),
+    );
+  }
+
+  Future<T> _workspaceCall<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on ApiException catch (error) {
+      if (error.statusCode == 402 || error.message.contains('费用已达上限')) {
+        throw ApiException(kViralLabQuotaMessage, statusCode: error.statusCode);
+      }
+      rethrow;
+    }
+  }
+
+  // ============== 爆款实验室 ==============
+
+  Future<ViralLabCapability> getViralLabCapabilities() {
+    return _handle(
+      () => _dio.get('/viral-lab/capabilities'),
+      (payload) => ViralLabCapability.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<ViralLabSources> getViralLabSources() {
+    return _handle(
+      () => _dio.get('/viral-lab/sources'),
+      (payload) => ViralLabSources.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<List<ViralDiagnosis>> listViralLabReports() {
+    return _handle(
+      () => _dio.get('/viral-lab/reports'),
+      (payload) => [
+        for (final item in workspaceMaps(_extractMap(payload)['reports'])) ViralDiagnosis.fromJson(item),
+      ],
+    );
+  }
+
+  Future<ViralDiagnosis> getViralLabReport(String id) {
+    return _handle(
+      () => _dio.get('/viral-lab/reports/$id'),
+      (payload) => ViralDiagnosis.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<ViralDiagnosis> diagnoseViralLab({
+    String? contentId,
+    String? publishTaskId,
+    String? title,
+    String? body,
+  }) {
+    return _workspaceCall(() => _handle(
+          () => _dio.post(
+            '/viral-lab/diagnose',
+            options: Options(receiveTimeout: kGenerateTimeout),
+            data: {
+              if (contentId != null && contentId.isNotEmpty) 'contentId': contentId,
+              if (publishTaskId != null && publishTaskId.isNotEmpty) 'publishTaskId': publishTaskId,
+              if (title != null) 'title': title,
+              if (body != null) 'body': body,
+            },
+          ),
+          (payload) => ViralDiagnosis.fromJson(_extractMap(payload)),
+        ));
+  }
+
+  Future<ViralReplicaResult> replicaViralLab(String id, List<String> platforms) {
+    return _workspaceCall(() => _handle(
+          () => _dio.post(
+            '/viral-lab/reports/$id/replica',
+            options: Options(receiveTimeout: kGenerateTimeout),
+            data: {'platforms': platforms},
+          ),
+          (payload) => ViralReplicaResult.fromJson(_extractMap(payload)),
+        ));
+  }
+
+  // ============== 互动收件箱 ==============
+
+  Future<InboxBoard> listInbox({String platform = '', String status = '', String kind = '', String intent = ''}) {
+    return _handle(
+      () => _dio.get('/inbox', queryParameters: {
+        if (platform.isNotEmpty) 'platform': platform,
+        if (status.isNotEmpty) 'status': status,
+        if (kind.isNotEmpty) 'kind': kind,
+        if (intent.isNotEmpty) 'intent': intent,
+      }),
+      (payload) => InboxBoard.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<String> importInboxCsv(String csv) {
+    return _handle(
+      () => _dio.post('/inbox/import', data: {'csv': csv}),
+      (payload) {
+        final map = _extractMap(payload);
+        final notice = workspaceText(map['notice']);
+        return notice.isEmpty ? '导入完成' : notice;
+      },
+    );
+  }
+
+  /// 自动外发一律拒绝。界面不得提供发送按钮。
+  Future<void> refuseInboxAutoSend() {
+    return _handle(
+      () => _dio.post('/inbox/send', data: const {}),
+      (_) {},
+    );
+  }
+
+  Future<InboxItem> markInboxRead(String id) {
+    return _handle(
+      () => _dio.post('/inbox/$id/read', data: const {}),
+      (payload) => InboxItem.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<InboxItem> markInboxIntent(String id, String intent) {
+    return _handle(
+      () => _dio.post('/inbox/$id/intent', data: {'intent': intent}),
+      (payload) => InboxItem.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<InboxItem> archiveInbox(String id) {
+    return _handle(
+      () => _dio.post('/inbox/$id/archive', data: const {}),
+      (payload) => InboxItem.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<InboxReplyDraft> createInboxReplyDraft(String id) {
+    return _handle(
+      () => _dio.post('/inbox/$id/reply-draft', data: const {}),
+      (payload) => InboxReplyDraft.fromJson(_extractMap(payload)),
+    );
+  }
+
+  /// 保存人工改过的草稿。服务端只存文本，不会对外发送。
+  Future<InboxReplyDraft> saveInboxReplyDraft(String id, String draft) {
+    return _handle(
+      () => _dio.post('/inbox/$id/reply-draft', data: {'useAi': true, 'aiDraft': draft}),
+      (payload) => InboxReplyDraft.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<String> markInboxCopied(String id) {
+    return _handle(
+      () => _dio.post('/inbox/$id/copied', data: const {}),
+      (payload) {
+        final notice = workspaceText(_extractMap(payload)['notice']);
+        return notice.isEmpty ? '草稿已复制。请到对应平台人工粘贴并确认后再发出。' : notice;
+      },
+    );
+  }
+
+  Future<InboxItem> markInboxReplied(String id) {
+    return _handle(
+      () => _dio.post('/inbox/$id/mark-replied', data: const {}),
+      (payload) => InboxItem.fromJson(_extractMap(payload)),
+    );
+  }
+
+  // ============== 团队看板 ==============
+
+  Future<TeamBoard> getTeamBoard(int days) {
+    return _handle(
+      () => _dio.get('/team/board', queryParameters: {'days': days}),
+      (payload) => TeamBoard.fromJson(_extractMap(payload)),
+    );
+  }
+
+  // ============== 开票 ==============
+
+  Future<InvoiceOrderList> listInvoiceOrders() {
+    return _handle(
+      () => _dio.get('/billing/invoice-orders'),
+      (payload) => InvoiceOrderList.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<InvoiceOrder> applyInvoice(String orderNo, Map<String, dynamic> body) {
+    return _handle(
+      () => _dio.post('/billing/invoice-orders/$orderNo/invoice', data: body),
+      (payload) => InvoiceOrder.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<AdminInvoiceList> listAdminInvoices({String status = 'pending'}) {
+    return _handle(
+      () => _dio.get('/admin/invoices', queryParameters: {'status': status, 'page': 1, 'pageSize': 50}),
+      (payload) => AdminInvoiceList.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<AdminInvoiceRow> issueAdminInvoice(String orderNo, {required String invoiceNumber, String? invoicePdfUrl}) {
+    return _handle(
+      () => _dio.post('/admin/invoices/$orderNo/issue', data: {
+        'invoice_number': invoiceNumber,
+        if (invoicePdfUrl != null && invoicePdfUrl.isNotEmpty) 'invoice_pdf_url': invoicePdfUrl,
+      }),
+      (payload) => AdminInvoiceRow.fromJson(_extractMap(payload)),
+    );
+  }
+
+  Future<AdminInvoiceRow> rejectAdminInvoice(String orderNo, {required String rejectReason}) {
+    return _handle(
+      () => _dio.post('/admin/invoices/$orderNo/reject', data: {'reject_reason': rejectReason}),
+      (payload) => AdminInvoiceRow.fromJson(_extractMap(payload)),
     );
   }
 

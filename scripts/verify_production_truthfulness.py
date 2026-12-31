@@ -146,9 +146,52 @@ forbid(
     "runtime/web-cn/src/components/video/LongToShortPanel.tsx",
     ("placeholder.com", "假数据", "示例成片"),
 )
+# P2-2：/viral-lab 是真实的爆款诊断与一键复刻工作台。
+require(
+    "runtime/web-cn/src/app/(main)/viral-lab/page.tsx",
+    ("ViralLabPanel",),
+)
+require(
+    "runtime/web-cn/src/components/viral-lab/ViralLabPanel.tsx",
+    (
+        "'/viral-lab/capabilities'",
+        "'/viral-lab/diagnose'",
+        "还没有诊断记录",
+        "一键复刻并写入草稿箱",
+    ),
+)
+forbid(
+    "runtime/web-cn/src/components/viral-lab/ViralLabPanel.tsx",
+    ("placeholder.com", "假数据", "示例报告"),
+)
+require(
+    "runtime/api/src/modules/viral-lab/viral-lab.controller.ts",
+    ("viral-lab", "JwtAuthGuard"),
+)
 require(
     "runtime/api/src/modules/video/clip.controller.ts",
     ("video/clips", "JwtAuthGuard"),
+)
+# P2-1：互动收件箱与团队产出看板只汇总真实导入数据，回复不得自动外发。
+require(
+    "runtime/api/src/modules/inbox/inbox.service.ts",
+    ("不会展示示例评论", "refuseAutoSend"),
+)
+require(
+    "runtime/api/src/modules/inbox/inbox.constants.ts",
+    ("不会自动对外发送",),
+)
+require(
+    "runtime/web-cn/src/app/(main)/inbox/page.tsx",
+    ("不会展示示例评论", "/inbox/import", "生成回复草稿"),
+)
+require(
+    "runtime/web-cn/src/app/(main)/team-board/page.tsx",
+    ("不会补演示数字", "/team/board?days="),
+)
+forbid(
+    "runtime/web-cn/src/app/(main)/inbox/page.tsx",
+    ("假评论", "演示私信", "示例评论列表"),
 )
 require(
     "runtime/api/src/modules/video/clip-stt.ts",
