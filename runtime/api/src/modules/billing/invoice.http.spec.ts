@@ -43,7 +43,7 @@ function createInvoiceDb() {
     },
   ];
   const tenants = {
-    'tenant-1': { name: '测试工作室' },
+    'tenant-1': { name: '=测试工作室' },
     'tenant-2': { name: '=其他工作区' },
   };
 
@@ -206,7 +206,7 @@ describe('数电发票接口', () => {
 
   it('导出时转义以等号开头的工作区名称', async () => {
     db._orders.push({
-      order_no: 'CF-INJECT-1', tenant_id: 'tenant-2', plan_id: 'pro', billing_cycle: 'monthly',
+      order_no: 'CF-INJECT-1', tenant_id: 'tenant-1', plan_id: 'pro', billing_cycle: 'monthly',
       product_name: '专业版', amount: 99, currency: 'CNY', status: 'paid',
       paid_at: new Date('2026-12-04T02:00:00.000Z'), invoice_requested: true,
       invoice_info: {
@@ -218,7 +218,29 @@ describe('数电发票接口', () => {
       created_at: new Date('2026-12-04T01:00:00.000Z'), updated_at: new Date('2026-12-04T03:00:00.000Z'),
     });
     const csv = await api().get('/api/v1/admin/invoices/export?status=pending').expect(200);
-    expect(csv.text).toContain("'=其他工作区");
+    expect(csv.text).toContain("'=测试工作室");
+    expect(csv.text).not.toContain('CF-OTHER-1');
+  });
+
+  it('其他工作区所有者不能查看、导出或处理本工作区的开票申请', async () => {
+    await api().post('/api/v1/billing/invoice-orders/CF-PAID-1/invoice').send(applyBody).expect(201);
+
+    me = { id: 'owner-2', tenantId: 'tenant-2', role: 'owner' };
+    const listed = await api().get('/api/v1/admin/invoices?status=all').expect(200);
+    expect(listed.body.data.items.map((row: { order_no: string }) => row.order_no)).not.toContain('CF-PAID-1');
+
+    const csv = await api().get('/api/v1/admin/invoices/export?status=all').expect(200);
+    expect(csv.text).not.toContain('CF-PAID-1');
+
+    const issue = await api().post('/api/v1/admin/invoices/CF-PAID-1/issue').send({
+      invoice_number: '24442000000012345678',
+    });
+    expect(issue.status).toBe(404);
+
+    const reject = await api().post('/api/v1/admin/invoices/CF-PAID-1/reject').send({
+      reject_reason: '不应处理其他工作区申请',
+    });
+    expect(reject.status).toBe(404);
   });
 
   it('没有已支付订单时返回空列表', async () => {

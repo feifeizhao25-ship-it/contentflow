@@ -82,7 +82,7 @@ export class InvoiceService {
   }
 
   async listAdmin(actor: InvoiceActor | undefined, query: { status?: unknown; page?: unknown; pageSize?: unknown }) {
-    await this.requireAdmin(actor);
+    const { tenantId } = await this.requireAdmin(actor);
     let status: ReturnType<typeof parseAdminStatusFilter>;
     try {
       status = parseAdminStatusFilter(query.status);
@@ -90,7 +90,7 @@ export class InvoiceService {
       this.rethrowValidation(error);
     }
     const paging = normalizeInvoicePaging(query.page, query.pageSize);
-    const allRows = await this.loadAdminRows('all');
+    const allRows = await this.loadAdminRows(tenantId, 'all');
     const rows = status === 'all' ? allRows : allRows.filter((row) => row.invoice_status === status);
     const start = (paging.page - 1) * paging.pageSize;
     return {
@@ -107,14 +107,14 @@ export class InvoiceService {
   }
 
   async exportAdminCsv(actor: InvoiceActor | undefined, statusQuery: unknown) {
-    await this.requireAdmin(actor);
+    const { tenantId } = await this.requireAdmin(actor);
     let status: ReturnType<typeof parseAdminStatusFilter>;
     try {
       status = parseAdminStatusFilter(statusQuery);
     } catch (error) {
       this.rethrowValidation(error);
     }
-    const rows = await this.loadAdminRows(status);
+    const rows = await this.loadAdminRows(tenantId, status);
     return invoiceRowsToCsv(rows);
   }
 
@@ -123,8 +123,8 @@ export class InvoiceService {
     orderNo: string,
     body: { invoice_number?: unknown; invoice_pdf_url?: unknown; note?: unknown },
   ) {
-    await this.requireAdmin(actor);
-    const order = await this.findRequestedOrder(orderNo);
+    const { tenantId } = await this.requireAdmin(actor);
+    const order = await this.findRequestedOrder(tenantId, orderNo);
     const current = readInvoiceInfo(order.invoice_info);
     if (!current || current.status !== 'pending') {
       throw new BadRequestException('只有审核中的申请可以标记为已开具');
@@ -160,8 +160,8 @@ export class InvoiceService {
   }
 
   async reject(actor: InvoiceActor | undefined, orderNo: string, body: { reject_reason?: unknown }) {
-    await this.requireAdmin(actor);
-    const order = await this.findRequestedOrder(orderNo);
+    const { tenantId } = await this.requireAdmin(actor);
+    const order = await this.findRequestedOrder(tenantId, orderNo);
     const current = readInvoiceInfo(order.invoice_info);
     if (!current || current.status !== 'pending') {
       throw new BadRequestException('只有审核中的申请可以驳回');
@@ -194,9 +194,9 @@ export class InvoiceService {
     return presentAdminInvoiceRow(saved);
   }
 
-  private async loadAdminRows(status: ReturnType<typeof parseAdminStatusFilter>) {
+  private async loadAdminRows(tenantId: string, status: ReturnType<typeof parseAdminStatusFilter>) {
     const orders = await this.prisma.paymentOrder.findMany({
-      where: { invoice_requested: true },
+      where: { tenant_id: tenantId, invoice_requested: true },
       include: { tenant: { select: { name: true } } },
       orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
     });
@@ -215,11 +215,11 @@ export class InvoiceService {
     return order;
   }
 
-  private async findRequestedOrder(orderNo: string) {
+  private async findRequestedOrder(tenantId: string, orderNo: string) {
     const normalized = String(orderNo || '').trim();
     if (!normalized) throw new BadRequestException('请提供订单号');
-    const order = await this.prisma.paymentOrder.findUnique({
-      where: { order_no: normalized },
+    const order = await this.prisma.paymentOrder.findFirst({
+      where: { order_no: normalized, tenant_id: tenantId },
       include: { tenant: { select: { name: true } } },
     });
     if (!order || !order.invoice_requested) throw new NotFoundException('没有这条开票申请');
@@ -254,7 +254,7 @@ export class InvoiceService {
     if (!manager) {
       throw new ForbiddenException('没有访问权限。只有工作区所有者或管理员可以处理开票申请。');
     }
-    return { userId: manager.id };
+    return { userId: manager.id, tenantId };
   }
 
   private rethrowValidation(error: unknown): never {
