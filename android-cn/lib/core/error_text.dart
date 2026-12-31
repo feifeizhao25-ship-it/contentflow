@@ -7,7 +7,7 @@ import '../data/api_exception.dart';
 String friendlyError(Object? error, {String fallback = '加载失败，请稍后重试'}) {
   if (error is ApiException) {
     if (_hasChinese(error.message)) return error.message; // 如「密码不正确」（注销时也是 401）
-    if (error.statusCode == 401) return '登录已失效，请重新登录';
+    if (error.statusCode == 401) return '请先登录';
     return fallback;
   }
   return fallback;

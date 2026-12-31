@@ -383,11 +383,11 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                             onClick={() => isFailed && toggleRow(task.id)}
                         >
                             {/* Left: Icon & Title（手机上标题占满一行，不再被右侧两栏挤掉） */}
-                            <div className="flex items-center gap-4 flex-1 min-w-0">
+                            <div className="flex items-center gap-4 flex-1 min-w-[12rem]">
                                 <div className="w-10 h-10 shrink-0 rounded-lg bg-zinc-100 flex items-center justify-center text-xl">
                                     {getPlatformIcon(task.platform)}
                                 </div>
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex-1">
                                     <div className="font-bold text-sm text-zinc-900 break-words">{task.title}</div>
                                     {titleLimitNote(task.title, task.platform) && <div className="text-xs text-red-700">{titleLimitNote(task.title, task.platform)}</div>}
                                     <div className="text-xs text-zinc-500">{task.account}</div>
@@ -408,7 +408,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                             </div>
 
                             {/* Right: Actions */}
-                            <div className="flex flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+                            <div className="flex flex-wrap items-center gap-2 sm:max-w-xl sm:justify-end">
                                 {task.status === 'manual_pending' && (
                                     <>
                                         <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制素材包</Button>

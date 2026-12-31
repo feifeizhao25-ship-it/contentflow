@@ -114,8 +114,9 @@ class ApiClient {
 
         if (!response.ok) {
             // 后端的错误在 error.message 里（信封 { success:false, error:{ message } }），
-            // 只认中文；没有中文原因才用通用提示。
-            const failure = new FriendlyApiError(apiErrorText(data) ?? '服务响应异常，请稍后重试');
+            // 只认中文；没有中文原因才用通用提示。未登录必须说「请先登录」，不能说成服务故障。
+            const fallback = response.status === 401 ? '请先登录' : '服务响应异常，请稍后重试';
+            const failure = new FriendlyApiError(apiErrorText(data) ?? fallback);
             failure.status = response.status;
             if (typeof data?.error?.code === 'string') failure.code = data.error.code;
             const compliance = data?.error?.compliance;

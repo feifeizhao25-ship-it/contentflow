@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:contentflow_cn/core/providers.dart';
+import 'package:contentflow_cn/data/api_exception.dart';
 import 'package:contentflow_cn/data/models.dart';
 import 'package:contentflow_cn/features/today/daily_focus.dart';
 
@@ -51,6 +52,20 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('daily-focus-empty')), findsOneWidget);
+  });
+
+  testWidgets('未登录时提示请先登录，不说成服务暂不可用', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        contentDraftsProvider.overrideWith((ref) async => throw ApiException('请先登录', statusCode: 401)),
+        todaySchedulesProvider.overrideWith((ref) async => <Schedule>[]),
+        analyticsOverviewProvider.overrideWith((ref) async => _overview()),
+      ],
+      child: MaterialApp(home: Scaffold(body: DailyFocusCard(clock: () => DateTime(2026, 11, 1)))),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('请先登录'), findsOneWidget);
+    expect(find.text('服务暂不可用，点击重试'), findsNothing);
   });
 
   testWidgets('接口失败时显示服务暂不可用，不误报还没有内容活动', (tester) async {
