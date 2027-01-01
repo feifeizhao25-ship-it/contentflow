@@ -95,7 +95,7 @@ export default function AnalyticsPage() {
     return (
         <div className="mx-auto w-full max-w-6xl min-w-0 space-y-5 px-4 py-6 sm:px-6">
             <PageHeader
-                icon={<BarChart3 className="h-5 w-5" aria-hidden />}
+                icon={<BarChart3 className="size-5" aria-hidden />}
                 title="数据分析"
                 subtitle="只统计多端燕里的自有数据。"
                 actions={(
@@ -106,8 +106,8 @@ export default function AnalyticsPage() {
                             options={[{ label: '本周', value: 'week' }, { label: '本月', value: 'month' }]}
                         />
                         <nav aria-label="本周报告下载" className="flex flex-wrap items-center gap-2 text-sm">
-                            <a className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white" aria-label="下载本周表格" href="/api/v1/analytics/weekly-report.xlsx" onClick={(event) => void saveReport(event, '/analytics/weekly-report.xlsx', 'weekly-report.xlsx')}><Download className="h-4 w-4" aria-hidden /><span className="sr-only">下载本周表格</span></a>
-                            <a className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white" aria-label="下载本周 PDF" href="/api/v1/analytics/weekly-report.pdf" onClick={(event) => void saveReport(event, '/analytics/weekly-report.pdf', 'weekly-report.pdf')}><FileText className="h-4 w-4" aria-hidden /><span className="sr-only">下载本周 PDF</span></a>
+                            <a className="inline-flex size-10 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-800" aria-label="下载本周表格" href="/api/v1/analytics/weekly-report.xlsx" onClick={(event) => void saveReport(event, '/analytics/weekly-report.xlsx', 'weekly-report.xlsx')}><Download className="size-4" aria-hidden /><span className="sr-only">下载本周表格</span></a>
+                            <a className="inline-flex size-10 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-800" aria-label="下载本周 PDF" href="/api/v1/analytics/weekly-report.pdf" onClick={(event) => void saveReport(event, '/analytics/weekly-report.pdf', 'weekly-report.pdf')}><FileText className="size-4" aria-hidden /><span className="sr-only">下载本周 PDF</span></a>
                             <Dropdown menu={{ items: [{ key: 'team', label: <a href="/team-board">团队产出看板</a> }, { key: 'inbox', label: <a href="/inbox">互动收件箱</a> }] }}>
                                 <button type="button" className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm">更多</button>
                             </Dropdown>

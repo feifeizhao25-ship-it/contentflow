@@ -336,6 +336,7 @@ body::before {
   background: var(--surface-inset);
   border: 1px solid var(--inset-border);
   border-radius: 12px;
+  color: var(--text-primary);
 }
 .cn-icon-tile {
   display: inline-flex;

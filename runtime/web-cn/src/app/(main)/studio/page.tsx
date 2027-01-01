@@ -738,11 +738,11 @@ function StudioContent() {
             <InfoDisclosure summary="短视频合成说明">
               <p>图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。数字人口播为企业定制版专属，尚未开通。</p>
             </InfoDisclosure>
-            <Link href="/video-studio" className="cn-inset flex items-center gap-2 p-3 text-sm font-semibold">
+            <Link href="/video-studio" className="cn-inset flex items-center gap-2 p-3 text-sm font-semibold text-zinc-900">
               <Clapperboard className="h-4 w-4" aria-hidden />
               打开 AI 长转短智能切片
             </Link>
-            <Link href="/viral-lab" className="cn-inset flex items-center gap-2 p-3 text-sm font-semibold">
+            <Link href="/viral-lab" className="cn-inset flex items-center gap-2 p-3 text-sm font-semibold text-zinc-900">
               打开爆款诊断与一键复刻
             </Link>
           </div>
