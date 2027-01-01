@@ -4,22 +4,27 @@ export const theme: ThemeConfig = {
     token: {
         // Primary colors - 活力紫 (Vibrant Purple)
         colorPrimary: '#4f46e5',
-        colorSuccess: '#10b981',
-        colorWarning: '#f59e0b',
-        colorError: '#ef4444',
         colorInfo: '#3b82f6',
 
         // Background & Surface
         colorBgContainer: '#ffffff',
         colorBgElevated: '#ffffff',
-        colorBgLayout: '#f8fafc',
+        colorBgLayout: '#F6F7FB',
+        colorText: '#18181B',
+        colorTextSecondary: '#52525B',
+        colorTextTertiary: '#6B6B76',
+        colorTextQuaternary: '#A1A1AA',
+        colorSuccess: '#047857',
+        colorWarning: '#B45309',
+        colorError: '#B91C1C',
 
         // Border
-        borderRadius: 8,
+        borderRadius: 12,
 
         // Typography
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-        fontSize: 14,
+        fontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+        fontSize: 15,
+        lineHeight: 1.73,
 
         // Spacing
         padding: 16,
@@ -29,7 +34,7 @@ export const theme: ThemeConfig = {
         Layout: {
             headerBg: '#ffffff',
             siderBg: '#1e1b4b', // 深靛蓝
-            bodyBg: '#f8fafc',
+            bodyBg: '#F6F7FB',
             headerPadding: '0 24px',
         },
         Menu: {
@@ -44,8 +49,8 @@ export const theme: ThemeConfig = {
             fontWeight: 500,
         },
         Card: {
-            borderRadius: 12,
-            boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
+            borderRadius: 20,
+            boxShadow: '0 1px 2px rgba(24,24,27,.04)',
         },
         Input: {
             borderRadius: 8,

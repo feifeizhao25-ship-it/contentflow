@@ -71,7 +71,7 @@ class _TeamBoardScreenState extends ConsumerState<TeamBoardScreen> {
                   const CfHeroBanner(
                     asset: 'assets/images/cf_empty_insights.webp',
                     title: '团队产出看板',
-                    subtitle: '按近 7 天、30 天或 90 天汇总本工作区真实草稿、发布和互动。没有数据时显示零，不会补演示数字。',
+                    subtitle: '没有数据时显示零，不会补演示数字。',
                   ),
                   const SizedBox(height: 8),
                   WorkspaceFilterBar(
@@ -111,12 +111,23 @@ class _TeamBoardScreenState extends ConsumerState<TeamBoardScreen> {
                         _metric('草稿', board.drafts),
                         _metric('已发布', board.published),
                         _metric('待审核', board.pendingReview),
-                        _metric('合规拦截', board.complianceBlocked),
-                        _metric('阅读或播放', board.views),
-                        _metric('点赞', board.likes),
                         _metric('评论', board.comments),
-                        _metric('收藏', board.saves),
-                        _metric('高意向已回复', board.highIntentConverted),
+                      ],
+                    ),
+                    ExpansionTile(
+                      title: const Text('更多指标'),
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _metric('合规拦截', board.complianceBlocked),
+                            _metric('阅读或播放', board.views),
+                            _metric('点赞', board.likes),
+                            _metric('收藏', board.saves),
+                            _metric('高意向已回复', board.highIntentConverted),
+                          ],
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),

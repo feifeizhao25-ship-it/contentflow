@@ -33,10 +33,11 @@ check('热度用万，不出现英文 k', () => {
 
 check('平台别名映射到中文名和图标，未知平台不把英文原值上屏', () => {
   assert.equal(platformDisplay('xiaohongshu').name, '小红书');
-  assert.equal(platformDisplay('xhs').icon, '📕');
+  assert.equal(platformDisplay('xhs').icon, 'xhs');
   assert.equal(platformDisplay('weibo').name, '微博');
   assert.notEqual(platformDisplay('weibo').icon, '👁️');
-  assert.equal(platformDisplay('bilibili').icon, '📺');
+  assert.equal(platformDisplay('bilibili').icon, 'bilibili');
+  assert.doesNotMatch(JSON.stringify(platformDisplay('xhs')), /[\u{1F300}-\u{1FAFF}]/u);
   assert.equal(platformDisplay('douyin').name, '抖音');
   assert.equal(platformDisplay('tiktok').name, '抖音');
   assert.equal(platformDisplay('some_new_platform').name, '其他平台');

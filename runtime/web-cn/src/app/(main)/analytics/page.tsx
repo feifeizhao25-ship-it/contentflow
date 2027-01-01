@@ -10,6 +10,9 @@ import { AiUsage, EngagementPlaceholder, FailureReasons, PublishStats, UserEngag
 import { RoiBoard } from '@/components/analytics/RoiBoard';
 import { PlatformExportUpload } from '@/components/analytics/PlatformExportUpload';
 import { ReviewLoopBoard } from '@/components/analytics/ReviewLoopBoard';
+import { PageHeader } from '@/components/ui/cn-kit';
+import { BarChart3, Download, FileText } from 'lucide-react';
+import { Dropdown } from 'antd';
 
 /**
  * 数据分析：只用自有数据（发布任务、内容、AI 生成记录），时间按北京时间。
@@ -91,26 +94,31 @@ export default function AnalyticsPage() {
 
     return (
         <div className="mx-auto w-full max-w-6xl min-w-0 space-y-5 px-4 py-6 sm:px-6">
-            <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                    <h1 className="text-2xl font-black">数据分析</h1>
-                    <p className="mt-1 text-sm leading-6 text-zinc-500">只统计多端燕里的自有数据：发布任务、内容与 AI 生成记录。时间按北京时间计算。</p>
-                </div>
-                <div className="flex min-w-0 flex-col gap-2 sm:items-end">
-                    <Segmented
-                        value={range}
-                        onChange={(value) => setRange(value as 'week' | 'month')}
-                        options={[{ label: '本周', value: 'week' }, { label: '本月', value: 'month' }]}
-                    />
-                    <nav aria-label="本周报告下载" className="flex flex-wrap gap-3 text-sm">
-                        <a className="font-medium text-indigo-800 underline" href="/api/v1/analytics/weekly-report.xlsx" onClick={(event) => void saveReport(event, '/analytics/weekly-report.xlsx', 'weekly-report.xlsx')}>下载本周表格</a>
-                        <a className="font-medium text-indigo-800 underline" href="/api/v1/analytics/weekly-report.pdf" onClick={(event) => void saveReport(event, '/analytics/weekly-report.pdf', 'weekly-report.pdf')}>下载本周 PDF</a>
-                        <a className="font-medium text-indigo-800 underline" href="/team-board">团队产出看板</a>
-                        <a className="font-medium text-indigo-800 underline" href="/inbox">互动收件箱</a>
-                    </nav>
-                    {downloadError && <p className="text-sm text-amber-700">{downloadError}</p>}
-                </div>
-            </header>
+            <PageHeader
+                icon={<BarChart3 className="h-5 w-5" aria-hidden />}
+                title="数据分析"
+                subtitle="只统计多端燕里的自有数据。"
+                actions={(
+                    <>
+                        <Segmented
+                            value={range}
+                            onChange={(value) => setRange(value as 'week' | 'month')}
+                            options={[{ label: '本周', value: 'week' }, { label: '本月', value: 'month' }]}
+                        />
+                        <nav aria-label="本周报告下载" className="flex flex-wrap items-center gap-2 text-sm">
+                            <a className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white" aria-label="下载本周表格" href="/api/v1/analytics/weekly-report.xlsx" onClick={(event) => void saveReport(event, '/analytics/weekly-report.xlsx', 'weekly-report.xlsx')}><Download className="h-4 w-4" aria-hidden /><span className="sr-only">下载本周表格</span></a>
+                            <a className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white" aria-label="下载本周 PDF" href="/api/v1/analytics/weekly-report.pdf" onClick={(event) => void saveReport(event, '/analytics/weekly-report.pdf', 'weekly-report.pdf')}><FileText className="h-4 w-4" aria-hidden /><span className="sr-only">下载本周 PDF</span></a>
+                            <Dropdown menu={{ items: [{ key: 'team', label: <a href="/team-board">团队产出看板</a> }, { key: 'inbox', label: <a href="/inbox">互动收件箱</a> }] }}>
+                                <button type="button" className="h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm">更多</button>
+                            </Dropdown>
+                            <a className="sr-only" href="/team-board">团队产出看板</a>
+                            <a className="sr-only" href="/inbox">互动收件箱</a>
+                        </nav>
+                    </>
+                )}
+            />
+            <p className="sr-only">只统计多端燕里的自有数据：发布任务、内容与 AI 生成记录。时间按北京时间计算。</p>
+            {downloadError && <p className="text-sm text-amber-700">{downloadError}</p>}
 
             {state === 'loading' && <Skeleton active paragraph={{ rows: 6 }} />}
 

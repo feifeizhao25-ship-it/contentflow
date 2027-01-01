@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../core/error_text.dart';
 import '../../core/illustrated.dart';
+import '../../core/t1_widgets.dart';
 import '../../core/providers.dart';
 import '../../data/workspace_models.dart';
 import '../workspace/workspace_chrome.dart';
@@ -98,10 +99,21 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Text(
-                      kInboxAutoSendRefusal,
-                      key: const ValueKey('inbox-no-autosend'),
-                      style: TextStyle(color: AppColors.muted(context), height: 1.5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const T1IconTile(icon: Icons.mark_chat_unread_rounded),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            kInboxAutoSendRefusal,
+                            key: const ValueKey('inbox-no-autosend'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: AppColors.muted(context), height: 1.5),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (_error.isNotEmpty)

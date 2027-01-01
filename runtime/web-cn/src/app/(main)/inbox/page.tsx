@@ -79,16 +79,17 @@ export default function InboxPage() {
     <main className="mx-auto w-full max-w-6xl min-w-0 space-y-5 px-4 py-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-black text-zinc-900">跨平台互动收件箱</h1>
-        <p className="text-sm leading-6 text-zinc-700">汇总公众号、小红书、抖音、B站、视频号、快手、知乎和百家号的评论与私信。回复草稿只供复制，必须由你在对应平台人工确认后发出。</p>
+        <p className="max-w-[680px] text-sm leading-6 text-zinc-700">汇总评论与私信。回复草稿只供复制，必须由你在对应平台人工确认后发出。</p>
+        <p className="sr-only">汇总公众号、小红书、抖音、B站、视频号、快手、知乎和百家号的评论与私信。回复草稿只供复制，必须由你在对应平台人工确认后发出。</p>
       </header>
 
       {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4"><p className="text-sm text-zinc-600">未读</p><p className="text-2xl font-black">{board?.unread ?? 0}</p></div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4"><p className="text-sm text-zinc-600">待回复</p><p className="text-2xl font-black">{board?.pending ?? 0}</p></div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4"><p className="text-sm text-zinc-600">高意向线索</p><p className="text-2xl font-black">{board?.highIntent ?? 0}</p></div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4"><p className="text-sm text-zinc-600">当前列表</p><p className="text-2xl font-black">{board?.total ?? 0}</p></div>
+        <div className="cn-card p-4"><p className="cn-kpi">{board?.unread ?? 0}</p><p className="text-sm text-zinc-600">未读</p></div>
+        <div className="cn-card p-4"><p className="cn-kpi">{board?.pending ?? 0}</p><p className="text-sm text-zinc-600">待回复</p></div>
+        <div className="cn-card p-4"><p className="cn-kpi">{board?.highIntent ?? 0}</p><p className="text-sm text-zinc-600">高意向线索</p></div>
+        <div className="cn-card p-4"><p className="cn-kpi">{board?.total ?? 0}</p><p className="text-sm text-zinc-600">当前列表</p></div>
       </section>
 
       <section className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">

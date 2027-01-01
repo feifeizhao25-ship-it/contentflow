@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../core/error_text.dart';
 import '../../core/illustrated.dart';
+import '../../core/t1_widgets.dart';
 import '../../core/providers.dart';
 import '../../data/api_exception.dart';
 import '../../data/workspace_models.dart';
@@ -351,8 +352,29 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
           const SizedBox(height: 4),
           Text(report.engineLabel.isEmpty ? '规则引擎离线分析' : report.engineLabel, style: TextStyle(color: AppColors.muted(context))),
           const SizedBox(height: 12),
-          if (report.radar.isNotEmpty) Center(child: SizedBox(width: 280, height: 280, child: CustomPaint(painter: _RadarPainter(report.radar)))),
-          _scoreLine('综合潜力', report.overallScore),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: const Color(0x144F46E5), borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              children: [
+                const T1IconTile(icon: Icons.auto_graph_rounded),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${report.overallScore}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.2)),
+                      Text('综合潜力 ${report.overallScore} 分', style: const TextStyle(fontSize: 13, height: 1.5)),
+                    ],
+                  ),
+                ),
+                T1StatusPill(label: report.overallScore >= 75 ? '较高' : report.overallScore >= 55 ? '中等' : '待加强'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (report.radar.isNotEmpty) Center(child: SizedBox(width: 240, height: 240, child: CustomPaint(painter: _RadarPainter(report.radar)))),
           _scoreLine('开头吸引', report.hookScore),
           _scoreLine('标题', report.titleScore),
           _scoreLine('结构', report.structureScore),
@@ -360,17 +382,33 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
           if (report.platformFit.isNotEmpty) ...[
             const SizedBox(height: 8),
             const Text('平台适配', style: TextStyle(fontWeight: FontWeight.w700)),
-            for (final row in report.platformFit) _scoreLine(row.label, row.score, comment: row.comment),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final row in report.platformFit)
+                  T1StatusPill(label: '${row.label} ${row.score}'),
+              ],
+            ),
+            for (final row in report.platformFit)
+              T1Disclosure(summary: '${row.label}说明', child: Text(row.comment, style: const TextStyle(height: 1.5))),
           ],
           if (report.actions.isNotEmpty) ...[
             const SizedBox(height: 8),
             const Text('优化建议', style: TextStyle(fontWeight: FontWeight.w700)),
-            for (final action in report.actions) Text('· $action', style: const TextStyle(height: 1.5)),
+            for (final action in report.actions)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: T1ActionRow(icon: Icons.tips_and_updates_rounded, title: action, reason: '按这条改完再人工确认'),
+              ),
           ],
           if (report.riskLevel.isNotEmpty) Text('合规风险：${report.riskLevel}'),
           if (report.complianceSuggestion.isNotEmpty) Text(report.complianceSuggestion, style: const TextStyle(height: 1.5)),
           if (report.complianceDisclaimer.isNotEmpty)
-            Text(report.complianceDisclaimer, style: TextStyle(color: AppColors.muted(context), height: 1.5)),
+            T1Disclosure(
+              summary: '诊断仅供参考，发布前需人工确认 · 说明',
+              child: Text(report.complianceDisclaimer, style: TextStyle(color: AppColors.muted(context), height: 1.5)),
+            ),
         ],
       ),
     );
@@ -382,8 +420,19 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$label  $score 分'),
-          if (comment.isNotEmpty) Text(comment, style: TextStyle(color: AppColors.muted(context), height: 1.4)),
+          Row(
+            children: [
+              Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+              Text('$score 分', style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: (score.clamp(0, 100)) / 100, minHeight: 6),
+          ),
+          if (comment.isNotEmpty)
+            T1Disclosure(summary: '查看说明', child: Text(comment, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppColors.muted(context), height: 1.5))),
         ],
       ),
     );

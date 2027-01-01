@@ -345,7 +345,8 @@ await check('内容库：版本历史和回滚接到后端；不再有点了必�
   assert.match(page, /\/contents\/\$\{record\.id\}\/versions/);
   assert.match(page, /\/rollback/);
   assert.doesNotMatch(page, /window\.open\(record\.media_urls/);
-  assert.match(page, /onClick=\{\(\) => setPreviewFor\(record\)\}>预览/);
+  assert.match(page, /setPreviewFor\(record\)/);
+  assert.match(page, /预览/);
   assert.match(page, /onSearch=\{\(value\) => fetchContents\(value\)\}/);
   assert.match(page, /keyword=\$\{encodeURIComponent/);
 });

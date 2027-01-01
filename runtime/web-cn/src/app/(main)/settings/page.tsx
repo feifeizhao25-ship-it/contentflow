@@ -94,16 +94,16 @@ export default function SettingsPage() {
     const [scheduleForm] = Form.useForm();
 
     const platformsList = [
-        { key: 'xhs', name: '小红书', icon: '📕' },
-        { key: 'douyin', name: '抖音', icon: '🎵' },
-        { key: 'channels', name: '视频号', icon: '📹' },
-        { key: 'wechat', name: '公众号', icon: '💬' },
-        { key: 'bilibili', name: 'B站', icon: '📺' },
-        { key: 'weibo', name: '微博', icon: '👁️' },
-        { key: 'zhihu', name: '知乎', icon: '🎓' },
-        { key: 'toutiao', name: '今日头条', icon: '📰' },
-        { key: 'kuaishou', name: '快手', icon: '🧡' },
-        { key: 'baijiahao', name: '百家号', icon: '🦅' },
+        { key: 'xhs', name: '小红书' },
+        { key: 'douyin', name: '抖音' },
+        { key: 'channels', name: '视频号' },
+        { key: 'wechat', name: '公众号' },
+        { key: 'bilibili', name: 'B站' },
+        { key: 'weibo', name: '微博' },
+        { key: 'zhihu', name: '知乎' },
+        { key: 'toutiao', name: '今日头条' },
+        { key: 'kuaishou', name: '快手' },
+        { key: 'baijiahao', name: '百家号' },
     ];
 
     useEffect(() => {
@@ -297,7 +297,7 @@ export default function SettingsPage() {
                                     <Divider style={{ margin: '12px 0' }} />
 
                                     {platformsList.map(p => (
-                                        <Form.Item key={p.key} label={`${p.icon} ${p.name}发帖频率`} style={{ marginBottom: 16 }}>
+                                        <Form.Item key={p.key} label={`${p.name}发帖频率`} style={{ marginBottom: 16 }}>
                                             <Space>
                                                 <Form.Item name={`${p.key}_freq`} noStyle>
                                                     <Select style={{ width: 100 }}>
@@ -526,16 +526,18 @@ export default function SettingsPage() {
     return (
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
             <div style={{ marginBottom: 24 }}>
-                <h1 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>管理设置</h1>
-                <p style={{ color: '#6b7280', marginTop: 4 }}>配置您的创作逻辑、团队权限与账户订阅</p>
-                <p style={{ marginTop: 8 }}><Link href="/persona">品牌人设与品牌资料</Link></p>
-                {isWorkspaceAdmin(user?.role) ? (
-                    <>
-                        <p style={{ marginTop: 8 }}><Link href="/admin/review">技能与规则人工审核</Link></p>
-                        <p style={{ marginTop: 8 }}><Link href="/admin/invoices">开票申请管理</Link></p>
-                    </>
-                ) : null}
-                <p style={{ marginTop: 8 }}><Link href="/studio?onboarding=1">重新打开新手引导</Link></p>
+                <h1 style={{ fontSize: 28, fontWeight: 600, margin: 0 }}>管理设置</h1>
+                <p style={{ color: '#52525B', marginTop: 4 }}>配置创作逻辑、团队权限与账户订阅</p>
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    <Link href="/persona" className="cn-card flex items-center justify-between p-4"><span><span className="block font-semibold">品牌人设与品牌资料</span><span className="text-sm text-zinc-500">称呼、读者、语气和禁用词</span></span><span>›</span></Link>
+                    {isWorkspaceAdmin(user?.role) ? (
+                        <>
+                            <Link href="/admin/review" className="cn-card flex items-center justify-between p-4"><span><span className="block font-semibold">技能与规则人工审核</span><span className="text-sm text-zinc-500">待审核资料不会直接上线</span></span><span>›</span></Link>
+                            <Link href="/admin/invoices" className="cn-card flex items-center justify-between p-4"><span><span className="block font-semibold">开票申请管理</span><span className="text-sm text-zinc-500">查看并处理开票申请</span></span><span>›</span></Link>
+                        </>
+                    ) : null}
+                    <Link href="/studio?onboarding=1" className="cn-card flex items-center justify-between p-4"><span><span className="block font-semibold">重新打开新手引导</span><span className="text-sm text-zinc-500">再走一遍首次使用步骤</span></span><span>›</span></Link>
+                </div>
                 <NotifySwitches />
             </div>
 

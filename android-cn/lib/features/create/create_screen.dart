@@ -472,7 +472,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               decoration: BoxDecoration(
                 border: Border(left: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5), width: 3)),
               ),
-              child: MarkdownText(pack.script, style: const TextStyle(fontSize: 15, height: 1.75)),
+              child: StructuredMarkdown(pack.script, style: const TextStyle(fontSize: 15, height: 1.75)),
             ),
             speak: plainFromMarkdown(pack.script),
           ),

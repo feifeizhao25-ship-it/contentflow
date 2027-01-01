@@ -80,8 +80,8 @@ class _Phase1HubScreenState extends ConsumerState<Phase1HubScreen> {
           const Text('公众号开发者凭证', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text('应用密钥加密保存，页面不会回显。校验失败会给出中文原因。'),
-          TextField(controller: _appId, decoration: const InputDecoration(labelText: '公众号应用编号')),
-          TextField(controller: _secret, obscureText: true, decoration: const InputDecoration(labelText: '公众号应用密钥')),
+          TextField(controller: _appId, decoration: const InputDecoration(labelText: '公众号应用编号', border: OutlineInputBorder())),
+          TextField(controller: _secret, obscureText: true, decoration: const InputDecoration(labelText: '公众号应用密钥', border: OutlineInputBorder())),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: () async {

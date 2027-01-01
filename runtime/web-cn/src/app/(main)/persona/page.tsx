@@ -82,18 +82,26 @@ export default function PersonaPage() {
         <h1 className="mt-2 text-2xl font-black">品牌人设</h1>
         <p className="mt-1 text-sm text-zinc-600">称呼、读者、语气和禁用词会写进创作请求。品牌资料只在本工作区检索。</p>
       </div>
-      <Card>
+      <Card title="基本信息">
         <div className="space-y-3">
           <Input aria-label="人设名称" placeholder="人设名称" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Input aria-label="称呼" placeholder="称呼" value={form.addressAs} onChange={(e) => setForm({ ...form, addressAs: e.target.value })} />
+        </div>
+      </Card>
+      <Card title="语气与受众">
+        <div className="space-y-3">
           <Input aria-label="目标读者" placeholder="目标读者" value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value })} />
           <div>
             <div className="mb-1 text-sm text-zinc-600">语气：更克制 {form.tone} 更口语</div>
             <Slider aria-label="语气" min={0} max={100} value={form.tone} onChange={(tone) => setForm({ ...form, tone })} />
           </div>
           <Input aria-label="常用词" placeholder="常用词，用空格或顿号分开" value={form.preferredTerms} onChange={(e) => setForm({ ...form, preferredTerms: e.target.value })} />
-          <Input aria-label="禁用词" placeholder="禁用词，用空格或顿号分开" value={form.bannedTerms} onChange={(e) => setForm({ ...form, bannedTerms: e.target.value })} />
           <Input.TextArea aria-label="示例段落" placeholder="示例段落" rows={4} value={form.sampleParagraph} onChange={(e) => setForm({ ...form, sampleParagraph: e.target.value })} />
+        </div>
+      </Card>
+      <Card title="禁用词">
+        <div className="space-y-3">
+          <Input aria-label="禁用词" placeholder="禁用词，用空格或顿号分开" value={form.bannedTerms} onChange={(e) => setForm({ ...form, bannedTerms: e.target.value })} />
           <Button type="primary" loading={saving} onClick={() => void save()}>{editing ? '保存修改' : '新建人设'}</Button>
         </div>
       </Card>

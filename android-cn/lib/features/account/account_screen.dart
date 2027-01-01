@@ -5,7 +5,6 @@ import '../../core/providers.dart';
 import '../../core/refresh_workspace.dart';
 import '../../data/models.dart';
 import 'plan_usage_screen.dart';
-import '../video/ai_short_video.dart';
 import '../phase1/phase1_hub.dart';
 import '../viral_lab/viral_lab_screen.dart';
 import '../inbox/inbox_screen.dart';
@@ -109,7 +108,6 @@ class AccountScreen extends ConsumerWidget {
 
         // Usage
         const SliverToBoxAdapter(child: PlanUsageCard()),
-        const SliverToBoxAdapter(child: AiShortVideoSection()),
 
         // Menu Items
         SliverToBoxAdapter(child: _buildSectionTitle('功能')),
@@ -344,9 +342,9 @@ class AccountScreen extends ConsumerWidget {
       child: Text(
         title,
         style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: Colors.grey,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF52525B),
         ),
       ),
     );

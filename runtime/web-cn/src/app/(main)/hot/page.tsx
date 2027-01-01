@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { apiClient } from '@/lib/api-client';
 import { flattenViralAnalysis, parseHotTopics } from '@/lib/page-data';
 import { formatCnDate, formatHeat, platformDisplay } from '@/lib/cn-display';
+import { PlatformGlyph } from '@/components/ui/cn-kit';
 import { AI_TEXT_LABEL } from '@/lib/ai-content-label';
 import { safeErrorText } from '@/lib/api-error';
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } from '@/components/voice/VoiceControls';
@@ -116,7 +117,7 @@ export default function HotPage() {
                             <Card className="rounded-[32px] border-none shadow-sm hover:shadow-xl transition-all cursor-pointer group hover:-translate-y-2 !bg-white dark:!bg-zinc-900" styles={{ body: { padding: '24px' } }}>
                                 <div className="flex justify-between mb-6">
                                     <div data-testid="hot-platform" data-name={platformDisplay(topic.platform).name} className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-xl" aria-label={platformDisplay(topic.platform).name}>
-                                        {platformDisplay(topic.platform).icon}
+                                        <PlatformGlyph platform={topic.platform} />
                                     </div>
                                     {topic.prediction === 'rising' && <Tag color="red" className="m-0 border-none font-bold px-2 rounded-lg">热度上升</Tag>}
                                 </div>

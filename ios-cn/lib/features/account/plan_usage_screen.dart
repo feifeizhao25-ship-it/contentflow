@@ -113,7 +113,9 @@ class _AiBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('本月 AI 额度', style: const TextStyle(fontSize: 14)),
+        Text('本月 AI 额度', style: const TextStyle(fontSize: 13, color: Color(0xFF52525B))),
+        const SizedBox(height: 8),
+        Text(summary, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
         const SizedBox(height: 8),
         if (fraction != null && !status.quotaUnconfirmed)
           ClipRRect(
@@ -121,12 +123,10 @@ class _AiBar extends StatelessWidget {
             child: LinearProgressIndicator(
               value: fraction,
               minHeight: 8,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation(fraction > 0.8 ? Colors.red : Colors.blue),
+              backgroundColor: const Color(0xFFE4E4E7),
+              valueColor: AlwaysStoppedAnimation(fraction > 0.8 ? const Color(0xFFB91C1C) : const Color(0xFF4F46E5)),
             ),
           ),
-        const SizedBox(height: 6),
-        Text(summary, style: const TextStyle(fontSize: 12, color: Colors.black54)),
       ],
     );
   }

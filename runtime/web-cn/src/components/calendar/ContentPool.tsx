@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Input, Select, Tag, Button } from 'antd';
 import { SearchOutlined, HolderOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
 import clsx from 'clsx';
+import { PlatformGlyph } from '@/components/ui/cn-kit';
 
 const { Option } = Select;
 
@@ -25,10 +26,7 @@ export const ContentPool = () => {
         { id: '4', title: '周末去哪儿玩', platforms: ['xhs', 'douyin', 'weixin'], duration: '60s', tags: ['#探店'], status: 'generated' },
     ]);
 
-    const getPlatformIcon = (key: string) => {
-        const map: any = { douyin: '🎵', xhs: '📕', weixin: '💬', bilibili: '📺' };
-        return map[key] || '📱';
-    };
+    const getPlatformIcon = (key: string) => <PlatformGlyph platform={key} size={12} />;
 
     return (
         <div className="h-full flex flex-col bg-white border-r border-zinc-200/60 w-[320px]">

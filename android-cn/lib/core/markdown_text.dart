@@ -4,6 +4,18 @@ import 'package:flutter/material.dart';
 ///
 /// 只支持生成结果里常见的子集：标题（#～######）、无序/有序列表、引用、分隔线、代码块，
 /// 行内的 **加粗**、*斜体*/_斜体_、`代码`、[文字](链接)（只显示文字）。不引入第三方包。
+class StructuredMarkdown extends StatelessWidget {
+  const StructuredMarkdown(this.source, {super.key, this.style});
+
+  final String source;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return MarkdownText(source, style: style ?? const TextStyle(fontSize: 15, height: 1.67));
+  }
+}
+
 class MarkdownText extends StatelessWidget {
   const MarkdownText(this.source, {super.key, this.style});
 
