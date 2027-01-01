@@ -5,6 +5,7 @@ import { ViralLabModule } from './modules/viral-lab/viral-lab.module';
 import { InboxModule } from './modules/inbox/inbox.module';
 import { GrowthModule } from './modules/growth/growth.module';
 import { SelfImproveModule } from './modules/growth/self-improve/self-improve.module';
+import { AutoEvolutionModule } from './modules/growth/auto-evolution/auto-evolution.module';
 import { HotModule } from './modules/hot/hot.module';
 import { LibraryModule } from './modules/library/library.module';
 import { PointsModule } from './modules/points/points.module';
@@ -18,6 +19,7 @@ describe('market module isolation', () => {
     CompetitorModule,
     GrowthModule,
     SelfImproveModule,
+    AutoEvolutionModule,
     LibraryModule,
     PointsModule,
     RewardsModule,

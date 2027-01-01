@@ -12,13 +12,21 @@ export interface GrowthSource {
   text: string;
   content_hash: string;
   tenant_id?: string | null;
-  review_status?: 'validated' | 'needs_review';
+  review_status?: 'validated' | 'needs_review' | 'approved';
+  status?: 'approved' | 'pending_review' | 'rejected_by_eval' | string;
 }
 
 export interface GrowthRegistry {
   sources_status: 'none' | 'validated' | 'review_required';
   sources: GrowthSource[];
   note?: string;
+}
+
+export interface SentenceCitation {
+  sentence: string;
+  source_id: string;
+  url: string;
+  title: string;
 }
 
 export interface Citation {
@@ -30,6 +38,7 @@ export interface Citation {
   clause?: string;
   freshness?: 'current' | 'expired_campaign' | 'stale';
   badge?: string;
+  sentences?: SentenceCitation[];
 }
 
 export interface TextEmbedder {

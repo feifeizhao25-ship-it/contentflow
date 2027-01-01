@@ -35,7 +35,7 @@ Future<void> _generate(WidgetTester tester, _Api api) async {
     child: const MaterialApp(home: Scaffold(body: CreateScreen())),
   ));
   await tester.enterText(find.byType(TextField).first, '冬季护肤');
-  await tester.tap(find.text('生成内容包'));
+  await tester.tap(find.text('一键生成多端内容'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }

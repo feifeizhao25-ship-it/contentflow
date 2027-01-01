@@ -1,23 +1,14 @@
-import React from 'react';
-import { BrandLogo } from '@/components/brand/BrandLogo';
-
 export default function Loading() {
     return (
-        <div className="fixed inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-md z-50">
-            <div className="relative flex h-24 w-24 items-center justify-center">
-                {/* Outer Ring */}
-                <div className="absolute inset-0 rounded-full border-t-2 border-l-2 border-indigo-500 animate-spin" style={{ animationDuration: '2s' }} />
-
-                {/* Middle Ring */}
-                <div className="absolute inset-3 rounded-full border-r-2 border-b-2 border-purple-500 animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }} />
-
-                <BrandLogo size={40} className="relative h-10 w-10 rounded-xl" />
+        <div className="mx-auto max-w-5xl space-y-4 px-4 py-8" aria-busy="true" aria-live="polite">
+            <div className="h-8 w-40 animate-pulse rounded-lg bg-zinc-200" />
+            <div className="h-28 animate-pulse rounded-2xl bg-white" />
+            <div className="grid gap-3 md:grid-cols-3">
+                <div className="h-24 animate-pulse rounded-2xl bg-white" />
+                <div className="h-24 animate-pulse rounded-2xl bg-white" />
+                <div className="h-24 animate-pulse rounded-2xl bg-white" />
             </div>
-
-            <div className="mt-8 text-center space-y-2">
-                <h3 className="text-xl font-bold text-white tracking-widest animate-pulse">多端燕</h3>
-                <p className="text-sm text-indigo-400 font-medium">加载中…</p>
-            </div>
+            <p className="text-sm text-zinc-500">正在加载，请稍候。</p>
         </div>
     );
 }

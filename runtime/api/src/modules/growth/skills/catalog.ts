@@ -232,7 +232,7 @@ const TRAFFIC_SKILL_DEFS: SkillDef[] = [
     version: '0.1.0',
     audience: 'user',
     title: '爆款黄金3秒钩子诊断',
-    summary: '诊断标题和开头是否在前三秒给出可核对信息，并给出可替换钩子。免费版给基础诊断，付费版给深度方案。',
+    summary: '诊断标题和开头是否在前三秒给出可核对信息，并给出可替换钩子。输出按钩子、正文、平台、合规、下一步五段组织。',
     changelog: [{ version: '0.1.0', date: '2026-12-24', note: '国内分发钩子诊断。草稿停在人工确认。' }],
     tier: 'free',
     triggerKeywords: ['钩子', '黄金3秒', '开头', '首屏', '标题诊断'],

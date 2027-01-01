@@ -79,7 +79,7 @@ export function CoverQuotePanel({ topic, script }: { topic: string; script?: str
   return (
     <section className="mt-4 rounded-2xl border border-zinc-200 p-3 text-sm" data-testid="cover-quote-panel">
       <h3 className="font-bold">封面与金句轮播</h3>
-      <p className="text-xs text-zinc-500">按平台规范尺寸生成封面和金句图。未配置生图密钥时使用本地排版渲染，并明示状态。每张图都带清晰可见的「AI 生成」标注。</p>
+      <p className="text-xs text-zinc-500">封面与金句</p>
       <Input className="mt-2" aria-label="封面上的标题" placeholder="叠在封面上的标题" value={title} onChange={(event) => setTitle(event.target.value)} />
       <div className="mt-2 flex flex-wrap gap-2">
         <Select aria-label="封面平台尺寸" value={platform} onChange={setPlatform} options={PLATFORMS} className="min-w-40" />
@@ -92,7 +92,7 @@ export function CoverQuotePanel({ topic, script }: { topic: string; script?: str
       {notice ? <p role="status" className="mt-2 text-xs text-zinc-600">{notice}</p> : null}
       <div className="mt-2 flex gap-2 overflow-x-auto">
         {images.length === 0 ? (
-          <p className="text-xs text-zinc-500">还没有生成封面。点上方按钮后，这里会显示真实图片，不会使用占位图。</p>
+          <p className="text-xs text-zinc-500">还没有封面</p>
         ) : images.map((image, index) => (
           <figure key={`${image.url.slice(0, 24)}-${index}`} className="w-36 shrink-0">
             {/* 生成结果是本地排版或模型返回的真实图片数据，不是占位链接 */}

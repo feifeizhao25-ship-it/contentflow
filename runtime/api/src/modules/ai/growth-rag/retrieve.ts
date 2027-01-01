@@ -110,6 +110,13 @@ function rankOrder(scores: number[]): number[] {
   return scores.map((score, index) => ({ score, index })).sort((a, b) => b.score - a.score).map((item) => item.index);
 }
 
+export function splitSentences(text: string): string[] {
+  return String(text ?? '')
+    .split(/(?<=[。！？\n])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 function freshnessOf(source: GrowthSource, now: Date): Citation['freshness'] {
   const expires = Date.parse(source.expires_at);
   if (Number.isFinite(expires) && expires <= now.getTime()) return 'expired_campaign';
@@ -171,16 +178,25 @@ export async function retrieve(query: string, sources: GrowthSource[], options: 
     .filter((item) => floor <= 0 || queryCoverage(query, `${item.source.title}\n${item.source.text}`) >= floor)
     .sort((a, b) => b.score - a.score)
     .slice(0, options.limit ?? 3);
-  const combined: Citation[] = ranked.map((item) => ({
-    source_id: item.source.source_id,
-    url: item.source.url,
-    title: item.source.title,
-    excerpt: item.source.text.slice(0, 80),
-    score: Number(item.score.toFixed(4)),
-    clause: item.source.title,
-    freshness: freshnessOf(item.source, now),
-    badge: freshnessOf(item.source, now) === 'expired_campaign' ? '已过专项期' : '现行有效',
-  }));
+  const combined: Citation[] = ranked.map((item) => {
+    const sentences = splitSentences(item.source.text).slice(0, 4).map((sentence) => ({
+      sentence,
+      source_id: item.source.source_id,
+      url: item.source.url,
+      title: item.source.title,
+    }));
+    return {
+      source_id: item.source.source_id,
+      url: item.source.url,
+      title: item.source.title,
+      excerpt: sentences[0]?.sentence ?? item.source.text.slice(0, 80),
+      score: Number(item.score.toFixed(4)),
+      clause: item.source.title,
+      freshness: freshnessOf(item.source, now),
+      badge: freshnessOf(item.source, now) === 'expired_campaign' ? '已过专项期' : '现行有效',
+      sentences,
+    };
+  });
   const citedTexts = ranked.map((item) => item.source.text);
   const draft = options.draft === undefined ? citedTexts.join('\n') : options.draft;
   const presented = combined.length ? presentCitedAnswer(draft, citedTexts) : { text: refusal, missing: [] as string[], supported: false };

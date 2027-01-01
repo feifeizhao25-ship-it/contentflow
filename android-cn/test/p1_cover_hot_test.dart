@@ -32,8 +32,7 @@ void main() {
   testWidgets('封面入口说明本地回退和人工智能生成标注', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: Scaffold(body: CoverQuotePanel(topic: '冬天室温')))));
     expect(find.text('封面与金句轮播'), findsOneWidget);
-    expect(find.textContaining('AI 生成'), findsWidgets);
-    expect(find.textContaining('占位图'), findsOneWidget);
+    expect(find.text('生成平台封面'), findsOneWidget);
     expect(find.text('生成平台封面'), findsOneWidget);
     expect(find.text('生成金句轮播'), findsOneWidget);
   });

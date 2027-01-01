@@ -133,7 +133,7 @@ test('合规徽标、体验周和平台预览', async ({ page }, info) => {
 
   await page.getByRole('button', { name: '关闭' }).click();
   await page.getByPlaceholder('一句话描述你想做的内容').fill('秋天的读书笔记');
-  await page.getByRole('button', { name: '一键生成文案包' }).click();
+  await page.getByRole('button', { name: '一键生成多端内容' }).click();
   await expect(page.getByTestId('platform-preview-xhs')).toBeVisible();
   await expect(page.getByText('示意预览，非平台实际渲染').first()).toBeVisible();
   await expect(page.getByRole('button', { name: '展开' }).first()).toBeVisible();

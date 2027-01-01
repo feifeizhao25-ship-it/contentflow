@@ -46,14 +46,14 @@ export function TodayCard() {
     const suggestions = Array.isArray(data.suggestions) ? data.suggestions.filter((item) => item?.title && item?.href) : [];
     const pending = Array.isArray(data.pending_items) ? data.pending_items.filter((item) => item?.title && item?.href) : [];
     return (
-        <section className="cn-card space-y-4 p-5" data-testid="today-card">
+        <section className="space-y-4 rounded-[20px] bg-[#4F46E5] p-5 text-white" data-testid="today-card">
             <Link href={n.href} className="flex items-start gap-3">
                 <IconTile><Sparkles className="h-5 w-5" aria-hidden /></IconTile>
                 <span className="min-w-0">
                     <StatusPill tone="success">今天先做什么</StatusPill>
-                    <p className="mt-2 text-[17px] font-semibold leading-7 text-zinc-900">{n.title}</p>
-                    <p className="mt-1 line-clamp-2 text-[15px] leading-6 text-zinc-600">{n.description}</p>
-                    <p className="mt-2 line-clamp-1 text-xs text-zinc-500">{n.reason}</p>
+                    <p className="mt-2 text-[17px] font-semibold leading-7 text-white">{n.title}</p>
+                    <p className="mt-1 line-clamp-2 text-[15px] leading-6 text-indigo-100">{n.description}</p>
+                    <p className="mt-2 line-clamp-1 text-xs text-indigo-100">{n.reason}</p>
                 </span>
             </Link>
             <div className="grid grid-cols-3 gap-2">
@@ -62,9 +62,9 @@ export function TodayCard() {
                     ['已发布', s.published_7d],
                     ['失败', s.failed_7d],
                 ].map(([label, value]) => (
-                    <div key={String(label)} className="cn-inset px-3 py-2 text-center">
-                        <p className="text-lg font-bold tabular-nums text-zinc-900">{value}</p>
-                        <p className="text-xs text-zinc-500">近 7 天{label}</p>
+                    <div key={String(label)} className="rounded-xl bg-white/15 px-3 py-2 text-center">
+                        <p className="text-lg font-bold tabular-nums text-white">{value}</p>
+                        <p className="text-xs text-indigo-100">近 7 天{label}</p>
                     </div>
                 ))}
             </div>

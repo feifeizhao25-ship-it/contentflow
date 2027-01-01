@@ -117,7 +117,7 @@ void main() {
       child: const MaterialApp(home: Scaffold(body: CreateScreen())),
     ));
     await tester.enterText(find.byType(TextField).first, 'desk setup');
-    await tester.tap(find.text('生成内容包'));
+    await tester.tap(find.text('一键生成多端内容'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -128,10 +128,10 @@ void main() {
     expect(find.textContaining('¥'), findsNothing);
     expect(find.text('重新生成'), findsNothing);
     expect(find.textContaining('已生成'), findsNothing);
-    final button = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, '生成内容包'));
+    final button = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, '一键生成多端内容'));
     expect(button.onPressed, isNull);
 
-    await tester.tap(find.text('生成内容包'), warnIfMissed: false);
+    await tester.tap(find.text('一键生成多端内容'), warnIfMissed: false);
     await tester.pump();
     expect(api.calls, 1);
   });

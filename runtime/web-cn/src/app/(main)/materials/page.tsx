@@ -180,15 +180,17 @@ export default function MaterialsPage() {
         const matchesTab = activeTab === 'all' ||
             (activeTab === 'image' && item.type === 'image') ||
             (activeTab === 'video' && item.type === 'video') ||
-            (activeTab === 'favorite' && item.is_favorite);
+            (activeTab === 'draft' && false) ||
+            (activeTab === 'script' && false);
         return matchesSearch && matchesTab;
     });
 
     const tabItems = [
         { key: 'all', label: '全部' },
+        { key: 'draft', label: '草稿' },
         { key: 'image', label: '图片' },
         { key: 'video', label: '视频' },
-        { key: 'favorite', label: '收藏' },
+        { key: 'script', label: '脚本' },
     ];
 
     return (
@@ -197,8 +199,7 @@ export default function MaterialsPage() {
                 {/* 页面标题 */}
                 <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold">素材库</h1>
-                        <p className="text-zinc-500 text-sm mt-1">管理您的图片和视频素材</p>
+                        <h1 className="text-2xl font-bold">素材</h1>
                     </div>
                     <Upload
                         showUploadList={false}

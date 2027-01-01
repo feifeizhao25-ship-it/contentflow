@@ -228,11 +228,11 @@ test('国内版主要流程', async ({ page }, info) => {
     await expect(page.getByText('合规规则资料需要人工复核', { exact: true })).toBeVisible();
     await shot(page, info, 'admin-compliance-banner');
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: '一键生成文案包' }).click();
+    await page.getByRole('button', { name: '一键生成多端内容' }).click();
     await expect(page.getByText('请输入主题或一句话灵感')).toBeVisible();
     await shot(page, info, 'generate-empty');
     await page.getByPlaceholder('一句话描述你想做的内容').fill('秋天的读书笔记');
-    await page.getByRole('button', { name: '一键生成文案包' }).click();
+    await page.getByRole('button', { name: '一键生成多端内容' }).click();
     const generated = '本地联调正文：秋天的读书笔记';
     await expect(page.locator('textarea').filter({ hasText: generated })).toBeVisible();
     await expect(page.getByRole('region', { name: '平台示意预览' }).getByText(generated)).toBeVisible();

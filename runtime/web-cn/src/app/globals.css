@@ -14,11 +14,11 @@
   --surface-inset: #F8F8FC;
   --card-border: #ECECF3;
   --inset-border: #EEEEF5;
-  --type-hero: 40px;
-  --type-h1: 28px;
-  --type-h2: 18px;
+  --type-hero: 28px;
+  --type-h1: 20px;
+  --type-h2: 15px;
   --type-body: 15px;
-  --type-caption: 13px;
+  --type-caption: 12px;
   --leading-body: 1.73;
   --measure: 680px;
   /* Slightly cooler, cleaner white */
@@ -32,7 +32,9 @@
   --popover: #ffffff;
   --popover-foreground: #18181b;
 
-  --primary: #6366f1;
+  --primary: #4F46E5;
+  --vip-night: #1E1B4B;
+  --vip-gold: #D4AF6A;
   /* Indigo 500 - Vibrant but smooth */
   --primary-foreground: #ffffff;
 
@@ -319,12 +321,14 @@ body::before {
 }
 
 /* T1 排版：五级字阶、限宽、三层表面、8pt 网格 */
-.cn-hero { font-size: 40px; font-weight: 700; line-height: 50px; letter-spacing: -0.01em; color: var(--text-primary); }
-.cn-h1 { font-size: 28px; font-weight: 600; line-height: 38px; color: var(--text-primary); }
-.cn-h2 { font-size: 18px; font-weight: 600; line-height: 28px; color: var(--text-primary); }
-.cn-body { font-size: 15px; font-weight: 400; line-height: 26px; color: var(--text-primary); }
-.cn-caption { font-size: 13px; font-weight: 400; line-height: 20px; color: var(--text-secondary); }
-.cn-kpi { font-size: 32px; font-weight: 700; line-height: 38px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.cn-hero { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: 0; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.cn-h1 { font-size: 20px; font-weight: 600; line-height: 28px; color: var(--text-primary); }
+.cn-h2 { font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text-primary); }
+.cn-body { font-size: 15px; font-weight: 400; line-height: 24px; color: var(--text-primary); }
+.cn-caption { font-size: 12px; font-weight: 400; line-height: 18px; color: var(--text-secondary); }
+.cn-kpi { font-size: 28px; font-weight: 700; line-height: 34px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.cn-vip-card { background: var(--vip-night); color: #fff; border-radius: 18px; }
+.cn-vip-gold { color: var(--vip-gold); }
 .cn-measure { max-width: var(--measure); }
 .cn-card {
   background: var(--surface-card);
@@ -360,12 +364,12 @@ body::before {
   line-height: 18px;
 }
 @media (max-width: 767px) {
-  .cn-hero { font-size: 30px; line-height: 38px; }
-  .cn-h1 { font-size: 24px; line-height: 32px; }
-  .cn-h2 { font-size: 17px; line-height: 26px; }
-  .cn-body { font-size: 15px; line-height: 25px; }
+  .cn-hero { font-size: 28px; line-height: 36px; }
+  .cn-h1 { font-size: 20px; line-height: 28px; }
+  .cn-h2 { font-size: 15px; line-height: 22px; }
+  .cn-body { font-size: 14px; line-height: 22px; }
   .cn-caption { font-size: 12px; line-height: 18px; }
-  .cn-kpi { font-size: 28px; line-height: 34px; }
+  .cn-kpi { font-size: 24px; line-height: 30px; }
   .cn-card { border-radius: 16px; }
   .cn-icon-tile { width: 40px; height: 40px; }
   input, textarea, select, .ant-input, .ant-input-affix-wrapper { font-size: 16px !important; }

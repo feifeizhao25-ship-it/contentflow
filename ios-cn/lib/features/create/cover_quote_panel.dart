@@ -82,9 +82,7 @@ class _CoverQuotePanelState extends ConsumerState<CoverQuotePanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('封面与金句轮播', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          const Text('按平台规范尺寸生成。未配置生图密钥时使用本地排版，并明示状态。每张图都带「AI 生成」标注。', style: TextStyle(fontSize: 12, height: 1.45)),
+          const Text('封面与金句轮播', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -125,7 +123,7 @@ class _CoverQuotePanelState extends ConsumerState<CoverQuotePanel> {
           if (_images.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('还没有生成封面。这里只显示真实图片，不会使用占位图。', style: TextStyle(fontSize: 12)),
+              child: Text('还没有封面', style: TextStyle(fontSize: 12)),
             )
           else
             ..._images.map((image) => Padding(

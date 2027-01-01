@@ -37,14 +37,17 @@ class PlatformPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('要适配的平台', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        const Text('目标平台', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final p in kPlatforms)
-              FilterChip(
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: kPlatforms.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final p = kPlatforms[index];
+              return FilterChip(
                 key: ValueKey('platform-${p.key}'),
                 label: Text(p.value),
                 selected: selected.contains(p.key),
@@ -53,17 +56,13 @@ class PlatformPicker extends StatelessWidget {
                   if (on) {
                     next.add(p.key);
                   } else if (next.length > 1) {
-                    next.remove(p.key); // 至少保留一个平台
+                    next.remove(p.key);
                   }
                   onChanged(next);
                 },
-              ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          '服务端会按平台改写长度、结构和话题标签，不会改动事实内容。',
-          style: TextStyle(fontSize: 12, color: Colors.black54),
+              );
+            },
+          ),
         ),
       ],
     );

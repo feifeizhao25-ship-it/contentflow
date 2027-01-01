@@ -42,8 +42,8 @@ class AssetsScreen extends ConsumerWidget {
                   else
                     SliverToBoxAdapter(
                       child: assetsAsync.when(
-                        data: (assets) => _buildAssetsGrid(context, assets, shrinkWrap: true),
-                        loading: () => const Padding(padding: EdgeInsets.all(24), child: CfLoading()),
+                        data: (assets) => _buildAssetsGrid(context, ref, assets, shrinkWrap: true),
+                        loading: () => const Padding(padding: EdgeInsets.all(24), child: CfSkeletonList()),
                         error: (error, _) => Padding(padding: const EdgeInsets.all(24), child: Text(friendlyError(error))),
                       ),
                     ),
@@ -120,31 +120,25 @@ class AssetsScreen extends ConsumerWidget {
     return Padding(
       key: const ValueKey('asset-filters'),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+      child: Row(
         children: [
-          _buildFilterChip(context, ref, null, '全部', selectedType),
-          FilterChip(
-            key: const ValueKey('drafts-chip'),
-            label: const Text('草稿'),
-            selected: ref.watch(showDraftsProvider),
-            onSelected: (_) {
-              ref.read(showDraftsProvider.notifier).state = true;
-              ref.invalidate(contentDraftsProvider);
-            },
-            selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
-            checkmarkColor: Theme.of(context).primaryColor,
+          Expanded(child: _buildFilterChip(context, ref, null, '全部', selectedType)),
+          Expanded(
+            child: FilterChip(
+              key: const ValueKey('drafts-chip'),
+              label: const Text('草稿'),
+              selected: ref.watch(showDraftsProvider),
+              onSelected: (_) {
+                ref.read(showDraftsProvider.notifier).state = true;
+                ref.invalidate(contentDraftsProvider);
+              },
+              selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
+              checkmarkColor: Theme.of(context).primaryColor,
+            ),
           ),
-          _buildFilterChip(context, ref, AssetType.image, '图片', selectedType),
-          _buildFilterChip(context, ref, AssetType.video, '视频', selectedType),
-          _buildFilterChip(
-            context,
-            ref,
-            AssetType.script,
-            '脚本',
-            selectedType,
-          ),
+          Expanded(child: _buildFilterChip(context, ref, AssetType.image, '图片', selectedType)),
+          Expanded(child: _buildFilterChip(context, ref, AssetType.video, '视频', selectedType)),
+          Expanded(child: _buildFilterChip(context, ref, AssetType.script, '脚本', selectedType)),
         ],
       ),
     );
@@ -173,14 +167,15 @@ class AssetsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAssetsGrid(BuildContext context, List<Asset> assets, {bool shrinkWrap = false}) {
+  Widget _buildAssetsGrid(BuildContext context, WidgetRef ref, List<Asset> assets, {bool shrinkWrap = false}) {
     if (assets.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
+      return Padding(
+        padding: const EdgeInsets.all(24),
         child: CfEmptyState(
           asset: 'assets/images/cf_empty_assets.webp',
           title: '暂无素材',
-          message: assetEmptyMessage,
+          message: '',
+          action: FilledButton(onPressed: () => ref.read(currentTabProvider.notifier).state = 1, child: const Text('去创作')),
         ),
       );
     }
@@ -190,12 +185,12 @@ class AssetsScreen extends ConsumerWidget {
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.all(20),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+        crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),
       itemCount: assets.length,
-      itemBuilder: (context, index) => _buildAssetCard(context, assets[index]),
+      itemBuilder: (context, index) => RepaintBoundary(child: _buildAssetCard(context, assets[index])),
     );
   }
 

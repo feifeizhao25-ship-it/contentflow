@@ -11,6 +11,7 @@ import { RoiBoard } from '@/components/analytics/RoiBoard';
 import { PlatformExportUpload } from '@/components/analytics/PlatformExportUpload';
 import { ReviewLoopBoard } from '@/components/analytics/ReviewLoopBoard';
 import { PageHeader } from '@/components/ui/cn-kit';
+import { swrLoad } from '@/lib/swr-cache';
 import { BarChart3, Download, FileText } from 'lucide-react';
 import { Dropdown } from 'antd';
 
@@ -78,7 +79,7 @@ export default function AnalyticsPage() {
     const load = useCallback(async () => {
         setState('loading');
         try {
-            const result = await apiClient.get<any>('/analytics/overview');
+            const result = await swrLoad('analytics-overview', () => apiClient.get<any>('/analytics/overview'));
             const parsed = parseAnalyticsOverview(result);
             setOverview(parsed);
             setState(parsed ? 'ready' : 'error');
@@ -93,11 +94,11 @@ export default function AnalyticsPage() {
     const empty = period ? period.publish.total === 0 && period.ai.generations === 0 : false;
 
     return (
-        <div className="mx-auto w-full max-w-6xl min-w-0 space-y-5 px-4 py-6 sm:px-6">
+        <div className="mx-auto w-full max-w-[1440px] min-w-0 space-y-5 px-4 py-6 sm:px-6">
             <PageHeader
                 icon={<BarChart3 className="size-5" aria-hidden />}
-                title="数据分析"
-                subtitle="只统计多端燕里的自有数据。"
+                title="数据复盘"
+                subtitle=""
                 actions={(
                     <>
                         <Segmented
@@ -167,6 +168,46 @@ export default function AnalyticsPage() {
                             </section>
                         </div>
                     )}
+                    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                        {[
+                            ['任务', period.publish.total],
+                            ['已发布', period.publish.published + period.publish.manualDone],
+                            ['失败', period.publish.failed],
+                            ['生成', period.ai.generations],
+                        ].map(([label, value]) => (
+                            <div key={String(label)} className="cn-card p-4">
+                                <p className="cn-kpi">{value}</p>
+                                <p className="cn-caption mt-1">{label}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="grid gap-4 xl:grid-cols-12">
+                        <section className="cn-card p-5 xl:col-span-8">
+                            <h2 className="cn-h2">近 7 日趋势</h2>
+                            <div className="mt-4 flex h-40 items-end gap-3" role="img" aria-label="发布趋势面积图">
+                                {[period.publish.total, period.publish.published, period.publish.manualPending, period.publish.failed, period.ai.generations, period.ai.savedAsContent, period.ai.approvedOrPublished].map((value, index) => {
+                                    const max = Math.max(1, period.publish.total, period.ai.generations);
+                                    const height = Math.round((Number(value) / max) * 100);
+                                    return <div key={index} className="flex-1 rounded-t-lg bg-[#4F46E5]/80" style={{ height: `${Math.max(8, height)}%` }} />;
+                                })}
+                            </div>
+                        </section>
+                        <section className="cn-vip-card p-5 xl:col-span-4">
+                            <p className="text-sm font-semibold">爆款归因</p>
+                            <p className="cn-vip-gold mt-2 text-xs">草稿，待主人定</p>
+                        </section>
+                    </div>
+                    <section className="cn-card p-5">
+                        <h2 className="cn-h2">本周 TOP 3</h2>
+                        <ol className="mt-3 space-y-2 text-sm text-zinc-700">
+                            {(overview.failureReasons.slice(0, 3).length ? overview.failureReasons.slice(0, 3) : [{ reason: '暂无复刻条目', count: overview.week.publish.total }]).map((item, index) => (
+                                <li key={`${item.reason}-${index}`} className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2">
+                                    <span>{index + 1}. {item.reason}</span>
+                                    <a href="/studio" className="text-[#4F46E5]">复刻</a>
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
                     <PublishStats period={period} />
                     <section className="rounded-2xl border border-zinc-200 bg-white p-5">
                         <h2 className="font-black">发布趋势</h2>

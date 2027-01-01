@@ -55,7 +55,7 @@ void main() {
       child: const MaterialApp(home: Scaffold(body: CreateScreen())),
     ));
     await tester.enterText(find.byType(TextField).first, '手冲咖啡入门');
-    await tester.tap(find.text('生成内容包'));
+    await tester.tap(find.text('一键生成多端内容'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('一键去 AI 味重写'), findsOneWidget);

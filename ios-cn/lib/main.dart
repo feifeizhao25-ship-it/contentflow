@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,9 +22,14 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   installFriendlyErrorWidget();
   FlutterError.onError = (details) {
-    FlutterError.presentError(details);
+    if (kDebugMode) {
+      FlutterError.presentError(details);
+    } else {
+      debugPrint('界面异常已拦截');
+    }
   };
   PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('未捕获异常已拦截');
     return true;
   };
 
