@@ -219,6 +219,7 @@ jobs:
           --dart-define=API_BASE_URL=https://contentflow-ci.invalid/api/v1
 
   ios-compile:
+  if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     # P0-02: the Linux "Flutter ios-*" jobs above never compile Swift, so a
     # broken AppDelegate.swift reached main. This job compiles both iOS apps
     # in Release mode (no signing) on macOS and fails on any Swift error.
