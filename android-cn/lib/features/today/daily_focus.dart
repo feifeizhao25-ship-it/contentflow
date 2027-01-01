@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/error_text.dart';
 import '../../core/providers.dart';
+import '../../core/t1_widgets.dart';
 import '../../data/models.dart';
 
 /// 首页「今日重点」：只用用户自己的真实数据（草稿、发布任务、近 7 天统计），按本地日期轮换，
@@ -114,11 +115,10 @@ class DailyFocusCard extends ConsumerWidget {
       final extras = <Widget>[
         if (home.suggestions.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Text('按你的注册资料', key: ValueKey('home-suggestions'), style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const T1StatusPill(label: '按你的注册资料', key: ValueKey('home-suggestions')),
           for (final item in home.suggestions) ...[
-            const SizedBox(height: 6),
-            Text(item.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-            if (item.reason.isNotEmpty) Text(item.reason, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 8),
+            T1ActionRow(icon: Icons.edit_note_rounded, title: item.title, reason: item.reason),
           ],
         ],
         if (home.pending.isNotEmpty) ...[
@@ -151,9 +151,14 @@ class DailyFocusCard extends ConsumerWidget {
           key: ValueKey('daily-focus-${focus.kind}'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(focus.headline, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Text(focus.headline, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.53)),
             const SizedBox(height: 4),
-            Text(focus.detail, style: const TextStyle(fontSize: 13, color: Colors.black87)),
+            Text(focus.detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.67)),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(onPressed: () {}, child: const Text('继续写')),
+            ),
             ...extras,
           ],
         );
@@ -172,9 +177,9 @@ class DailyFocusCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Icon(Icons.today_outlined, size: 18, color: Theme.of(context).primaryColor),
-            const SizedBox(width: 6),
-            const Text('今日重点', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const T1IconTile(icon: Icons.today_rounded),
+            const SizedBox(width: 8),
+            Text('今日重点', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
           ]),
           const SizedBox(height: 8),
           body,

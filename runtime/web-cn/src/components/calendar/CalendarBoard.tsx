@@ -15,6 +15,7 @@ import {
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import { motion, AnimatePresence } from 'framer-motion';
+import { PlatformGlyph } from '@/components/ui/cn-kit';
 
 
 export const CalendarBoard = () => {
@@ -175,10 +176,7 @@ export const CalendarBoard = () => {
                                                 <div className="flex gap-1">
                                                     {task.platforms.map((p: string) => (
                                                         <span key={p} className="text-xs">
-                                                            {p === 'douyin' && '🎵'}
-                                                            {p === 'xhs' && '📕'}
-                                                            {p === 'bilibili' && '📺'}
-                                                            {p === 'weixin' && '💬'}
+                                                            <PlatformGlyph platform={p} size={12} />
                                                         </span>
                                                     ))}
                                                 </div>

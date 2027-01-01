@@ -24,6 +24,7 @@ import { displayFailureReason, isFilterActive, publishFilterQuery, type PublishF
 import { formatCnDate, platformDisplay } from '@/lib/cn-display';
 import { titleLimitNote } from '@/lib/title-limit';
 import { copyTextOrThrow } from '@/lib/copy-text';
+import { ActionMenu, PlatformGlyph } from '@/components/ui/cn-kit';
 
 type PublishTask = {
     id: string;
@@ -289,7 +290,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
         }
     };
 
-    const getPlatformIcon = (key: string) => platformDisplay(key).icon;
+    const getPlatformIcon = (key: string) => <PlatformGlyph platform={key} />;
 
     if (loading) return <Skeleton active paragraph={{ rows: 4 }} />;
     if (tasks.length === 0) {
@@ -384,7 +385,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                         >
                             {/* Left: Icon & Title（手机上标题占满一行，不再被右侧两栏挤掉） */}
                             <div className="flex items-center gap-4 flex-1 min-w-[12rem]">
-                                <div className="w-10 h-10 shrink-0 rounded-lg bg-zinc-100 flex items-center justify-center text-xl">
+                                <div className="shrink-0">
                                     {getPlatformIcon(task.platform)}
                                 </div>
                                 <div className="min-w-0 flex-1">
@@ -408,17 +409,21 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                             </div>
 
                             {/* Right: Actions */}
-                            <div className="flex flex-wrap items-center gap-2 sm:max-w-xl sm:justify-end">
+                            <div className="flex flex-wrap items-center gap-2 sm:max-w-xl sm:justify-end" onClick={(e) => e.stopPropagation()}>
                                 {task.status === 'manual_pending' && (
                                     <>
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void copyText(task); }}>复制素材包</Button>
-                                        <Button size="small" title="把标题、正文和封面收在一起，你自己到平台粘贴发布" onClick={(e) => { e.stopPropagation(); void openHandoff(task); }}>发布材料</Button>
-                                        {manualPublishUrl(task.platform) && <Button size="small" href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</Button>}
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void sendToHelper(task); }}>一键填入发布页</Button>
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadDesktopHandoff(task); }}>下载桌面助手交接包</Button>
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void sendToDesktopHelper(task); }}>发送到桌面矩阵助手</Button>
-                                        <Button size="small" onClick={(e) => { e.stopPropagation(); void downloadCover(task); }}>下载封面</Button>
-                                        <Button size="small" type="primary" onClick={(e) => { e.stopPropagation(); void openManualConfirm(task); }}>我已手动发布</Button>
+                                        <Button size="small" type="primary" onClick={() => void openManualConfirm(task)}>我已手动发布</Button>
+                                        <Button size="small" onClick={() => void copyText(task)}>复制素材包</Button>
+                                        <ActionMenu
+                                            items={[
+                                                { key: 'handoff', label: '发布材料', onClick: () => void openHandoff(task) },
+                                                ...(manualPublishUrl(task.platform) ? [{ key: 'official', label: <a href={manualPublishUrl(task.platform) ?? undefined} target="_blank" rel="noopener noreferrer">打开官方发布页</a> }] : []),
+                                                { key: 'helper', label: '一键填入发布页', onClick: () => void sendToHelper(task) },
+                                                { key: 'desktop-dl', label: '下载桌面助手交接包', onClick: () => void downloadDesktopHandoff(task) },
+                                                { key: 'desktop-send', label: '发送到桌面矩阵助手', onClick: () => void sendToDesktopHelper(task) },
+                                                { key: 'cover', label: '下载封面', onClick: () => void downloadCover(task) },
+                                            ]}
+                                        />
                                     </>
                                 )}
                                 {task.status === 'manual_done' && task.externalUrl && (
@@ -435,7 +440,7 @@ export const PublishTaskList = ({ filter, reloadKey = 0, onLoaded }: Props) => {
                                             size="small"
                                             type="primary"
                                             danger
-                                            onClick={(e) => { e.stopPropagation(); toggleRow(task.id); }}
+                                            onClick={() => toggleRow(task.id)}
                                         >
                                             处理办法
                                         </Button>

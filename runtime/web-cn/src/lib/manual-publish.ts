@@ -10,15 +10,15 @@ import { buildAiImageLabel, labelImageDataUrl } from './ai-image-label-browser';
 export const WECHAT_MP_AUTH_HINT = '需企业主体并完成公众号认证';
 
 export const MANUAL_PLATFORMS = [
-    { id: 'douyin', name: '抖音', icon: '🎵', publishUrl: 'https://creator.douyin.com/' },
-    { id: 'xhs', name: '小红书', icon: '📕', publishUrl: 'https://creator.xiaohongshu.com/' },
-    { id: 'bilibili', name: 'B站', icon: '📺', publishUrl: 'https://member.bilibili.com/platform/upload/text/edit' },
-    { id: 'weixin', name: '视频号', icon: '💬', publishUrl: 'https://channels.weixin.qq.com/' },
-    { id: 'weibo', name: '微博', icon: '📣', publishUrl: 'https://weibo.com/' },
-    { id: 'zhihu', name: '知乎', icon: '🎓', publishUrl: 'https://zhuanlan.zhihu.com/write' },
-    { id: 'toutiao', name: '头条号', icon: '📰', publishUrl: 'https://mp.toutiao.com/' },
-    { id: 'baijiahao', name: '百家号', icon: '📘', publishUrl: 'https://baijiahao.baidu.com/' },
-    { id: 'kuaishou', name: '快手', icon: '⚡', publishUrl: 'https://cp.kuaishou.com/' },
+    { id: 'douyin', name: '抖音', icon: 'douyin', publishUrl: 'https://creator.douyin.com/' },
+    { id: 'xhs', name: '小红书', icon: 'xhs', publishUrl: 'https://creator.xiaohongshu.com/' },
+    { id: 'bilibili', name: 'B站', icon: 'bilibili', publishUrl: 'https://member.bilibili.com/platform/upload/text/edit' },
+    { id: 'weixin', name: '视频号', icon: 'weixin', publishUrl: 'https://channels.weixin.qq.com/' },
+    { id: 'weibo', name: '微博', icon: 'weibo', publishUrl: 'https://weibo.com/' },
+    { id: 'zhihu', name: '知乎', icon: 'zhihu', publishUrl: 'https://zhuanlan.zhihu.com/write' },
+    { id: 'toutiao', name: '头条号', icon: 'toutiao', publishUrl: 'https://mp.toutiao.com/' },
+    { id: 'baijiahao', name: '百家号', icon: 'baijiahao', publishUrl: 'https://baijiahao.baidu.com/' },
+    { id: 'kuaishou', name: '快手', icon: 'kuaishou', publishUrl: 'https://cp.kuaishou.com/' },
 ] as const;
 
 // 首发不提供自动发布开关。公众号是否可走 freepublish 由服务端 /publish/channels 决定。

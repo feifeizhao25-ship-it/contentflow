@@ -17,6 +17,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 import { apiErrorText, safeErrorText } from '@/lib/api-error';
 import { platformDisplay } from '@/lib/cn-display';
+import { PlatformGlyph } from '@/components/ui/cn-kit';
 import { describeBoundAccounts } from '@/lib/page-data';
 import { accountConnectionLabel, accountDisplayName, accountInitial, accountRunLabel } from '@/lib/account-label';
 import { CN_PLATFORM_CATALOG, findCnPlatform, platformCapability } from '@/lib/cn-platform-catalog';
@@ -290,7 +291,7 @@ export default function AccountsPage() {
                                         className="w-10 h-10 rounded-xl flex items-center justify-center text-lg shadow-md"
                                         style={{ backgroundColor: platform.color, color: '#fff' }}
                                     >
-                                        {platform.icon || platform.name[0]}
+                                        <PlatformGlyph platform={platform.key} />
                                     </div>
                                     <span className="text-zinc-700 font-medium group-hover:text-zinc-900 transition-colors">{platform.name}<span className="ml-2 text-xs text-zinc-500">{platform.key === 'wechat_mp' ? '官方接口发布，扫码授权' : channelModeLabel(findOfficialChannel(channelRows, platform.key)?.mode)}</span></span>
                                 </div>

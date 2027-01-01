@@ -22,14 +22,14 @@ export const EMPTY_PUBLISH_FILTER: PublishFilter = { keyword: '', platforms: [],
 
 export const PUBLISH_FILTER_PLATFORMS = CN_PLATFORM_CATALOG.filter((item) => item.manual).map((item) => ({
   value: item.id,
-  label: `${item.icon} ${item.name}`,
+  label: item.name,
 }));
 
 export const PUBLISH_FILTER_STATUSES = [
   { value: 'all', label: '全部状态' },
-  { value: 'success', label: '✅ 已发布（含人工）' },
-  { value: 'in_progress', label: '🔄 排队 / 发布中' },
-  { value: 'failed', label: '❌ 发布失败' },
+  { value: 'success', label: '已发布（含人工）' },
+  { value: 'in_progress', label: '排队 / 发布中' },
+  { value: 'failed', label: '发布失败' },
   { value: 'manual_pending', label: '待人工发布' },
   { value: 'manual_done', label: '已人工发布' },
   { value: 'cancelled', label: '已取消' },

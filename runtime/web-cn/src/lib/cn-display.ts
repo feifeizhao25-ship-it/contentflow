@@ -4,22 +4,22 @@
  */
 
 const PLATFORM_TABLE: Array<{ ids: string[]; name: string; icon: string }> = [
-  { ids: ['douyin', 'tiktok'], name: '抖音', icon: '🎵' },
-  { ids: ['xiaohongshu', 'xhs', 'redbook'], name: '小红书', icon: '📕' },
-  { ids: ['weixin', 'wechat_channels', 'channels', 'shipinhao'], name: '视频号', icon: '📹' },
-  { ids: ['wechat', 'wechat_mp', 'wechat_oa', 'gongzhonghao'], name: '公众号', icon: '📰' },
-  { ids: ['bilibili', 'bili'], name: 'B站', icon: '📺' },
-  { ids: ['weibo'], name: '微博', icon: '微' },
-  { ids: ['kuaishou'], name: '快手', icon: '🎬' },
-  { ids: ['zhihu'], name: '知乎', icon: '💡' },
-  { ids: ['toutiao'], name: '今日头条', icon: '📰' },
-  { ids: ['baijiahao'], name: '百家号', icon: '🗞️' },
+  { ids: ['douyin', 'tiktok'], name: '抖音', icon: 'douyin' },
+  { ids: ['xiaohongshu', 'xhs', 'redbook'], name: '小红书', icon: 'xhs' },
+  { ids: ['weixin', 'wechat_channels', 'channels', 'shipinhao'], name: '视频号', icon: 'weixin' },
+  { ids: ['wechat', 'wechat_mp', 'wechat_oa', 'gongzhonghao'], name: '公众号', icon: 'wechat_mp' },
+  { ids: ['bilibili', 'bili'], name: 'B站', icon: 'bilibili' },
+  { ids: ['weibo'], name: '微博', icon: 'weibo' },
+  { ids: ['kuaishou'], name: '快手', icon: 'kuaishou' },
+  { ids: ['zhihu'], name: '知乎', icon: 'zhihu' },
+  { ids: ['toutiao'], name: '今日头条', icon: 'toutiao' },
+  { ids: ['baijiahao'], name: '百家号', icon: 'baijiahao' },
 ];
 
 export function platformDisplay(raw: unknown): { name: string; icon: string } {
   const key = String(raw ?? '').trim().toLowerCase();
   const found = PLATFORM_TABLE.find((item) => item.ids.includes(key));
-  return found ?? { name: '其他平台', icon: '📱' };
+  return found ?? { name: '其他平台', icon: 'other' };
 }
 
 /** 热度不用英文 k。一万及以上写成「万」。 */

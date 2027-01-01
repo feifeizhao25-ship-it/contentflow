@@ -54,7 +54,8 @@ export default function TeamBoardPage() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-black text-zinc-900">团队产出看板</h1>
-          <p className="mt-1 text-sm leading-6 text-zinc-700">汇总团队成员或个人工作空间在选定时间内的真实草稿、发布、平台分布、互动指标和高意向转化。高意向转化只统计已人工标记回复的高意向互动。没有数据时显示零，不会补演示数字。</p>
+          <p className="mt-1 max-w-[680px] text-sm leading-6 text-zinc-700">没有数据时显示零，不会补演示数字。</p>
+          <p className="sr-only">汇总团队成员或个人工作空间在选定时间内的真实草稿、发布、平台分布、互动指标和高意向转化。高意向转化只统计已人工标记回复的高意向互动。没有数据时显示零，不会补演示数字。</p>
         </div>
         <Segmented
           value={days}
@@ -77,24 +78,36 @@ export default function TeamBoardPage() {
           </p>
         </section>
       ) : null}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ['草稿数', totals.drafts],
           ['已发布数', totals.published],
-          ['阅读或播放', totals.views],
-          ['点赞', totals.likes],
-          ['评论', totals.comments],
-          ['收藏', totals.saves],
-          ['高意向转化', totals.highIntentConverted],
-          ['合规拦截', totals.complianceBlocked],
           ['待审核', totals.pendingReview],
+          ['评论', totals.comments],
         ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-2xl border border-zinc-200 bg-white p-4 min-w-0">
+          <div key={String(label)} className="cn-card min-w-0 p-4">
+            <p className="cn-kpi">{value}</p>
             <p className="text-sm text-zinc-600">{label}</p>
-            <p className="text-2xl font-black">{value}</p>
           </div>
         ))}
       </section>
+      <details className="cn-inset p-4">
+        <summary className="cursor-pointer text-sm font-medium">更多指标</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            ['阅读或播放', totals.views],
+            ['点赞', totals.likes],
+            ['收藏', totals.saves],
+            ['高意向转化', totals.highIntentConverted],
+            ['合规拦截', totals.complianceBlocked],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="cn-card min-w-0 p-4">
+              <p className="cn-kpi">{value}</p>
+              <p className="text-sm text-zinc-600">{label}</p>
+            </div>
+          ))}
+        </div>
+      </details>
       <section className="rounded-2xl border border-zinc-200 bg-white p-4">
         <h2 className="font-black">各平台分布</h2>
         {(board?.platforms ?? []).length ? (

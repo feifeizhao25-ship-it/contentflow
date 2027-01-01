@@ -15,7 +15,7 @@ export { hasFormula, splitFormula };
 export function FormulaText({ text, className }: { text: string; className?: string }) {
   const parts = useMemo(() => splitFormula(text), [text]);
   return (
-    <div className={className} data-testid="formula-text" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}>
+    <div className={className} data-testid="formula-text" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.73, maxWidth: 680 }}>
       {parts.map((p, i) => {
         if (p.kind === 'text') {
           return (

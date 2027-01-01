@@ -40,21 +40,23 @@ import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice } fr
 import { NativeTonePanel } from '@/components/ai-create/NativeTonePanel';
 import { CoverQuotePanel } from '@/components/ai-create/CoverQuotePanel';
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
+import { IconTile, InfoDisclosure, PageHeader, PlatformGlyph, QuotaCapsule } from '@/components/ui/cn-kit';
+import { StructuredResult } from '@/components/common/StructuredResult';
+import { Camera, Clapperboard, FileUp, PenLine } from 'lucide-react';
 
 const { TextArea } = Input;
 
 const PLATFORMS = [
-  { id: 'xhs', name: '小红书', color: '#ff2442', icon: '📕' },
-  { id: 'douyin', name: '抖音', color: '#111111', icon: '🎵' },
-  { id: 'weixin', name: '视频号', color: '#07c160', icon: '💬' },
-  { id: 'bilibili', name: 'B站', color: '#00a1d6', icon: '📺' },
-  { id: 'wechat_mp', name: '公众号', color: '#16a34a', icon: '📰' },
-  { id: 'weibo', name: '微博', color: '#ff8200', icon: '📣' },
-  { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '🎓' },
-  { id: 'toutiao', name: '头条号', color: '#f04142', icon: '📰' },
-  { id: 'kuaishou', name: '快手', color: '#ff4906', icon: '⚡' },
-  { id: 'baijiahao', name: '百家号', color: '#2932e1', icon: '📘' },
-  { id: 'kuaishou', name: '快手', color: '#ff6600', icon: '⚡' },
+  { id: 'xhs', name: '小红书', color: '#ff2442' },
+  { id: 'douyin', name: '抖音', color: '#111111' },
+  { id: 'weixin', name: '视频号', color: '#07c160' },
+  { id: 'bilibili', name: 'B站', color: '#00a1d6' },
+  { id: 'wechat_mp', name: '公众号', color: '#16a34a' },
+  { id: 'weibo', name: '微博', color: '#ff8200' },
+  { id: 'zhihu', name: '知乎', color: '#0066ff' },
+  { id: 'toutiao', name: '头条号', color: '#f04142' },
+  { id: 'kuaishou', name: '快手', color: '#ff4906' },
+  { id: 'baijiahao', name: '百家号', color: '#2932e1' },
 ];
 
 function StudioContent() {
@@ -519,43 +521,44 @@ function StudioContent() {
   }, [draftReady, draftOwner, topic, titles, selectedTitle, script, coverUrl, selectedPlatforms, visualPrompts, scriptIsAi, coverIsAi, wizardStep, linkedContentId]);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      <div className="bg-white/90 border border-zinc-200 rounded-[28px] p-6 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-serif text-zinc-900">创作工作室</h1>
-            <p className="text-sm text-zinc-700 mt-2">从灵感到发布，今天就完成一次完整闭环。</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Tag style={{ color: '#78350f', background: '#fef3c7', borderColor: '#d97706' }}>发布完成为核心目标</Tag>
-            <Button onClick={() => router.push('/publish')}>查看发布中心</Button>
-            <Link
-              href="/viral-lab"
-              className="inline-block rounded-md px-3 py-1 text-sm font-semibold"
-              style={{ color: '#ffffff', backgroundColor: '#18181b', textDecoration: 'underline' }}
-            >
-              爆款诊断与一键复刻
-            </Link>
-            <label className="cursor-pointer rounded-md border border-zinc-300 px-3 py-1 text-sm">
-              导入文稿
-              <input className="sr-only" type="file" accept=".md,.txt,.docx" onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                const finish = (payload: { text?: string; base64?: string }) => {
-                  void apiClient.post('/contents/import', { filename: file.name, ...payload }).then(() => message.success('已导入为草稿')).catch((error) => message.error(safeErrorText(error, '导入失败')));
-                };
-                if (file.name.toLowerCase().endsWith('.docx')) {
-                  file.arrayBuffer().then((buf) => {
-                    let binary = '';
-                    for (const byte of new Uint8Array(buf)) binary += String.fromCharCode(byte);
-                    finish({ base64: btoa(binary) });
-                  });
-                } else file.text().then((text) => finish({ text }));
-                event.target.value = '';
-              }} />
-            </label>
-          </div>
-        </div>
+    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6 pb-24 md:pb-6">
+      <div className="cn-card p-5 md:p-6">
+        <PageHeader
+          icon={<PenLine className="h-5 w-5" aria-hidden />}
+          title="创作工作室"
+          subtitle="从灵感到发布，今天完成一次闭环。"
+          actions={(
+            <>
+              <Tag style={{ color: '#78350f', background: '#fef3c7', borderColor: '#d97706' }}>发布完成为核心目标</Tag>
+              <Button onClick={() => router.push('/publish')}>查看发布中心</Button>
+              <Link
+                href="/viral-lab"
+                className="inline-flex h-10 items-center rounded-xl bg-zinc-900 px-3 text-sm font-semibold text-white"
+              >
+                爆款诊断与一键复刻
+              </Link>
+              <label className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-xl border border-zinc-300 px-3 text-sm">
+                <FileUp className="h-4 w-4" aria-hidden />
+                导入文稿
+                <input className="sr-only" type="file" accept=".md,.txt,.docx" onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  const finish = (payload: { text?: string; base64?: string }) => {
+                    void apiClient.post('/contents/import', { filename: file.name, ...payload }).then(() => message.success('已导入为草稿')).catch((error) => message.error(safeErrorText(error, '导入失败')));
+                  };
+                  if (file.name.toLowerCase().endsWith('.docx')) {
+                    file.arrayBuffer().then((buf) => {
+                      let binary = '';
+                      for (const byte of new Uint8Array(buf)) binary += String.fromCharCode(byte);
+                      finish({ base64: btoa(binary) });
+                    });
+                  } else file.text().then((text) => finish({ text }));
+                  event.target.value = '';
+                }} />
+              </label>
+            </>
+          )}
+        />
       </div>
 
       {showOnboarding && <OnboardingFlow onClose={() => setShowOnboarding(false)} />}
@@ -568,13 +571,18 @@ function StudioContent() {
       </details>
       <ComplianceReviewNotice highRisk={complianceView?.level === 'violation'} />
 
-      <div className={clsx('flex flex-col gap-6', wizardStep !== 0 && 'hidden')}>
-        <TodayCard />
-        <div className="grid gap-3 md:grid-cols-2">
-          <Link href="/hot" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">去选题</p><p className="mt-1 text-zinc-600">从热点收集箱带入主题。</p></Link>
-          <Link href="/compliance" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">去合规检查</p><p className="mt-1 text-zinc-600">发布前核对规则包和敏感词。</p></Link>
+      <div className={clsx('grid gap-4 lg:grid-cols-[3fr_2fr]', wizardStep !== 0 && 'hidden')}>
+        <div className="space-y-4 lg:hidden">
+          <TodayCard />
+          <Button type="primary" onClick={() => document.getElementById('studio-topic')?.scrollIntoView({ block: 'start' })}>下一步：开始写一篇</Button>
         </div>
-        <Button type="primary" onClick={() => document.getElementById('studio-topic')?.scrollIntoView({ block: 'start' })}>下一步：开始写一篇</Button>
+        <div className="hidden space-y-4 lg:block">
+          <Button type="primary" onClick={() => document.getElementById('studio-topic')?.scrollIntoView({ block: 'start' })}>下一步：开始写一篇</Button>
+        </div>
+        <div className="grid gap-3">
+          <Link href="/hot" className="cn-card flex items-start gap-3 p-4 text-sm hover:border-indigo-300"><IconTile><Sparkles className="h-4 w-4" aria-hidden /></IconTile><span><p className="font-bold">去选题</p><p className="mt-1 text-zinc-600">从热点收集箱带入主题。</p></span></Link>
+          <Link href="/compliance" className="cn-card flex items-start gap-3 p-4 text-sm hover:border-indigo-300"><IconTile><PenLine className="h-4 w-4" aria-hidden /></IconTile><span><p className="font-bold">去合规检查</p><p className="mt-1 text-zinc-600">发布前核对规则包和敏感词。</p></span></Link>
+        </div>
       </div>
 
       <Card className="rounded-[24px] border-none">
@@ -584,13 +592,13 @@ function StudioContent() {
           items={[
             { title: '主题与平台', description: <span className="text-zinc-700">定义核心方向</span> },
             { title: '内容生成', description: <span className="text-zinc-700">AI 文案与封面</span> },
-            { title: '分发排期', description: <span className="text-zinc-700">目前所有平台都是人工确认发布，复制文案后到平台手动发出</span> },
+            { title: '分发排期', description: <span className="text-zinc-700">人工确认后发出</span> },
           ]}
         />
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 items-start gap-6">
-        <Card id="studio-topic" className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 0 && 'hidden')} data-testid="wizard-step-1">
+      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] items-start gap-6">
+        <Card id="studio-topic" className={clsx('rounded-[24px] border-none', wizardStep !== 0 && 'hidden')} data-testid="wizard-step-1">
           <h3 className="text-lg font-serif mb-4 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
             主题输入
@@ -609,14 +617,30 @@ function StudioContent() {
           <div className="mt-4 space-y-3">
             <div>
               <div className="text-xs text-zinc-700 mb-2">选择平台</div>
+              <div className="flex gap-2 overflow-x-auto pb-1 md:flex-wrap">
+                {PLATFORMS.map((p) => {
+                  const on = selectedPlatforms.includes(p.id);
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={clsx('inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-sm', on ? 'border-indigo-400 bg-indigo-50 text-indigo-800' : 'border-zinc-200 bg-white text-zinc-700')}
+                      onClick={() => setSelectedPlatforms(on ? selectedPlatforms.filter((id) => id !== p.id) : [...selectedPlatforms, p.id])}
+                    >
+                      <PlatformGlyph platform={p.id} size={14} />
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
               <Select
                 id="studio-platforms"
                 aria-label="选择平台"
                 mode="multiple"
                 value={selectedPlatforms}
                 onChange={setSelectedPlatforms}
-                className="w-full"
-                options={PLATFORMS.map(p => ({ label: `${p.icon} ${p.name}`, value: p.id }))}
+                className="sr-only"
+                options={PLATFORMS.map(p => ({ label: p.name, value: p.id }))}
               />
             </div>
             <div>
@@ -696,36 +720,42 @@ function StudioContent() {
           >
             一键生成文案包
           </Button>
-          <div className="text-xs text-zinc-700 mt-2 bg-zinc-50 p-2 rounded-lg space-y-1" data-testid="ai-allowance">
-            <div className={clsx('font-medium', allowance.exhausted ? 'text-red-600' : 'text-zinc-700')}>{allowance.summary}</div>
+          <div className="mt-3 space-y-2">
+            <QuotaCapsule summary={allowance.summary} rule={allowance.rule} exhausted={allowance.exhausted} testId="ai-allowance" />
             {allowance.exhausted && (
-              <div>本月额度已用完，可 <Link href="/pricing" className="text-indigo-600">升级套餐</Link>，或等下月 1 日恢复。</div>
+              <div className="text-sm">本月额度已用完，可 <Link href="/pricing" className="text-indigo-600">升级套餐</Link>，或等下月 1 日恢复。</div>
             )}
-            <div className="text-[11px] text-zinc-700">{allowance.rule}</div>
           </div>
 
           <Divider className="my-6" />
 
-          <ShortVideoPanel contentId={linkedContentId || undefined} promptHint={topic || script} articleTitle={selectedTitle || topic} articleBody={script} />
-          <p className="text-[11px] text-zinc-700 mt-2">图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。数字人口播为企业定制版专属，尚未开通。</p>
-          <p className="text-sm text-zinc-800 mt-2">已有口播长视频时，可生成竖屏高光成片。</p>
-          <Link
-            href="/video-studio"
-            className="mt-2 inline-block rounded-xl px-3 py-2 text-sm font-semibold"
-            style={{ color: '#ffffff', backgroundColor: '#18181b', textDecoration: 'underline' }}
-          >
-            打开 AI 长转短智能切片
-          </Link>
-          <Link
-            href="/viral-lab"
-            className="mt-2 ml-2 inline-block rounded-xl px-3 py-2 text-sm font-semibold"
-            style={{ color: '#ffffff', backgroundColor: '#18181b', textDecoration: 'underline' }}
-          >
-            打开爆款诊断与一键复刻
-          </Link>
+          <div className="mt-4 grid gap-3">
+            <div className="cn-inset p-3">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold"><Camera className="h-4 w-4" aria-hidden />拍照识别与封面</div>
+              <p className="cn-caption">识别图片主题，或生成封面金句。</p>
+            </div>
+            <ShortVideoPanel contentId={linkedContentId || undefined} promptHint={topic || script} articleTitle={selectedTitle || topic} articleBody={script} />
+            <InfoDisclosure summary="短视频合成说明">
+              <p>图文加配音需要开启合成并且本机有 FFmpeg，没有时先用文案和朗读。数字人口播为企业定制版专属，尚未开通。</p>
+            </InfoDisclosure>
+            <Link href="/video-studio" className="cn-inset flex items-center gap-2 p-3 text-sm font-semibold text-zinc-900">
+              <Clapperboard className="h-4 w-4" aria-hidden />
+              打开 AI 长转短智能切片
+            </Link>
+            <Link href="/viral-lab" className="cn-inset flex items-center gap-2 p-3 text-sm font-semibold text-zinc-900">
+              打开爆款诊断与一键复刻
+            </Link>
+          </div>
         </Card>
+        <aside className={clsx('space-y-4', wizardStep !== 0 && 'hidden')}>
+          <TodayCard />
+          <div className="cn-card p-4">
+            <p className="text-sm font-semibold">本月额度</p>
+            <div className="mt-2"><QuotaCapsule summary={allowance.summary} rule={allowance.rule} exhausted={allowance.exhausted} /></div>
+          </div>
+        </aside>
 
-        <Card className={clsx('lg:col-span-3 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">
+        <Card className={clsx('lg:col-span-2 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-serif flex items-center gap-2">
               <Layers className="w-4 h-4 text-emerald-600" />
@@ -840,6 +870,7 @@ function StudioContent() {
                     <FormulaText text={script} className="text-sm text-zinc-800" />
                   </section>
                 )}
+                {script ? <div className="mt-3"><StructuredResult text={script} title="内容包结构" aiGenerated={scriptIsAi} tags={selectedPlatforms.map((id) => PLATFORMS.find((p) => p.id === id)?.name || id)} /></div> : null}
               </div>
               {visualPrompts.length > 0 && (
                 <section aria-label="封面提示词" className="space-y-2">
@@ -903,7 +934,7 @@ function StudioContent() {
         </Card>
       </div>
 
-      <div className="flex items-center justify-between gap-3" data-testid="wizard-nav">
+      <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-between gap-3 border-t border-zinc-200 bg-white/95 px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0" data-testid="wizard-nav">
         <Button disabled={wizardStep === 0} onClick={() => setWizardStep((cur) => Math.max(0, cur - 1))}>上一步</Button>
         <span className="text-xs text-zinc-600">{wizardStep === 0 ? '第 1 步：选主题和平台，点「生成内容包」' : wizardStep === 1 ? '第 2 步：预览标题、正文和封面' : '第 3 步：多平台适配和发布排期'}</span>
         <Button type="primary" disabled={wizardStep === 2 || !script} onClick={() => setWizardStep((cur) => Math.min(2, cur + 1))}>下一步</Button>

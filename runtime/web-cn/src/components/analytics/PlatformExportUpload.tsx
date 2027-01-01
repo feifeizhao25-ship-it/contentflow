@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Button } from 'antd';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
+import { FileDropzone, InfoDisclosure } from '@/components/ui/cn-kit';
 
 const ACCEPT = '.csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -53,21 +54,18 @@ export function PlatformExportUpload({ onImported }: { onImported?: (summary: an
 
   return (
     <section className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 min-w-0" data-testid="platform-export-upload">
-      <h2 className="font-black">上传平台后台导出表格</h2>
-      <p className="text-sm text-zinc-600">
-        请从抖音、小红书、微信公众号、B 站、视频号、知乎、微博、今日头条、快手创作后台导出原始表格后直接上传。支持 csv、xls、xlsx，系统会自动识别平台和中文表头。不会读取平台登录信息，也不会编造播放或互动。
-      </p>
-      <label className="block text-sm">
-        选择导出文件
-        <input
-          aria-label="选择平台导出文件"
-          className="mt-2 block w-full min-w-0 text-sm"
-          type="file"
-          accept={ACCEPT}
-          disabled={busy}
-          onChange={(event) => void upload(event.target.files?.[0])}
-        />
-      </label>
+      <h2 className="cn-h2">上传平台后台导出表格</h2>
+      <InfoDisclosure summary="支持哪些表格 · 查看说明">
+        <p>请从抖音、小红书、微信公众号、B 站、视频号、知乎、微博、今日头条、快手创作后台导出原始表格后直接上传。支持 csv、xls、xlsx，系统会自动识别平台和中文表头。不会读取平台登录信息，也不会编造播放或互动。</p>
+      </InfoDisclosure>
+      <FileDropzone
+        accept={ACCEPT}
+        disabled={busy}
+        ariaLabel="选择平台导出文件"
+        label="点击或拖入平台后台导出的表格"
+        hint="支持 csv、xls、xlsx"
+        onFile={(file) => void upload(file)}
+      />
       {busy ? <p className="text-sm text-zinc-600">正在识别并导入真实数据…</p> : null}
       {error ? <p className="text-sm text-amber-800">{error}</p> : null}
       {summary ? (

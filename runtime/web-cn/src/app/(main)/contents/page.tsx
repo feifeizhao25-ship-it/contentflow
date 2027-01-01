@@ -33,6 +33,9 @@ import { batchDeleteSummary, continueCreatingHref } from '@/lib/content-continue
 import { SpeakButton, VoiceField, VoiceMicButton, VoiceReadout, appendVoice, stopSpeech } from '@/components/voice/VoiceControls';
 import { readableMarkdown } from '@/lib/plain-markdown';
 import { copyTextOrThrow } from '@/lib/copy-text';
+import { ActionMenu, CoverPlaceholder, PageHeader, PlatformGlyph, StatusPill } from '@/components/ui/cn-kit';
+import { Eye, MoreHorizontal, Pencil } from 'lucide-react';
+import type { MenuProps } from 'antd';
 
 const { Search } = Input;
 const { Option } = Select;
@@ -433,6 +436,15 @@ function ContentsContent() {
     const continueCreating = (record: any) => (
         <Link href={continueCreatingHref(record?.id)} className="inline-flex items-center px-1 text-sm text-indigo-600">在创作页继续</Link>
     );
+    const contentMenu = (record: any): MenuProps['items'] => [
+        { key: 'preview', label: '预览', onClick: () => setPreviewFor(record) },
+        { key: 'archive', label: '导出合规档案', onClick: () => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败'))) },
+        { key: 'versions', label: '版本历史', onClick: () => openVersions(record) },
+        { key: 'share', label: '外部审阅', onClick: () => openShares(record) },
+        { key: 'continue', label: <Link href={continueCreatingHref(record?.id)}>在创作页继续</Link> },
+        { key: 'submit', label: '提交审核', onClick: () => submitForReview(record) },
+        { key: 'delete', danger: true, label: '删除', onClick: () => handleDelete(record.id) },
+    ];
 
     const columns: ColumnsType<ContentItem> = [
         {
@@ -452,7 +464,7 @@ function ContentsContent() {
                         style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 4 }}
                         onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
                     />
-                ) : <span className="text-xs text-zinc-300">无</span>;
+                ) : <CoverPlaceholder type={record.type} />;
             },
         },
         {
@@ -499,13 +511,10 @@ function ContentsContent() {
             fixed: 'right',
             render: (_, record: any) => (
                 <Space size={[4, 0]} wrap>
-                    <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
-                <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
-                <Button type="link" size="small" onClick={() => openVersions(record)}>版本历史</Button>
-                <Button type="link" size="small" onClick={() => openShares(record)}>外部审阅</Button>
-                    {continueCreating(record)}
-                    {renderReviewActions(record)}
-                    <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
+                    <Button type="text" size="small" aria-label="预览" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)} />
+                    <Button type="text" size="small" aria-label="编辑" icon={<EditOutlined aria-hidden />} onClick={() => openEditor('edit', record)} />
+                    <span className="sr-only">{continueCreating(record)}</span>
+                    <ActionMenu items={contentMenu(record)} />
                 </Space>
             ),
         },
@@ -546,8 +555,9 @@ function ContentsContent() {
     };
 
     // 手机（<768px）上表格横向溢出、标题一字一行：窄屏改为卡片列表，标题区单列。
+    const stripAiPrefix = (text: string) => text.replace(/^【本内容由 AI 生成】\s*/, '');
     const renderCard = (record: any) => (
-        <div key={record.key} className="min-w-0 rounded-xl border border-zinc-200 bg-white p-4">
+        <div key={record.key} className="cn-card min-w-0 p-4">
             <div className="flex items-start gap-3">
                 <input
                     type="checkbox"
@@ -558,30 +568,26 @@ function ContentsContent() {
                         ? [...selectedRowKeys, record.key]
                         : selectedRowKeys.filter((k) => k !== record.key))}
                 />
+                {contentCoverUrl(record) ? (
+                    <Image src={contentCoverUrl(record)!} alt="封面" width={64} height={64} unoptimized className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                ) : <CoverPlaceholder type={record.type} />}
                 <div className="min-w-0 flex-1">
-                    <p className="break-words text-base font-bold leading-6 text-zinc-900">{record.title || '未命名内容'}</p>
+                    <p className="truncate text-base font-bold leading-6 text-zinc-900">{record.title || '未命名内容'}</p>
                     <div className="mt-2 flex flex-wrap gap-1">
-                        <Tag>{contentTypeText(record.type)}</Tag>
-                        {record.source === 'ai' ? <Tag color="purple">AI 生成</Tag> : <Tag>手动创建</Tag>}
+                        <StatusPill>{contentTypeText(record.type)}</StatusPill>
+                        {record.source === 'ai' ? <StatusPill tone="brand">AI 生成</StatusPill> : <StatusPill>手动创建</StatusPill>}
                     </div>
                     <div className="mt-2">{renderStatus(record)}</div>
                     <p className="mt-2 text-xs text-zinc-600">{record.created_at}</p>
                     {record.body ? (
-                        <div className="mt-3 space-y-2">
-                            <p className="line-clamp-3 text-sm leading-6 text-zinc-600">{readableMarkdown(String(record.body))}</p>
-                            <div className="flex justify-end"><SpeakButton compact text={readableMarkdown(String(record.body))} /></div>
-                        </div>
+                        <p className="mt-3 line-clamp-2 text-sm leading-6 text-zinc-600">{stripAiPrefix(readableMarkdown(String(record.body)))}</p>
                     ) : null}
                 </div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-1 border-t border-zinc-100 pt-2">
-                <Button type="link" size="small" icon={<EyeOutlined aria-hidden />} onClick={() => setPreviewFor(record)}>预览</Button>
-                <Button type="link" size="small" onClick={() => void apiClient.download(`/contents/${record.id}/compliance-archive.pdf`, '合规档案.pdf').catch((error) => message.error(safeErrorText(error, '导出失败')))}>导出合规档案</Button>
-                <Button type="link" size="small" onClick={() => openVersions(record)}>版本历史</Button>
-                <Button type="link" size="small" onClick={() => openShares(record)}>外部审阅</Button>
-                {continueCreating(record)}
-                {renderReviewActions(record)}
-                <Button type="link" size="small" danger icon={<DeleteOutlined aria-hidden />} onClick={() => handleDelete(record.id)}>删除</Button>
+            <div className="mt-3 flex items-center justify-end gap-2 border-t border-zinc-100 pt-2">
+                {record.body ? <SpeakButton compact text={readableMarkdown(String(record.body))} /> : null}
+                <span className="sr-only">{continueCreating(record)}</span>
+                <ActionMenu items={contentMenu(record)} />
             </div>
         </div>
     );
@@ -807,7 +813,7 @@ function ContentsContent() {
                                 ));
                             }}
                         >
-                            <span aria-hidden="true">{platform.icon} </span>{platform.name}
+                            <PlatformGlyph platform={platform.id} /> <span>{platform.name}</span>
                         </Checkbox>
                     ))}
                 </div>

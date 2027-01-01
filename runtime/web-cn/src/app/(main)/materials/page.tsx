@@ -211,9 +211,10 @@ export default function MaterialsPage() {
                     </Upload>
                 </div>
 
-                <div className="mb-6">
-                    <ShortVideoPanel />
-                </div>
+                <details className="cn-card mb-6 p-4">
+                    <summary className="cursor-pointer text-sm font-semibold">AI 短视频（单独计费）</summary>
+                    <div className="mt-3"><ShortVideoPanel /></div>
+                </details>
 
                 <Row gutter={24}>
                     <Col xs={24} lg={16}>

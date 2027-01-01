@@ -15,12 +15,12 @@ import { formatCnDate } from '@/lib/cn-display';
 import { platformNameZh } from '@/lib/platform-variants';
 
 function StatCard({ label, value, hint, tone = 'default' }: { label: string; value: number; hint?: string; tone?: 'default' | 'good' | 'bad' | 'warn' }) {
-    const color = tone === 'good' ? 'text-emerald-600' : tone === 'bad' ? 'text-rose-600' : tone === 'warn' ? 'text-amber-600' : 'text-zinc-900';
+    const color = tone === 'good' ? 'text-emerald-700' : tone === 'bad' ? 'text-rose-700' : tone === 'warn' ? 'text-amber-700' : 'text-zinc-900';
     return (
-        <div className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4">
-            <p className="truncate text-xs font-medium text-zinc-500">{label}</p>
-            <p className={`mt-1 text-2xl font-black tabular-nums ${color}`}>{value}</p>
-            {hint && <p className="mt-1 text-xs leading-5 text-zinc-600">{hint}</p>}
+        <div className="cn-card min-w-0 p-4">
+            <p className={`cn-kpi ${color}`}>{value}</p>
+            <p className="mt-1 truncate text-xs font-medium text-zinc-500">{label}</p>
+            {hint ? <span className="sr-only">{hint}</span> : null}
         </div>
     );
 }

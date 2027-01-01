@@ -40,6 +40,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
 import { mapPublishTasks, type CalendarTask } from '@/lib/page-data';
+import { PlatformGlyph } from '@/components/ui/cn-kit';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import clsx from 'clsx';
@@ -61,13 +62,13 @@ const STATUS_BADGE: Record<CalendarTask['status'], { badge: 'processing' | 'succ
 };
 
 const PLATFORMS = [
-    { id: 'xhs', name: '小红书', color: '#ef4444', icon: '📕' },
-    { id: 'douyin', name: '抖音', color: '#1a1a1a', icon: '🎵' },
-    { id: 'weixin', name: '视频号', color: '#07c160', icon: '💬' },
-    { id: 'wechat_mp', name: '公众号', color: '#16a34a', icon: '📰' },
-    { id: 'bilibili', name: 'B站', color: '#00a1d6', icon: '📺' },
-    { id: 'weibo', name: '微博', color: '#ff8200', icon: '📣' },
-    { id: 'zhihu', name: '知乎', color: '#0066ff', icon: '💡' },
+    { id: 'xhs', name: '小红书', color: '#ef4444' },
+    { id: 'douyin', name: '抖音', color: '#1a1a1a' },
+    { id: 'weixin', name: '视频号', color: '#07c160' },
+    { id: 'wechat_mp', name: '公众号', color: '#16a34a' },
+    { id: 'bilibili', name: 'B站', color: '#00a1d6' },
+    { id: 'weibo', name: '微博', color: '#ff8200' },
+    { id: 'zhihu', name: '知乎', color: '#0066ff' },
 ];
 
 // ==================== Utils ====================
@@ -276,7 +277,7 @@ export default function SchedulePage() {
                     dataIndex: 'platforms',
                     render: (pids: string[]) => (
                         <div className="flex gap-1">
-                            {pids.map(id => <span key={id}>{PLATFORMS.find(x => x.id === id)?.icon || '🌐'}</span>)}
+                            {pids.map(id => <PlatformGlyph key={id} platform={id} size={14} />)}
                         </div>
                     )
                 },
@@ -313,7 +314,7 @@ export default function SchedulePage() {
                     <Button aria-label="下个月" onClick={() => setCurrentMonth(currentMonth.add(1, 'month'))}>下个月</Button>
                     <Select value={filterPlatform} onChange={setFilterPlatform} style={{ width: 140 }}>
                         <Option value="all">全部平台</Option>
-                        {PLATFORMS.map(p => <Option key={p.id} value={p.id}>{p.icon} {p.name}</Option>)}
+                        {PLATFORMS.map(p => <Option key={p.id} value={p.id}>{p.name}</Option>)}
                     </Select>
                     <Segmented value={viewMode} onChange={(v) => setViewMode(v as any)} options={[{ label: '日历', value: 'month', icon: <CalendarOutlined aria-hidden /> }, { label: '列表', value: 'list', icon: <UnorderedListOutlined aria-hidden /> }]} />
                     {/* 排期必须绑定真实内容与平台账号，由内容工作室创建发布任务；这里不再有只存在于页面内存里、刷新即消失的「假排期」。 */}

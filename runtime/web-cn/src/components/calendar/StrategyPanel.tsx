@@ -10,6 +10,7 @@ import {
     ClockCircleOutlined,
     CrownFilled
 } from '@ant-design/icons';
+import { PlatformGlyph } from '@/components/ui/cn-kit';
 
 export const StrategyPanel = () => {
 
@@ -53,7 +54,7 @@ export const StrategyPanel = () => {
                     <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-3 px-1">最佳发布时间</h3>
                     <div className="bg-white rounded-xl border border-zinc-200 p-4 space-y-4 shadow-sm">
                         <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-black text-white flex items-center justify-center text-lg">🎵</div>
+                            <PlatformGlyph platform="douyin" />
                             <div className="flex-1">
                                 <div className="font-bold text-xs">抖音</div>
                                 <div className="text-xs text-green-600 font-mono flex items-center gap-1">
@@ -63,7 +64,7 @@ export const StrategyPanel = () => {
                         </div>
                         <div className="w-full h-px bg-zinc-100" />
                         <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-red-500 text-white flex items-center justify-center text-lg">📕</div>
+                            <PlatformGlyph platform="xhs" />
                             <div className="flex-1">
                                 <div className="font-bold text-xs">小红书</div>
                                 <div className="text-xs text-green-600 font-mono flex items-center gap-1">

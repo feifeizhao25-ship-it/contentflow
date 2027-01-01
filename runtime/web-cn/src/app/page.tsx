@@ -5,6 +5,7 @@ import { buildFallbackPlans, comingSoonEntitlements, type EntitlementsRegistry, 
 import { HomePlanCards } from '@/components/home/HomePlanCards';
 import { FilingFooter } from '@/components/layout/FilingFooter';
 import { BrandLogo } from '@/components/brand/BrandLogo';
+import { FileStack, ScanSearch, ShieldCheck, LineChart } from 'lucide-react';
 
 const HERO_STEPS = ['检查平台规则与敏感表达', '确认引用来源和采集日期', '逐平台预览标题、封面与正文', '批准后进入排期队列'];
 const HERO_PLATFORMS = [
@@ -97,7 +98,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="capabilities" className="border-y border-slate-200 bg-white px-4 py-20"><div className="mx-auto max-w-6xl"><p className="text-sm font-black tracking-widest text-indigo-600">核心能力</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">不是堆功能，而是打通可控的发布闭环</h2><div className="mt-10 grid gap-5 md:grid-cols-2">{capabilities.map(([title, body], index) => <article key={title} className="rounded-2xl border border-slate-200 p-6"><span className="text-sm font-black text-indigo-600">0{index + 1}</span><h3 className="mt-3 text-xl font-black">{title}</h3><p className="mt-3 leading-7 text-slate-600">{body}</p></article>)}</div><p className="mt-6 text-xs text-slate-500">标「即将上线」的权益暂未开通，开通前不影响当前价格。</p></div></section>
+        <section id="capabilities" className="border-y border-slate-200 bg-white px-4 py-20"><div className="mx-auto max-w-6xl"><p className="text-sm font-black tracking-widest text-indigo-600">核心能力</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">不是堆功能，而是打通可控的发布闭环</h2><div className="mt-10 grid gap-5 md:grid-cols-2">{capabilities.map(([title, body], index) => { const Icon = [FileStack, ScanSearch, ShieldCheck, LineChart][index]; return <article key={title} className="rounded-2xl border border-slate-200 p-6"><span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><Icon className="h-5 w-5" aria-hidden /></span><h3 className="mt-3 text-xl font-black">{title}</h3><p className="mt-3 leading-7 text-slate-600">{body}</p></article>; })}</div><p className="mt-6 text-xs text-slate-500">标「即将上线」的权益暂未开通，开通前不影响当前价格。</p></div></section>
 
         <section id="workflow" className="px-4 py-20"><div className="mx-auto max-w-6xl"><h2 className="text-3xl font-black sm:text-4xl">三步完成一次可靠分发</h2><div className="mt-10 grid gap-5 md:grid-cols-3">{[['1','建立内容任务','选择受众、目标、平台和截止时间。'],['2','生成并逐项审核','查看平台适配、引用、风险提示和预览。'],['3','排期与复盘','批准后发布，并用真实表现数据更新下次建议。']].map(([n,title,body]) => <article key={n} className="rounded-2xl bg-slate-950 p-6 text-white"><span className="text-sm font-black text-violet-300">步骤 {n}</span><h3 className="mt-4 text-xl font-black">{title}</h3><p className="mt-3 leading-7 text-slate-300">{body}</p></article>)}</div></div></section>
 

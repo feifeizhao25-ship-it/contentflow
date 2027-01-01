@@ -32,7 +32,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
                 {icon || <InboxOutlined aria-hidden className="text-3xl" />}
             </div>
             <h3 className="text-lg font-bold text-zinc-900 dark:text-white mb-2">{title}</h3>
-            <p className="text-zinc-500 dark:text-zinc-400 text-sm max-w-xs mb-8">
+            <p className="text-[#52525B] dark:text-zinc-400 text-[15px] leading-[1.67] max-w-[28rem] mb-8 line-clamp-2">
                 {description}
             </p>
             {actionText && (

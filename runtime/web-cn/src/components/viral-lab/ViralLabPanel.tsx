@@ -6,6 +6,9 @@ import { Button, Card, Checkbox, Input, Select, Tag } from 'antd';
 import { message } from '@/lib/antd-app';
 import { apiClient } from '@/lib/api-client';
 import { safeErrorText } from '@/lib/api-error';
+import { IconTile, InfoDisclosure, PageHeader, PlatformGlyph, StatusPill } from '@/components/ui/cn-kit';
+import { StructuredResult } from '@/components/common/StructuredResult';
+import { Radar, Sparkles } from 'lucide-react';
 
 const { TextArea } = Input;
 
@@ -244,14 +247,16 @@ export function ViralLabPanel() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-sm font-semibold text-zinc-800">多端燕</p>
-        <h1 className="mt-1 text-3xl font-black text-zinc-950">爆款诊断与一键复刻</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-700">
-          选择内容库作品、已发布记录，或粘贴标题和口播脚本。系统给出综合潜力、黄金前 3 秒、标题、结构和平台适配评分，并按目标平台生成防搬运草稿，写入内容库后由你确认发布。
-        </p>
-        {capability?.notice ? <p className="mt-2 text-sm text-zinc-800">{capability.notice}</p> : null}
-      </div>
+      <PageHeader
+        icon={<Radar className="h-5 w-5" aria-hidden />}
+        title="爆款诊断与一键复刻"
+        subtitle="先看评分，再决定要不要复刻。"
+      />
+      <p className="sr-only">多端燕</p>
+      <InfoDisclosure summary="诊断会给出哪些分数 · 查看说明">
+        <p>选择内容库作品、已发布记录，或粘贴标题和口播脚本。系统给出综合潜力、黄金前 3 秒、标题、结构和平台适配评分，并按目标平台生成防搬运草稿，写入内容库后由你确认发布。</p>
+        {capability?.notice ? <p className="mt-2">{capability.notice}</p> : null}
+      </InfoDisclosure>
 
       <Card className="rounded-[24px] border-none">
         <div className="flex flex-wrap gap-2">
@@ -330,32 +335,48 @@ export function ViralLabPanel() {
 
       {active ? (
         <Card className="rounded-[24px] border-none">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-zinc-950">{active.title}</h2>
-              <p className="mt-1 text-sm text-zinc-700">分析来源：{active.report.engineLabel || active.engineLabel}</p>
+          <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <IconTile><Sparkles className="h-5 w-5" aria-hidden /></IconTile>
+                <div>
+                  <h2 className="text-xl font-bold text-zinc-950">{active.title}</h2>
+                  <p className="mt-1 text-sm text-zinc-700">分析来源：{active.report.engineLabel || active.engineLabel}</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="cn-kpi">{active.report.overallScore}</p>
+                <StatusPill tone="brand">综合爆款潜力</StatusPill>
+              </div>
             </div>
-            <Tag color="default">综合爆款潜力 {active.report.overallScore}</Tag>
           </div>
 
           <div className="mt-4 grid gap-4 lg:grid-cols-[240px_1fr]">
             <RadarChart points={active.report.radar || []} />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
               {(active.report.dimensions || []).map((item) => (
-                <div key={item.key} className="rounded-2xl bg-zinc-50 p-3">
-                  <p className="text-sm font-semibold text-zinc-950">{item.label} {item.score}</p>
-                  <p className="mt-1 text-sm leading-6 text-zinc-700">{item.comment}</p>
-                </div>
+                <details key={item.key} className="cn-inset p-3">
+                  <summary className="flex cursor-pointer list-none items-center gap-3">
+                    <span className="min-w-0 flex-1 text-sm font-semibold text-zinc-950">{item.label}</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-zinc-200"><span className="block h-full bg-indigo-500" style={{ width: `${item.score}%` }} /></span>
+                    <span className="tabular-nums text-sm font-bold">{item.score}</span>
+                  </summary>
+                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-zinc-700">{item.comment}</p>
+                </details>
               ))}
             </div>
           </div>
 
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {(active.report.platformFit || []).map((item) => (
-              <div key={item.platform} className="rounded-2xl border border-zinc-200 p-3">
-                <p className="text-sm font-semibold text-zinc-950">{item.label} {item.score}</p>
-                <p className="mt-1 text-sm text-zinc-700">{item.comment}</p>
-              </div>
+              <details key={item.platform} className="cn-inset p-3">
+                <summary className="flex cursor-pointer list-none items-center gap-2">
+                  <PlatformGlyph platform={item.platform} />
+                  <span className="text-sm font-semibold text-zinc-950">{item.label}</span>
+                  <span className="ml-auto tabular-nums font-bold">{item.score}</span>
+                </summary>
+                <p className="mt-2 text-sm text-zinc-700">{item.comment}</p>
+              </details>
             ))}
           </div>
 
@@ -376,14 +397,18 @@ export function ViralLabPanel() {
               </ul>
             )}
             <p className="mt-2 text-sm text-zinc-700">{active.report.compliance.suggestion}</p>
-            <p className="mt-1 text-xs text-zinc-600">{active.report.compliance.disclaimer}</p>
+            <InfoDisclosure summary="诊断仅供参考，发布前需人工确认 · 说明">
+              <p>{active.report.compliance.disclaimer}</p>
+            </InfoDisclosure>
           </div>
 
           <div className="mt-5">
             <h3 className="text-base font-bold text-zinc-950">可执行优化动作</h3>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-6 text-zinc-800">
-              {(active.report.actions || []).map((item) => <li key={item}>{item}</li>)}
-            </ol>
+            <StructuredResult
+              text={(active.report.actions || []).map((item) => `- ${item}`).join('\n') || '暂无优化动作'}
+              title="优化建议"
+              tags={['待人工确认']}
+            />
           </div>
 
           <div className="mt-5">

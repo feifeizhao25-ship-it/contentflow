@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'antd';
+import { Drawer } from 'antd';
 import { message, modal } from '@/lib/antd-app';
 import { TaskFilterBar } from '@/components/publish/TaskFilterBar';
 import { PublishTaskList, type PublishTaskRow } from '@/components/publish/PublishTaskList';
@@ -13,6 +13,8 @@ import { EMPTY_PUBLISH_FILTER, downloadPublishLog, summarizeRetry, type PublishF
 import { PrePublishReportView } from '@/components/compliance/PrePublishReportView';
 import { channelModeLabel, type OfficialChannelRow } from '@/lib/official-channel';
 import { platformDisplay } from '@/lib/cn-display';
+import { InfoDisclosure, PageHeader, PlatformGlyph, StatusPill } from '@/components/ui/cn-kit';
+import { Monitor, Puzzle, Send } from 'lucide-react';
 
 function PublishHealthCheck() {
     const [text, setText] = React.useState('');
@@ -54,6 +56,7 @@ export default function PublishPage() {
     const [retrying, setRetrying] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [channelRows, setChannelRows] = useState<OfficialChannelRow[]>([]);
+    const [channelOpen, setChannelOpen] = useState<OfficialChannelRow | null>(null);
 
     useEffect(() => {
         apiClient.get<any>('/publish/channels').then((res) => {
@@ -121,38 +124,64 @@ export default function PublishPage() {
 
     return (
         <div className="min-h-screen p-0 md:p-8 max-w-7xl mx-auto space-y-6 pb-20 min-w-0">
-            {/* Page Header */}
-            <div>
-                <h1 className="text-3xl font-black text-zinc-900 mb-2">发布中心</h1>
-                <p className="text-zinc-500 font-medium">管理发布任务。公众号需企业主体并完成公众号认证；其他平台复制素材后自己发布。</p>
-            </div>
+            <PageHeader
+                icon={<Send className="h-5 w-5" aria-hidden />}
+                title="发布中心"
+                subtitle="确认渠道后，由你亲自发出内容。"
+                actions={<a href="/studio" className="inline-flex h-10 items-center rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white">新建发布</a>}
+            />
 
-            <Alert type="info" showIcon message="各平台的发布方式" description={PUBLISH_CHANNEL_NOTICE} />
-            <section className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm space-y-2">
-                <h2 className="font-bold">发布渠道状态</h2>
+            <InfoDisclosure summary="发布前请确认各平台方式 · 查看说明">
+                <p>{PUBLISH_CHANNEL_NOTICE}</p>
+            </InfoDisclosure>
+            <section className="cn-card p-4 md:p-6">
+                <h2 className="cn-h2">发布渠道状态</h2>
                 {channelRows.length ? (
-                    <>
+                    <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
                         {channelRows.map((row) => (
-                            <p key={row.platform}>
-                                <span className="font-medium">{platformDisplay(row.platform).name}</span>
-                                ：{channelModeLabel(row.mode)}
-                            </p>
+                            <button
+                                key={row.platform}
+                                type="button"
+                                className="cn-inset flex min-w-0 items-center gap-3 p-3 text-left"
+                                onClick={() => setChannelOpen(row)}
+                            >
+                                <PlatformGlyph platform={row.platform} />
+                                <span className="min-w-0">
+                                    <span className="block truncate text-sm font-semibold text-zinc-900">{platformDisplay(row.platform).name}</span>
+                                    <StatusPill tone={row.mode === 'official_api_ready' ? 'success' : row.mode === 'official_api_unconfigured' ? 'warn' : 'brand'}>
+                                        {row.mode === 'official_api_ready' ? '官方接口' : row.mode === 'official_api_unconfigured' ? '待配置' : '浏览器助手'}
+                                    </StatusPill>
+                                </span>
+                            </button>
                         ))}
-                        {[...new Set(channelRows.map((row) => row.hint).filter(Boolean))].map((hint) => (
-                            <p key={hint} className="text-zinc-600">{hint}</p>
-                        ))}
-                    </>
-                ) : <p className="text-zinc-600">正在读取各平台当前模式…</p>}
+                    </div>
+                ) : <p className="mt-3 text-sm text-zinc-600">正在读取各平台当前模式…</p>}
             </section>
-            <p className="text-sm text-amber-800">公众号：{WECHAT_MP_AUTH_HINT}</p>
+            <Drawer title={channelOpen ? platformDisplay(channelOpen.platform).name : '渠道说明'} open={Boolean(channelOpen)} onClose={() => setChannelOpen(null)}>
+                {channelOpen ? (
+                    <div className="space-y-3 text-sm leading-6 text-zinc-700">
+                        <p>{channelModeLabel(channelOpen.mode)}</p>
+                        {channelOpen.hint ? <p>{channelOpen.hint}</p> : null}
+                        <p>公众号：{WECHAT_MP_AUTH_HINT}</p>
+                    </div>
+                ) : null}
+            </Drawer>
             <ComplianceReviewNotice />
             <WechatTools />
             <PublishHealthCheck />
-            <p className="text-sm"><a className="underline" href="/extension">下载并安装多端燕浏览器助手</a>，在已登录的发布页填入素材后由你亲自点击发布。</p>
-            <p className="text-sm"><a className="underline" href="/desktop-helper">打开多端燕桌面矩阵助手 v1.0 说明</a>，用独立账号会话处理大视频和同平台错峰排期。交接包不含平台登录信息，发布仍由你亲自点击。</p>
             <div className="grid gap-3 md:grid-cols-2">
-                <a href="/hot" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">热点与选题</p><p className="mt-1 text-zinc-600">录入选题、排进日历，再带回创作。</p></a>
-                <a href="/compliance" className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm hover:border-indigo-300"><p className="font-bold">合规中心</p><p className="mt-1 text-zinc-600">切换行业规则包、维护敏感词并导出合规档案。</p></a>
+                <a href="/extension" className="cn-card flex items-start gap-3 p-4">
+                    <Puzzle className="mt-1 h-5 w-5 text-indigo-600" aria-hidden />
+                    <span><span className="block font-semibold">下载并安装多端燕浏览器助手</span><span className="cn-caption">填入素材后由你点击发布</span></span>
+                </a>
+                <a href="/desktop-helper" className="cn-card flex items-start gap-3 p-4">
+                    <Monitor className="mt-1 h-5 w-5 text-indigo-600" aria-hidden />
+                    <span><span className="block font-semibold">打开多端燕桌面矩阵助手 v1.0 说明</span><span className="cn-caption">大视频与错峰排期交接</span></span>
+                </a>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+                <a href="/hot" className="cn-card p-4 text-sm hover:border-indigo-300"><p className="font-bold">热点与选题</p><p className="mt-1 text-zinc-600">录入选题、排进日历，再带回创作。</p></a>
+                <a href="/compliance" className="cn-card p-4 text-sm hover:border-indigo-300"><p className="font-bold">合规中心</p><p className="mt-1 text-zinc-600">切换行业规则包、维护敏感词并导出合规档案。</p></a>
             </div>
 
             <TaskFilterBar

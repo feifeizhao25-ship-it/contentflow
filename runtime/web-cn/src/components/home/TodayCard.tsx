@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarClock, PenLine, Send, Sparkles } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
 import { tryLoad } from '@/lib/library-live';
+import { IconTile, StatusPill } from '@/components/ui/cn-kit';
 
 export interface TodaySuggestion {
     id: string;
@@ -44,51 +46,72 @@ export function TodayCard() {
     const suggestions = Array.isArray(data.suggestions) ? data.suggestions.filter((item) => item?.title && item?.href) : [];
     const pending = Array.isArray(data.pending_items) ? data.pending_items.filter((item) => item?.title && item?.href) : [];
     return (
-        <section className="rounded-[24px] border border-emerald-100 bg-emerald-50/60 px-5 py-4 space-y-4" data-testid="today-card">
-            <Link href={n.href} className="block">
-                <p className="text-xs font-bold text-emerald-700">今天先做什么</p>
-                <p className="mt-1 font-bold text-zinc-900 leading-snug">{n.title}</p>
-                <p className="mt-1 text-sm text-zinc-600 leading-6">{n.description}</p>
-                <p className="mt-2 text-xs text-emerald-700">依据：{n.reason}（近 7 天：新建 {s.content_7d} · 已发布 {s.published_7d} · 失败 {s.failed_7d}）</p>
+        <section className="cn-card space-y-4 p-5" data-testid="today-card">
+            <Link href={n.href} className="flex items-start gap-3">
+                <IconTile><Sparkles className="h-5 w-5" aria-hidden /></IconTile>
+                <span className="min-w-0">
+                    <StatusPill tone="success">今天先做什么</StatusPill>
+                    <p className="mt-2 text-[17px] font-semibold leading-7 text-zinc-900">{n.title}</p>
+                    <p className="mt-1 line-clamp-2 text-[15px] leading-6 text-zinc-600">{n.description}</p>
+                    <p className="mt-2 line-clamp-1 text-xs text-zinc-500">{n.reason}</p>
+                </span>
             </Link>
+            <div className="grid grid-cols-3 gap-2">
+                {[
+                    ['新建', s.content_7d],
+                    ['已发布', s.published_7d],
+                    ['失败', s.failed_7d],
+                ].map(([label, value]) => (
+                    <div key={String(label)} className="cn-inset px-3 py-2 text-center">
+                        <p className="text-lg font-bold tabular-nums text-zinc-900">{value}</p>
+                        <p className="text-xs text-zinc-500">近 7 天{label}</p>
+                    </div>
+                ))}
+            </div>
             {data.binding_hint?.title && (
-                <Link href={data.binding_hint.href} data-testid="today-binding-hint" className="block rounded-xl bg-white/70 px-3 py-2 text-xs text-zinc-600">
-                    提示：{data.binding_hint.title}
+                <Link href={data.binding_hint.href} data-testid="today-binding-hint" className="cn-inset flex items-center gap-2 px-3 py-2 text-xs text-zinc-600">
+                    <CalendarClock className="h-4 w-4" aria-hidden />
+                    {data.binding_hint.title}
                 </Link>
             )}
             {suggestions.length > 0 && (
-                <div data-testid="today-suggestions" className="border-t border-emerald-100 pt-3 space-y-2">
-                    <p className="text-xs font-bold text-emerald-700">今天可以写（按你的资料、日期和最近内容）</p>
+                <div data-testid="today-suggestions" className="space-y-2 border-t border-zinc-100 pt-3">
+                    <p className="text-xs font-semibold text-zinc-500">今天可以写</p>
                     {suggestions.map((item) => (
-                        <Link key={item.id || item.title} href={item.href} className="block">
-                            <p className="text-sm font-medium text-zinc-900">{item.title}</p>
-                            {item.reason && <p className="text-xs text-zinc-600 leading-5">依据：{item.reason}</p>}
+                        <Link key={item.id || item.title} href={item.href} className="cn-inset flex items-center gap-3 px-3 py-2">
+                            <IconTile className="!h-9 !w-9"><PenLine className="h-4 w-4" aria-hidden /></IconTile>
+                            <span className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium text-zinc-900">{item.title}</p>
+                                {item.reason && <p className="line-clamp-1 text-xs text-zinc-500">{item.reason}</p>}
+                            </span>
+                            <ArrowRight className="h-4 w-4 text-zinc-400" aria-hidden />
                         </Link>
                     ))}
                 </div>
             )}
             {data.team && (
-                <section data-testid="today-team" className="border-t border-emerald-100 pt-3 space-y-2">
-                    <p className="text-xs font-bold text-emerald-700">团队</p>
+                <section data-testid="today-team" className="space-y-2 border-t border-zinc-100 pt-3">
+                    <p className="text-xs font-semibold text-zinc-500">团队</p>
                     <p className="text-sm text-zinc-800">待审核 {data.team.pending_review} 条</p>
                     {(data.team.pending ?? []).map((item) => (
                         <Link key={item.id} href={item.href} className="block text-sm text-zinc-800">{item.title}</Link>
                     ))}
-                    <p className="text-xs font-bold text-emerald-700">成员</p>
+                    <p className="text-xs font-semibold text-zinc-500">成员</p>
                     {(data.team.members ?? []).length === 0 ? <p className="text-sm text-zinc-600">还没有在职成员记录</p> : (data.team.members ?? []).map((member) => (
                         <p key={`${member.name}-${member.role}`} className="text-sm text-zinc-800">{member.name}{member.role ? ` · ${member.role}` : ''}</p>
                     ))}
-                    <p className="text-xs font-bold text-emerald-700">最近操作</p>
+                    <p className="text-xs font-semibold text-zinc-500">最近操作</p>
                     {(data.team.activity ?? []).length === 0 ? <p className="text-sm text-zinc-600">还没有操作记录</p> : (data.team.activity ?? []).map((item) => (
                         <p key={item.id} className="text-sm text-zinc-800">{item.text}</p>
                     ))}
                 </section>
             )}
             {pending.length > 0 && (
-                <div data-testid="today-pending" className="border-t border-emerald-100 pt-3 space-y-1">
-                    <p className="text-xs font-bold text-emerald-700">待审核</p>
+                <div data-testid="today-pending" className="space-y-1 border-t border-zinc-100 pt-3">
+                    <p className="text-xs font-semibold text-zinc-500">待审核</p>
                     {pending.map((item) => (
-                        <Link key={item.id} href={item.href} className="block text-sm text-zinc-800">
+                        <Link key={item.id} href={item.href} className="flex items-center gap-2 text-sm text-zinc-800">
+                            <Send className="h-4 w-4 text-indigo-500" aria-hidden />
                             {item.title}
                         </Link>
                     ))}

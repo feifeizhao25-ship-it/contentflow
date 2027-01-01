@@ -64,19 +64,23 @@ export function FilingFooter({ tone = 'default' }: { tone?: 'default' | 'onDark'
     ['已备案大模型清单', process.env.NEXT_PUBLIC_MODEL_FILING_LIST, 'text'],
   ] as const;
   return (
-    <footer className={onDark ? 'mt-8 border-t border-white/35 px-1 py-4 text-sm text-slate-50' : 'mt-8 border-t border-zinc-200 px-1 py-4 text-sm text-zinc-500'}>
-      <Link href="/terms" className={linkClass}>用户协议</Link>
+    <footer className={onDark ? 'mt-8 border-t border-white/35 px-1 py-4 text-center text-sm text-slate-50' : 'mt-8 border-t border-zinc-200 px-1 py-4 text-center text-sm text-zinc-500'}>
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+      <Link href="/terms" className={`${linkClass} whitespace-nowrap`}>用户协议</Link>
       <span aria-hidden> · </span>
-      <Link href="/privacy" className={linkClass}>隐私政策</Link>
+      <Link href="/privacy" className={`${linkClass} whitespace-nowrap`}>隐私政策</Link>
       <span aria-hidden> · </span>
-      <Link href="/help" className={linkClass}>帮助</Link>
+      <Link href="/help" className={`${linkClass} whitespace-nowrap`}>帮助</Link>
       <span aria-hidden> · </span>
-      <Link href="/report" className={linkClass}>举报投诉</Link>
+      <Link href="/report" className={`${linkClass} whitespace-nowrap`}>举报投诉</Link>
       <span aria-hidden> · </span>
-      <Link href="/accounts" className={linkClass}>撤销平台授权</Link>
+      <Link href="/accounts" className={`${linkClass} whitespace-nowrap`}>撤销平台授权</Link>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
       {slots.map(([label, raw, kind]) => (
-        <FilingSlot key={label} label={label} raw={raw} kind={kind} linkClass={linkClass} />
+        <FilingSlot key={label} label={label} raw={raw} kind={kind} linkClass={`${linkClass} whitespace-nowrap`} />
       ))}
+      </div>
     </footer>
   );
 }
