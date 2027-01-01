@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/error_text.dart';
+import '../../core/info_tip.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../assets/local_image.dart';
@@ -101,11 +102,19 @@ class _ImageRecognizeScreenState extends ConsumerState<ImageRecognizeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('拍照识别')),
+      appBar: AppBar(
+        title: const Text('拍照识别'),
+        actions: const [
+          InfoTip(
+            title: '识别说明',
+            body: '达到今日费用上限、内容审核未通过或审核暂不可用时，将自动拦截且不调用识别模型。',
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('拍摄或从相册选择图片后，会识别画面内容。费用达到今日上限，或内容审核未通过、审核暂时不可用时，不会调用识别模型。'),
+          const Text('拍照或选图生成选题建议；超额或未过审时不会调用识别模型。', style: TextStyle(fontSize: 13.5, height: 1.5)),
           const SizedBox(height: 12),
           Text(_status, key: const ValueKey('recognize-status')),
           const SizedBox(height: 12),

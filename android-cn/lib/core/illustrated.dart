@@ -110,14 +110,24 @@ class CfHeroBanner extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 156, 14),
+                padding: const EdgeInsets.fromLTRB(18, 14, 128, 14),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 24, height: 1.3, fontWeight: FontWeight.w800, color: primary)),
-                    const SizedBox(height: 4),
-                    Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.5, color: Theme.of(context).colorScheme.onSurface)),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w800, color: primary),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13.5, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85)),
+                    ),
                   ],
                 ),
               ),

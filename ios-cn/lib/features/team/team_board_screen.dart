@@ -70,8 +70,8 @@ class _TeamBoardScreenState extends ConsumerState<TeamBoardScreen> {
                 children: [
                   const CfHeroBanner(
                     asset: 'assets/images/cf_empty_insights.webp',
-                    title: '团队产出看板',
-                    subtitle: '没有数据时显示零，不会补演示数字。',
+                    title: '成员产出总览',
+                    subtitle: '按真实记录汇总，无估算数字。',
                   ),
                   const SizedBox(height: 8),
                   WorkspaceFilterBar(
@@ -85,7 +85,11 @@ class _TeamBoardScreenState extends ConsumerState<TeamBoardScreen> {
                   if (_roleHint.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Text(_roleHint, key: const ValueKey('team-role-hint'), style: const TextStyle(height: 1.5)),
+                      child: Text(
+                        _roleHint,
+                        key: const ValueKey('team-role-hint'),
+                        style: TextStyle(fontSize: 13.5, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85)),
+                      ),
                     ),
                   if (_error.isNotEmpty)
                     Padding(

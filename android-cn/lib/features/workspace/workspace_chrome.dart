@@ -44,7 +44,7 @@ class WorkspacePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.page(context),
       appBar: AppBar(
-        title: Text(title),
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: actions,
       ),
       floatingActionButton: floatingActionButton,

@@ -3,6 +3,7 @@ import {
   AI_IMAGE_LABEL,
   TEMPLATE_COVER_LABEL,
   PLATFORM_IMAGE_SPECS,
+  buildImagePrompt,
   coverCaption,
   coverGlyphBox,
   generatePlatformImageSet,
@@ -19,6 +20,15 @@ describe('各平台配图', () => {
 
   afterEach(() => {
     process.env = { ...previous };
+  });
+
+  it('AI 配图提示词明确禁止生成汉字、水印、角标、logo 和店铺牌匾', () => {
+    const prompt = buildImagePrompt(specForPlatform('xhs')!, '厨房收纳小技巧');
+    expect(prompt).toContain('严禁生成任何汉字');
+    expect(prompt).toContain('水印');
+    expect(prompt).toContain('角标');
+    expect(prompt).toContain('logo');
+    expect(prompt).toContain('店铺牌匾');
   });
 
   it('国内平台各有固定比例', () => {

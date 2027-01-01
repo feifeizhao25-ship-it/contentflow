@@ -156,7 +156,14 @@ class DailyFocusCard extends ConsumerWidget {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(onPressed: () {}, child: const Text('继续写')),
+              child: FilledButton(
+                onPressed: () => ref.read(currentTabProvider.notifier).state = 1,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.brand,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('继续写', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
             ),
             ...extras,
           ],

@@ -18,12 +18,27 @@ export function resolveTtsVoiceId(env: Record<string, string | undefined>, reque
   return raw;
 }
 
+export const MINIMAX_ASR_ENDPOINT = 'https://api.minimaxi.com/v1/speech_to_text';
+export const MINIMAX_ASR_MODEL = 'asr-1.0';
+
 export function asrPlan(env: Record<string, string | undefined>) {
-  const configured = Boolean(String(env.ALIYUN_BAILIAN_API_KEY || env.DASHSCOPE_API_KEY || '').trim());
+  const configured = Boolean(String(env.MINIMAX_CN_API_KEY || '').trim());
   if (!configured) {
-    return { provider: 'browser', configured: false, model: 'paraformer-realtime-v2', message: '未配置阿里云百炼密钥，使用浏览器语音识别。' };
+    return {
+      provider: 'browser',
+      configured: false,
+      model: MINIMAX_ASR_MODEL,
+      endpoint: MINIMAX_ASR_ENDPOINT,
+      message: '未配置 MiniMax 语音识别密钥，使用浏览器语音识别。',
+    };
   }
-  return { provider: 'aliyun', configured: true, model: 'paraformer-realtime-v2', message: '已配置阿里云实时语音识别。浏览器识别仍可使用。' };
+  return {
+    provider: 'minimax',
+    configured: true,
+    model: MINIMAX_ASR_MODEL,
+    endpoint: MINIMAX_ASR_ENDPOINT,
+    message: '已配置 MiniMax 语音识别（asr-1.0）。',
+  };
 }
 
 export function ffmpegPresent(): boolean {

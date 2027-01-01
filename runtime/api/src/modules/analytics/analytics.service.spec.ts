@@ -25,4 +25,18 @@ describe('AnalyticsService.getDashboard', () => {
     const { service } = build([]);
     expect((await service.getDashboard('t1', range)).publish).toEqual({ total: 0, success: 0, failed: 0 });
   });
+
+  it('未保存为草稿但已成功生成内容包时，content.total 与 AI 生成次数保持一致不为 0', async () => {
+    const prisma = {
+      publishTask: { groupBy: jest.fn().mockResolvedValue([]) },
+      content: { findMany: jest.fn().mockResolvedValue([]) },
+      platformAccount: { findMany: jest.fn().mockResolvedValue([]) },
+      aIGeneration: { count: jest.fn().mockResolvedValue(4) },
+    } as any;
+    const service = new AnalyticsService(prisma);
+    const result = await service.getDashboard('t1', range);
+    expect(result.content.total).toBe(4);
+    expect(result.content.savedTotal).toBe(0);
+    expect(result.content.aiGenerations).toBe(4);
+  });
 });

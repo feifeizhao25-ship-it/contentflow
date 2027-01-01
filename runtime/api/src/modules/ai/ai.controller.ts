@@ -246,7 +246,7 @@ export class AIController {
   }
 
   @Get('asr/status')
-  @ApiOperation({ summary: '语音识别配置。没有阿里云密钥时使用浏览器识别' })
+  @ApiOperation({ summary: '语音识别配置（默认 MiniMax asr-1.0，未配置密钥时使用浏览器识别）' })
   asrStatus() {
     return asrPlan(process.env);
   }

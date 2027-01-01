@@ -342,7 +342,7 @@ export function stampAiMarkOnRaster(dataUrl: string, spec: PlatformImageSpec): s
 
 export function buildImagePrompt(spec: PlatformImageSpec, topic: string): string {
   const caption = coverCaption(topic);
-  return `${spec.name}封面，比例${spec.aspectRatio}，${spec.style}。画面表现：${caption}。不要出现文字、水印、标志。`;
+  return `${spec.name}纯视觉封面摄影，比例${spec.aspectRatio}，${spec.style}。画面表现：${caption}。严禁生成任何汉字、英文字母、数字、水印、角标、logo、店铺牌匾、包装印刷字或标语，画面保持纯净无文字。`;
 }
 
 function localImage(spec: PlatformImageSpec, platform: string, topic: string, extra?: { blocked?: boolean; blockReason?: string }): PlatformImage {

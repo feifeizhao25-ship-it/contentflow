@@ -84,22 +84,20 @@ class _HotTopicsScreenState extends ConsumerState<HotTopicsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('热点与行业选题', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const Text('没有签约授权热点源时，本页不展示模拟热榜。你可以手动录入后一键进入去 AI 味创作。'),
+          const Text('录入行业热点，一键进入创作。', style: TextStyle(fontSize: 14, height: 1.5)),
           const SizedBox(height: 12),
           if (_loading) const Center(child: CircularProgressIndicator()),
           if (!_loading && _topics.isEmpty)
             Container(
               key: const ValueKey('hot-unsigned-empty'),
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade400), borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(16)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_notice.isEmpty ? '待签约接入授权热点源' : _notice, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  const Text('尚未配置已签约的授权外部数据源。这里不展示假抓取数据。'),
+                  Text(_notice.isEmpty ? '待签约接入授权热点源' : _notice, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('可先在下方手动录入选题，不展示模拟热榜。', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   SpeakButton(text: _notice.isEmpty ? '待签约接入授权热点源' : _notice, copy: voiceCopyZh, controlKey: 'voice-speak-hot-empty'),
                 ],
               ),

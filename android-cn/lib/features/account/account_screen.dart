@@ -131,7 +131,6 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
 
-        SliverToBoxAdapter(child: _buildSectionTitle('设置')),
         SliverToBoxAdapter(
           child: _buildMenuItem(
             context,
