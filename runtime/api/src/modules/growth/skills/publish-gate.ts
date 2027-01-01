@@ -16,6 +16,8 @@ export interface ComplianceBasis {
   review_status: '待审核';
 }
 
+export type PublishDecision = 'allow' | 'delay' | 'block';
+
 export interface PublishGateResult {
   passed: boolean;
   risk_level: RiskLevel;
@@ -24,6 +26,8 @@ export interface PublishGateResult {
   basis: ComplianceBasis[];
   suggestion: string;
   summary: string;
+  decision: PublishDecision;
+  requires_human_confirm: true;
 }
 
 const HIGH_PATTERNS: Array<{ hit: string; pattern: RegExp; suggestion: string }> = [
@@ -91,6 +95,7 @@ export function inspectPublishCompliance(text: string): PublishGateResult {
     ? `合规闸：通过。风险等级：低。${basisText} 修改建议：${suggestion}`
     : `合规闸：未通过。风险等级：${risk}。命中：${uniqueHits.join('、')}。${basisText} 修改建议：${suggestion}`;
 
+  const decision: PublishDecision = risk === '高' ? 'block' : risk === '中' ? 'delay' : 'allow';
   return {
     passed: risk === '低',
     risk_level: risk,
@@ -99,5 +104,25 @@ export function inspectPublishCompliance(text: string): PublishGateResult {
     basis,
     suggestion,
     summary,
+    decision,
+    requires_human_confirm: true,
+  };
+}
+
+export interface FiveSectionDraft {
+  hook: string;
+  body: string;
+  platforms: string;
+  compliance: string;
+  next_action: string;
+}
+
+export function toFiveSectionDraft(input: { hook?: string; body?: string; platforms?: string; compliance?: string }): FiveSectionDraft {
+  return {
+    hook: String(input.hook ?? '').trim() || '先给出可核对的结论。',
+    body: String(input.body ?? '').trim(),
+    platforms: String(input.platforms ?? '').trim() || '按所选平台改写长度和结构。',
+    compliance: String(input.compliance ?? '').trim() || '发布前须人工确认。',
+    next_action: '保存草稿后，由你确认再发布。',
   };
 }

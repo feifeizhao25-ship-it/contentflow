@@ -29,11 +29,10 @@ class InsightsScreen extends ConsumerWidget {
           },
           child: CustomScrollView(
             slivers: [
-              // Header
               SliverToBoxAdapter(child: _buildHeader(context)),
-              SliverToBoxAdapter(child: _buildWorkspaceShortcuts(context)),
-
-              // Own-data overview (GET /analytics/overview)
+              const SliverToBoxAdapter(child: _InsightsHero()),
+              SliverToBoxAdapter(child: _buildToolTiles(context)),
+              const SliverToBoxAdapter(child: _VipAttributionCard()),
               const SliverToBoxAdapter(child: OverviewSection()),
               const SliverToBoxAdapter(child: DataReturnWizard()),
 
@@ -133,65 +132,48 @@ class InsightsScreen extends ConsumerWidget {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
-            child: Icon(Icons.bar_chart_rounded, size: 26, color: Theme.of(context).colorScheme.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '数据复盘',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-                const Text(
-                  '分析内容表现',
-                  style: TextStyle(fontSize: 14, color: Colors.grey),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+      child: Text('复盘', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
     );
   }
 
-  Widget _buildWorkspaceShortcuts(BuildContext context) {
-    Widget tile(IconData icon, String title, String subtitle, Widget page) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+  Widget _buildToolTiles(BuildContext context) {
+    Widget tile(IconData icon, String title, Widget page) {
+      return Expanded(
         child: Material(
           color: AppColors.card(context),
-          borderRadius: BorderRadius.circular(16),
-          child: ListTile(
-            leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-            title: Text(title),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_right),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: AppTheme.cardBorder)),
+              child: Column(
+                children: [
+                  Icon(icon, color: AppTheme.brand, size: 20),
+                  const SizedBox(height: 6),
+                  Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
           ),
         ),
       );
     }
 
-    return Column(
-      children: [
-        tile(Icons.local_fire_department_outlined, '爆款实验室', '诊断表现并复刻到草稿箱', const ViralLabScreen()),
-        tile(Icons.inbox_outlined, '互动收件箱', '评论和私信只存草稿', const InboxScreen()),
-        tile(Icons.leaderboard_outlined, '团队产出看板', '查看本工作区真实产出', const TeamBoardScreen()),
-      ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+      child: Row(
+        children: [
+          tile(Icons.local_fire_department_outlined, '爆款', const ViralLabScreen()),
+          const SizedBox(width: 8),
+          tile(Icons.inbox_outlined, '收件箱', const InboxScreen()),
+          const SizedBox(width: 8),
+          tile(Icons.leaderboard_outlined, '看板', const TeamBoardScreen()),
+        ],
+      ),
     );
   }
 
@@ -315,4 +297,141 @@ class InsightsScreen extends ConsumerWidget {
   }
 
   String _formatNumber(int number) => formatCount(number);
+}
+
+class _InsightsHero extends ConsumerWidget {
+  const _InsightsHero();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(analyticsOverviewProvider);
+    return async.when(
+      loading: () => const CfSkeletonList(cards: 2),
+      error: (_, __) => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20),
+        child: Text('数据暂时没加载出来，下拉刷新再试一次。'),
+      ),
+      data: (overview) {
+        final week = overview.week;
+        final published = week.publish.published + week.publish.manualDone;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  _kpi('已发布', '$published'),
+                  const SizedBox(width: 8),
+                  _kpi('失败', '${week.publish.failed}'),
+                  const SizedBox(width: 8),
+                  _kpi('生成', '${week.ai.generations}'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 140,
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.card(context),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.cardBorder),
+                ),
+                child: CustomPaint(
+                  painter: _AreaPainter(
+                    values: [
+                      week.publish.total.toDouble(),
+                      published.toDouble(),
+                      week.publish.manualPending.toDouble(),
+                      week.publish.failed.toDouble(),
+                      week.ai.generations.toDouble(),
+                      week.ai.savedAsContent.toDouble(),
+                      week.ai.approvedOrPublished.toDouble(),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _kpi(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.cardBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+            Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AreaPainter extends CustomPainter {
+  _AreaPainter({required this.values});
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final max = values.fold<double>(1, (a, b) => a > b ? a : b);
+    final path = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = size.width * (i / (values.length - 1));
+      final y = size.height - (values[i] / max) * (size.height - 8) - 4;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        final prevX = size.width * ((i - 1) / (values.length - 1));
+        final prevY = size.height - (values[i - 1] / max) * (size.height - 8) - 4;
+        final cx = (prevX + x) / 2;
+        path.cubicTo(cx, prevY, cx, y, x, y);
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = const Color(0x334F46E5));
+    canvas.drawPath(path, Paint()
+      ..color = AppTheme.brand
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AreaPainter oldDelegate) => oldDelegate.values != values;
+}
+
+class _VipAttributionCard extends StatelessWidget {
+  const _VipAttributionCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppTheme.vipNight, borderRadius: BorderRadius.circular(16)),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('爆款归因', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+          SizedBox(height: 4),
+          Text('草稿，待主人定', style: TextStyle(color: AppTheme.vipGold, fontSize: 12)),
+        ],
+      ),
+    );
+  }
 }

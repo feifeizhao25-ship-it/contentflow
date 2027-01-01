@@ -9,6 +9,7 @@ import '../../core/error_text.dart';
 import '../../core/cn_format.dart';
 import '../publish/manual_schedule.dart';
 import 'package:contentflow_cn/core/friendly_error.dart';
+import '../../core/info_tip.dart';
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -17,61 +18,30 @@ class TodayScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final schedulesAsync = ref.watch(todaySchedulesProvider);
     final analyticsAsync = ref.watch(analyticsSummaryProvider);
+    final briefAsync = ref.watch(homeBriefProvider);
 
     return Scaffold(
-            body: SafeArea(
+      body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(todaySchedulesProvider);
             ref.invalidate(analyticsSummaryProvider);
             ref.invalidate(contentDraftsProvider);
             ref.invalidate(analyticsOverviewProvider);
+            ref.invalidate(homeBriefProvider);
           },
           child: CustomScrollView(
             slivers: [
-              // Header
-              SliverToBoxAdapter(child: _buildHeader(context)),
-
-              // Today's Date
-              SliverToBoxAdapter(child: _buildDateHeader(context)),
-
-              // 今日重点 / Today's focus: from the user's own drafts and publishing record, rotates daily
+              SliverToBoxAdapter(child: _FocusHero(analyticsAsync: analyticsAsync)),
+              SliverToBoxAdapter(child: _TopicCards(briefAsync: briefAsync)),
               const SliverToBoxAdapter(child: DailyFocusCard()),
-
-              // Schedule Tasks
-              SliverToBoxAdapter(child: _buildSectionTitle('今日发布任务')),
-
+              const SliverToBoxAdapter(child: _VipPeakBar()),
+              SliverToBoxAdapter(child: _buildSectionTitle('今日发布')),
               schedulesAsync.when(
-                data: (schedules) =>
-                    _buildScheduleList(context, schedules),
-                loading: () => const SliverToBoxAdapter(
-                  child: CfLoading(),
-                ),
-                error: (e, _) =>
-                    SliverToBoxAdapter(child: Center(child: Text(friendlyError(e)))),
+                data: (schedules) => _buildScheduleList(context, schedules),
+                loading: () => const SliverToBoxAdapter(child: CfSkeletonList(cards: 2)),
+                error: (e, _) => SliverToBoxAdapter(child: Center(child: Text(friendlyError(e)))),
               ),
-
-              // Analytics Summary
-              SliverToBoxAdapter(child: _buildSectionTitle('近期表现')),
-
-              analyticsAsync.when(
-                data: (summary) => SliverToBoxAdapter(
-                  child: _buildAnalyticsSummary(context, summary),
-                ),
-                loading: () => const SliverToBoxAdapter(
-                  child: CfLoading(),
-                ),
-                error: (e, _) => const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: Text(
-                      '近期表现暂时没能加载，下拉页面可以重试。',
-                      style: TextStyle(fontSize: 13, color: Colors.grey),
-                    ),
-                  ),
-                ),
-              ),
-
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
           ),
@@ -80,128 +50,22 @@ class TodayScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          Icon(Icons.calendar_month, size: 30, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '多端燕',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-                const Text(
-                  '内容增长助手',
-                  style: TextStyle(fontSize: 14, color: Colors.grey),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDateHeader(BuildContext context) {
-    final now = DateTime.now();
-    final weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Theme.of(context).primaryColor,
-            Theme.of(context).primaryColor.withValues(alpha: 0.8),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      // Wrap, not Row: at 200% text the week chip drops under the date instead of overflowing the card.
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 12,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${now.month}月${now.day}日',
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              Text(
-                weekdays[now.weekday - 1],
-                style: const TextStyle(fontSize: 16, color: Colors.white70),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              '第${_getWeekNumber(now)}周',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  int _getWeekNumber(DateTime date) {
-    final firstDayOfYear = DateTime(date.year, 1, 1);
-    final daysDifference = date.difference(firstDayOfYear).inDays;
-    return ((daysDifference + firstDayOfYear.weekday - 1) / 7).ceil();
-  }
-
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-      child: Text(
-        title,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
     );
   }
 
-  Widget _buildScheduleList(
-    BuildContext context,
-    List<Schedule> schedules,
-  ) {
+  Widget _buildScheduleList(BuildContext context, List<Schedule> schedules) {
     if (schedules.isEmpty) {
-      return SliverToBoxAdapter(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.card(context),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const CfEmptyState(
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20),
+          child: CfEmptyState(
             asset: 'assets/images/cf_empty_tasks.webp',
-            title: '今日暂无发布任务',
-            message: '在「创作」或草稿里加入人工确认发布排期后，任务会出现在这里。这不是一键自动发布。',
+            title: '暂无任务',
+            message: '确认排期后会出现在这里。',
           ),
         ),
       );
@@ -209,115 +73,49 @@ class TodayScreen extends ConsumerWidget {
 
     return SliverList(
       delegate: SliverChildBuilderDelegate(
-        (context, index) => _buildScheduleCard(context, schedules[index]),
+        (context, index) => RepaintBoundary(child: _buildScheduleCard(context, schedules[index])),
         childCount: schedules.length,
       ),
     );
   }
 
-  Widget _buildScheduleCard(
-    BuildContext context,
-    Schedule schedule,
-  ) {
+  Widget _buildScheduleCard(BuildContext context, Schedule schedule) {
     final isFailed = schedule.status == ScheduleStatus.failed;
-
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(12),
-        border: isFailed
-            ? Border.all(color: Colors.red.shade300, width: 2)
-            : null,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: isFailed ? const Color(0xFFFECACA) : AppTheme.cardBorder),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Status Banner
-          if (isFailed)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(10),
-                ),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, color: Colors.red, size: 18),
-                  SizedBox(width: 8),
-                  Text(
-                    '发布失败',
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Platform & Time
-                Row(
+          Row(
+            children: [
+              _buildPlatformIcon(schedule.platform),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildPlatformIcon(schedule.platform),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _getPlatformName(schedule.platform),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          Text(
-                            scheduleWhen(schedule.publishTime),
-                            key: ValueKey('schedule-when-${schedule.id}'),
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _buildStatusChip(schedule.status),
+                    Text(_getPlatformName(schedule.platform), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                    Text(scheduleWhen(schedule.publishTime), key: ValueKey('schedule-when-${schedule.id}'), style: const TextStyle(color: AppTheme.textWeak, fontSize: 12)),
                   ],
                 ),
-
-                const SizedBox(height: 12),
-
-                // Title
-                Text(
-                  schedule.title ?? '未命名内容',
-                  style: const TextStyle(fontSize: 15),
-                ),
-
-                // Error Message
-                if (isFailed && schedule.errorMessage != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    '原因: ${schedule.errorMessage}',
-                    style: TextStyle(color: Colors.red.shade400, fontSize: 13),
-                  ),
-                ],
-
-                const SizedBox(height: 16),
-
-                ScheduleTaskActions(schedule: schedule),
-              ],
-            ),
+              ),
+              _buildStatusChip(schedule.status),
+            ],
           ),
+          const SizedBox(height: 10),
+          Text(schedule.title ?? '未命名内容', style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary)),
+          if (isFailed && schedule.errorMessage != null) ...[
+            const SizedBox(height: 6),
+            Text('原因: ${schedule.errorMessage}', style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12)),
+          ],
+          const SizedBox(height: 12),
+          ScheduleTaskActions(schedule: schedule),
         ],
       ),
     );
@@ -326,7 +124,6 @@ class TodayScreen extends ConsumerWidget {
   Widget _buildPlatformIcon(String platform) {
     IconData icon;
     Color color;
-
     switch (platform.toLowerCase()) {
       case 'douyin':
         icon = Icons.music_note;
@@ -368,14 +165,10 @@ class TodayScreen extends ConsumerWidget {
         icon = Icons.devices_other;
         color = Colors.blueGrey;
     }
-
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(icon, color: color, size: 24),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+      child: Icon(icon, color: color, size: 20),
     );
   }
 
@@ -384,7 +177,6 @@ class TodayScreen extends ConsumerWidget {
   Widget _buildStatusChip(ScheduleStatus status) {
     Color color;
     String text;
-
     switch (status) {
       case ScheduleStatus.draft:
         color = Colors.grey;
@@ -447,79 +239,195 @@ class TodayScreen extends ConsumerWidget {
         text = '已手动发布';
         break;
     }
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+      child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
     );
   }
+}
 
-  Widget _buildAnalyticsSummary(
-    BuildContext context,
-    AnalyticsSummary summary,
-  ) {
+class _FocusHero extends ConsumerWidget {
+  const _FocusHero({required this.analyticsAsync});
+  final AsyncValue<AnalyticsSummary> analyticsAsync;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    final weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+    final summary = analyticsAsync.valueOrNull;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.card(context),
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.brand,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Color(0x334F46E5), blurRadius: 18, offset: Offset(0, 8))],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStatItem(
-            context,
-            '播放',
-            _formatNumber(summary.totalViews),
-            Icons.play_circle_outline,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${now.month}月${now.day}日 · ${weekdays[now.weekday - 1]}',
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const InfoTip(title: '今日数据', body: '数字来自你在多端燕里的真实记录，没有估算。'),
+            ],
           ),
-          _buildStatItem(
-            context,
-            '互动',
-            _formatNumber(summary.totalEngagement),
-            Icons.thumb_up_outlined,
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _kpi('播放', summary == null ? '—' : formatCount(summary.totalViews)),
+              _kpi('互动', summary == null ? '—' : formatCount(summary.totalEngagement)),
+              _kpi('内容', summary == null ? '—' : '${summary.totalContent}'),
+            ],
           ),
-          _buildStatItem(
-            context,
-            '内容',
-            '${summary.totalContent}',
-            Icons.article_outlined,
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: FilledButton(
+              onPressed: () => ref.read(currentTabProvider.notifier).state = 1,
+              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppTheme.brand),
+              child: const Text('开始今日创作', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatItem(
-    BuildContext context,
-    String label,
-    String value,
-    IconData icon,
-  ) {
-    return Column(
-      children: [
-        Icon(icon, color: Theme.of(context).primaryColor, size: 28),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+  Widget _kpi(String label, String value) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+          Text(label, style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopicCards extends StatelessWidget {
+  const _TopicCards({required this.briefAsync});
+  final AsyncValue<HomeBrief> briefAsync;
+
+  static const _icons = [Icons.edit_note_rounded, Icons.auto_awesome_outlined, Icons.flag_outlined];
+
+  @override
+  Widget build(BuildContext context) {
+    if (briefAsync.isLoading && !briefAsync.hasValue) {
+      return const CfSkeletonList(cards: 3);
+    }
+    final suggestions = briefAsync.valueOrNull?.suggestions ?? const <HomeSuggestion>[];
+    final cards = suggestions.take(3).toList();
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Column(
+        children: [
+          for (var i = 0; i < cards.length; i++) ...[
+            _TopicCard(item: cards[i], icon: _icons[i % _icons.length]),
+            if (i != cards.length - 1) const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TopicCard extends ConsumerWidget {
+  const _TopicCard({required this.item, required this.icon});
+  final HomeSuggestion item;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final title = item.title.length > 10 ? item.title.substring(0, 10) : item.title;
+    return Material(
+      color: AppColors.card(context),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          ref.read(contentPackTopicProvider.notifier).state = item.title;
+          ref.read(currentTabProvider.notifier).state = 1;
+        },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.cardBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: AppTheme.brand.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, color: AppTheme.brand, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, maxLines: 1, overflow: TextOverflow.visible, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        _chip('选题'),
+                        _chip('约 8 分钟'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-      ],
+      ),
     );
   }
 
-  String _formatNumber(int number) => formatCount(number);
+  Widget _chip(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: const Color(0xFFF4F4F8), borderRadius: BorderRadius.circular(999)),
+      child: Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+    );
+  }
+}
+
+class _VipPeakBar extends StatelessWidget {
+  const _VipPeakBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppTheme.vipNight,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.workspace_premium_outlined, color: AppTheme.vipGold, size: 18),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text('流量高峰洞察', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+          Text('草稿，待主人定', style: TextStyle(color: AppTheme.vipGold, fontSize: 11)),
+        ],
+      ),
+    );
+  }
 }

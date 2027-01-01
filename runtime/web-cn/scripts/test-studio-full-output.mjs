@@ -19,7 +19,7 @@ try {for(const width of [390,1440]) {
  if(path.endsWith('/ai/generate/titles'))data={titles};
  apis.push({path,data,testFixture:true});await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({success:true,data})});});
  await page.goto('http://127.0.0.1:3433/studio?topic=完整输出测试',{waitUntil:'networkidle'});
- await page.getByRole('button',{name:'一键生成文案包'}).click();
+ await page.getByRole('button',{name:'一键生成多端内容'}).click();
  const area=page.getByPlaceholder('内容包生成后自动填充，可继续编辑');
  await page.waitForFunction(()=>document.querySelector('textarea[placeholder="内容包生成后自动填充，可继续编辑"]')?.value.includes('第18段'));
  await page.getByText(titles[1],{exact:true}).waitFor();
@@ -29,7 +29,7 @@ try {for(const width of [390,1440]) {
  await fs.writeFile(`${out}/${width}.json`,JSON.stringify(apis,null,2));
  const size=await area.evaluate(el=>({client:el.clientHeight,scroll:el.scrollHeight}));
  const row={width,bodyEqual:(await area.inputValue())===body,fullHeight:size.scroll<=size.client+2,promptsVisible:await page.getByText(prompts[3],{exact:true}).count()===1,noOverflow:await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)};checks.push(row);
- await page.getByRole('button',{name:'一键生成文案包'}).click();
+ await page.getByRole('button',{name:'一键生成多端内容'}).click();
  await page.getByRole('alert').filter({hasText:'没有收到有效正文'}).waitFor();
  assert.equal(await area.inputValue(),body,'empty result must preserve previous full body');
  assert.equal(apis.filter(a=>a.path.endsWith('/ai/generate/titles')).length,1,'empty article must not trigger another title request');

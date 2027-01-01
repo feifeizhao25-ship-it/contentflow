@@ -96,6 +96,12 @@ export function runFrozenEval(cases: FrozenCase[], citationsFor: (query: string)
   });
 }
 
+export function isApprovedSource(source: GrowthSource): boolean {
+  const status = String(source.status ?? source.review_status ?? 'validated');
+  if (status === 'needs_review' || status === 'pending_review' || status === 'rejected_by_eval') return false;
+  return status === 'approved' || status === 'validated' || status === '已启用';
+}
+
 export function usableSources(sources: GrowthSource[], now = new Date()): GrowthSource[] {
-  return sources.filter((source) => validateSource(source, now).ok);
+  return sources.filter((source) => validateSource(source, now).ok && isApprovedSource(source));
 }

@@ -526,8 +526,13 @@ export default function SettingsPage() {
     return (
         <div style={{ maxWidth: 1200, margin: '0 auto' }}>
             <div style={{ marginBottom: 24 }}>
-                <h1 style={{ fontSize: 28, fontWeight: 600, margin: 0 }}>管理设置</h1>
-                <p style={{ color: '#52525B', marginTop: 4 }}>配置创作逻辑、团队权限与账户订阅</p>
+                <h1 style={{ fontSize: 20, fontWeight: 600, margin: 0 }}>我的</h1>
+                <div className="cn-vip-card mt-4 p-5">
+                    <p className="text-base font-semibold">VIP 尊享会员</p>
+                    <p className="cn-vip-gold mt-1 text-xs">草稿，待主人定</p>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full w-1/3 rounded-full bg-[#D4AF6A]" /></div>
+                    <p className="mt-2 text-xs text-white/80">本月创作额度</p>
+                </div>
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
                     <Link href="/persona" className="cn-card flex items-center justify-between p-4"><span><span className="block font-semibold">品牌人设与品牌资料</span><span className="text-sm text-zinc-500">称呼、读者、语气和禁用词</span></span><span>›</span></Link>
                     {isWorkspaceAdmin(user?.role) ? (

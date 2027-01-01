@@ -143,10 +143,11 @@ void main() {
       child: const MaterialApp(home: AccountScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.byType(PlanUsageCard), findsOneWidget);
-    expect(find.text('本月已用 250 / 1,000 令牌'), findsOneWidget);
+    expect(find.byType(VipMemberCard), findsOneWidget);
+    expect(find.text('VIP 尊享会员'), findsOneWidget);
+    expect(find.text('草稿，待主人定'), findsWidgets);
     expect(find.textContaining('MB/'), findsNothing);
-    await tester.tap(find.byType(PlanUsageCard));
+    await tester.tap(find.byType(VipMemberCard));
     await tester.pumpAndSettle();
     expect(find.byType(PlanUsageScreen), findsOneWidget);
   });

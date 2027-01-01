@@ -521,12 +521,12 @@ function StudioContent() {
   }, [draftReady, draftOwner, topic, titles, selectedTitle, script, coverUrl, selectedPlatforms, visualPrompts, scriptIsAi, coverIsAi, wizardStep, linkedContentId]);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 space-y-6 pb-24 md:pb-6">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-6 pb-24 md:pb-6">
       <div className="cn-card p-5 md:p-6">
         <PageHeader
           icon={<PenLine className="h-5 w-5" aria-hidden />}
           title="创作工作室"
-          subtitle="从灵感到发布，今天完成一次闭环。"
+          subtitle="今天完成一篇。"
           actions={(
             <>
               <Tag style={{ color: '#78350f', background: '#fef3c7', borderColor: '#d97706' }}>发布完成为核心目标</Tag>
@@ -597,7 +597,7 @@ function StudioContent() {
         />
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] items-start gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Card id="studio-topic" className={clsx('rounded-[24px] border-none', wizardStep !== 0 && 'hidden')} data-testid="wizard-step-1">
           <h3 className="text-lg font-serif mb-4 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
@@ -718,7 +718,7 @@ function StudioContent() {
             disabled={allowance.exhausted || dailyLimit}
             onClick={handleGeneratePack}
           >
-            一键生成文案包
+            一键生成多端内容
           </Button>
           <div className="mt-3 space-y-2">
             <QuotaCapsule summary={allowance.summary} rule={allowance.rule} exhausted={allowance.exhausted} testId="ai-allowance" />
@@ -753,6 +753,7 @@ function StudioContent() {
             <p className="text-sm font-semibold">本月额度</p>
             <div className="mt-2"><QuotaCapsule summary={allowance.summary} rule={allowance.rule} exhausted={allowance.exhausted} /></div>
           </div>
+          <StudioLivePreview title={selectedTitle || topic} script={script} coverUrl={coverUrl} platforms={selectedPlatforms} complianceOk={!complianceView || complianceView.level !== 'violation'} onCopy={() => { void navigator.clipboard.writeText(script); message.success('已复制'); }} onDraft={() => { writeStudioDraft(draftOwner.userId, draftOwner.tenantId, { topic, titles, selectedTitle, script, coverUrl, selectedPlatforms, visualPrompts, scriptIsAi, coverIsAi, wizardStep, linkedContentId }); message.success('已存草稿'); }} onPublish={() => setWizardStep(2)} />
         </aside>
 
         <Card className={clsx('lg:col-span-2 rounded-[24px] border-none', wizardStep !== 1 && 'hidden')} data-testid="wizard-step-2">
@@ -989,6 +990,55 @@ function StudioContent() {
         }}
       />
     </div>
+  );
+}
+
+function StudioLivePreview({
+  title,
+  script,
+  coverUrl,
+  platforms,
+  complianceOk,
+  onCopy,
+  onDraft,
+  onPublish,
+}: {
+  title: string;
+  script: string;
+  coverUrl: string;
+  platforms: string[];
+  complianceOk: boolean;
+  onCopy: () => void;
+  onDraft: () => void;
+  onPublish: () => void;
+}) {
+  const [preview, setPreview] = useState<'xhs' | 'wechat_mp' | 'douyin'>('xhs');
+  const points = script.split(/\n+/).map((line) => line.trim()).filter(Boolean).slice(0, 3);
+  const labels = { xhs: '小红书', wechat_mp: '公众号', douyin: '抖音' } as const;
+  return (
+    <section className="cn-card hidden space-y-3 p-4 xl:block" data-testid="studio-live-preview">
+      <div className="flex gap-2">
+        {(Object.keys(labels) as Array<keyof typeof labels>).map((key) => (
+          <button key={key} type="button" onClick={() => setPreview(key)} className={clsx('rounded-full px-3 py-1 text-xs', preview === key ? 'bg-[#4F46E5] text-white' : 'bg-zinc-100 text-zinc-700')}>
+            {labels[key]}
+          </button>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-xl border border-[#ECECF3] bg-zinc-50">
+        {coverUrl ? <img src={coverUrl} alt="3:4 封面预览" className="aspect-[3/4] w-full object-cover" /> : <div className="grid aspect-[3/4] place-items-center text-xs text-zinc-500">3:4 封面预览</div>}
+      </div>
+      <p className="text-sm font-semibold text-zinc-900">{title || '标题预览'}</p>
+      <ul className="space-y-1 text-xs text-zinc-600">
+        {(points.length ? points : ['生成后显示要点']).map((item) => <li key={item}>· {item.slice(0, 36)}</li>)}
+      </ul>
+      <p className={clsx('text-xs font-semibold', complianceOk ? 'text-emerald-700' : 'text-amber-700')}>{complianceOk ? '合规通过' : '待核对'}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="small" onClick={onCopy}>复制</Button>
+        <Button size="small" onClick={onDraft}>存草稿</Button>
+        <Button size="small" type="primary" onClick={onPublish}>确认发布</Button>
+      </div>
+      <p className="sr-only">当前预览平台 {platforms.join('、') || labels[preview]}</p>
+    </section>
   );
 }
 

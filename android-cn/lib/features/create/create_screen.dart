@@ -1,4 +1,3 @@
-import '../../core/illustrated.dart';
 import 'dart:async';
 import '../../core/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -193,80 +192,68 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return const CfHeroBanner(
-      asset: 'assets/images/cf_create_hero.webp',
-      title: '快速创作',
-      subtitle: 'AI 帮你生成内容',
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      child: Row(
+        children: [
+          const Expanded(child: Text('创作', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600))),
+          _CoverModeSwitch(onCover: () {}),
+        ],
+      ),
     );
   }
 
   Widget _buildInputSection(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.card(context),
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '输入主题',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _topicController,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    hintText: '例如：短视频入门教程',
-                    hintStyle: const TextStyle(color: Colors.grey),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: Theme.of(context).primaryColor,
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                ),
+          TextField(
+            controller: _topicController,
+            maxLines: 3,
+            decoration: InputDecoration(
+              hintText: '写一句主题',
+              hintStyle: const TextStyle(color: AppTheme.textWeak),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppTheme.cardBorder),
               ),
-              const SizedBox(width: 10),
-              VoiceMicButton(controller: _topicController, copy: voiceCopyZh, controlKey: 'voice-mic-topic'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const ValueKey('create-recognize'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImageRecognizeScreen())),
-              icon: const Icon(Icons.document_scanner_outlined),
-              label: const Text('拍照识别 / 图片识别'),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppTheme.brand, width: 2),
+              ),
             ),
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const ValueKey('open-hot-topics'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HotTopicsScreen())),
-              icon: const Icon(Icons.local_fire_department_outlined),
-              label: const Text('热点选题'),
-            ),
+          Row(
+            children: [
+              VoiceMicButton(controller: _topicController, copy: voiceCopyZh, controlKey: 'voice-mic-topic'),
+              IconButton(
+                key: const ValueKey('create-recognize'),
+                tooltip: '拍照识图',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImageRecognizeScreen())),
+                icon: const Icon(Icons.document_scanner_outlined),
+              ),
+              IconButton(
+                key: const ValueKey('open-hot-topics'),
+                tooltip: '热点灵感',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HotTopicsScreen())),
+                icon: const Icon(Icons.local_fire_department_outlined),
+              ),
+              const Spacer(),
+              const Text('语音 · 识图 · 热点', style: TextStyle(fontSize: 11, color: AppTheme.textWeak)),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           CoverQuotePanel(topic: _topicController.text, script: _generatedPack?.script ?? ''),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           PlatformPicker(
             selected: _platforms,
             onChanged: (v) => setState(() {
@@ -275,35 +262,27 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
                 ..addAll(v);
             }),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Expanded(child: Text('深度精修', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+              const Text('草稿，待主人定', style: TextStyle(fontSize: 11, color: AppTheme.vipGold)),
+              Switch(value: false, onChanged: (_) {}),
+            ],
+          ),
           SizedBox(
             width: double.infinity,
-            height: 50,
+            height: 48,
             child: ElevatedButton(
               onPressed: (_isGenerating || _dailyLimit) ? null : _generateContentPack,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Theme.of(context).primaryColor,
+                backgroundColor: AppTheme.brand,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: _isGenerating
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2,
-                      ),
-                    )
-                  : const Text(
-                      '生成内容包',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  : const Text('一键生成多端内容', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
           if (_isGenerating || _generateError != null) ...[
@@ -623,6 +602,47 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
           const SizedBox(height: 12),
           content,
         ],
+      ),
+    );
+  }
+}
+
+class _CoverModeSwitch extends StatefulWidget {
+  const _CoverModeSwitch({required this.onCover});
+  final VoidCallback onCover;
+
+  @override
+  State<_CoverModeSwitch> createState() => _CoverModeSwitchState();
+}
+
+class _CoverModeSwitchState extends State<_CoverModeSwitch> {
+  bool _cover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: const Color(0xFFEEF0F8), borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _pill('正文', !_cover, () => setState(() => _cover = false)),
+          _pill('封面轮播', _cover, () {
+            setState(() => _cover = true);
+            widget.onCover();
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(String label, bool on, VoidCallback tap) {
+    return GestureDetector(
+      onTap: tap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: on ? AppTheme.brand : AppTheme.textSecondary)),
       ),
     );
   }

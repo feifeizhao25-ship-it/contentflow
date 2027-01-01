@@ -24,14 +24,16 @@ class _OverviewSectionState extends ConsumerState<OverviewSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CfSectionTitle(icon: Icons.insights, title: '发布与生成'),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          // Wrap, not Row: at 200% text the second chip drops to the next line instead of overflowing
-          child: Wrap(spacing: 8, runSpacing: 4, children: [
-            ChoiceChip(label: const Text('本周'), selected: !_month, onSelected: (_) => setState(() => _month = false)),
-            ChoiceChip(label: const Text('本月'), selected: _month, onSelected: (_) => setState(() => _month = true)),
-          ]),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Row(
+            children: [
+              const Expanded(child: Text('发布与生成', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+              ChoiceChip(label: const Text('本周'), selected: !_month, onSelected: (_) => setState(() => _month = false)),
+              const SizedBox(width: 6),
+              ChoiceChip(label: const Text('本月'), selected: _month, onSelected: (_) => setState(() => _month = true)),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         async.when(

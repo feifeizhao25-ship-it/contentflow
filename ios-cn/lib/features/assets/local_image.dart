@@ -9,7 +9,7 @@ const String assetGalleryTitle = '从相册选择图片';
 const String assetGallerySubtitle = '仅常见静态图片，单张不超过 10MB';
 const String assetCameraTitle = '拍摄图片';
 const String assetCameraSubtitle = '只拍图片。上传尚未开通';
-const String assetEmptyMessage = '还没有配图。在「创作」生成内容包后，各平台封面会出现在这里。从本机选图只做格式和大小检查，不会上传。';
+const String assetEmptyMessage = '暂无素材';
 
 class LocalImageCheck {
   final bool ok;

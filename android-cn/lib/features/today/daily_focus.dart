@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_theme.dart';
 import '../../core/error_text.dart';
 import '../../core/providers.dart';
 import '../../core/t1_widgets.dart';
@@ -138,10 +139,8 @@ class DailyFocusCard extends ConsumerWidget {
             const Text('还没有你的内容活动', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(
-              home.suggestions.isEmpty
-                  ? '先到「创作」生成一个内容包并保存。之后这里每天会根据你的草稿和发布记录，给出一条今日重点。'
-                  : '还没有草稿和发布记录。下面是按你注册时填写的资料给出的选题，不是外部热点。',
-              style: const TextStyle(fontSize: 13, color: Colors.black54),
+              home.suggestions.isEmpty ? '先去创作一篇。' : '下面是按你的资料给出的选题。',
+              style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
             ),
             ...extras,
           ],

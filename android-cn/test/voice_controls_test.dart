@@ -170,7 +170,7 @@ void main() {
     expect(find.byKey(const ValueKey('voice-mic-topic')), findsOneWidget);
     expect(tester.getSize(find.byKey(const ValueKey('voice-mic-topic'))), const Size(56, 56));
     await tester.enterText(find.byType(TextField).first, '台灯');
-    await tester.tap(find.text('生成内容包'));
+    await tester.tap(find.text('一键生成多端内容'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('voice-speak-脚本')), findsOneWidget);
     expect(find.byKey(const ValueKey('voice-speak-生成的标题')), findsOneWidget);

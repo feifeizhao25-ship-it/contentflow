@@ -115,7 +115,7 @@ class DailyFocusCard extends ConsumerWidget {
           children: [
             Text('还没有你的内容活动', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             SizedBox(height: 4),
-            Text('先到「创作」生成一个内容包并保存。之后这里每天会根据你的草稿和发布记录，给出一条今日重点。', style: TextStyle(fontSize: 13, color: Colors.black54)),
+            Text('先去创作一篇。', style: TextStyle(fontSize: 13, color: Colors.black54)),
           ],
         );
       } else {

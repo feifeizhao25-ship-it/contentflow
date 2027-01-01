@@ -75,7 +75,7 @@ void main() {
       child: const MaterialApp(home: Scaffold(body: CreateScreen())),
     ));
     await tester.enterText(find.byType(TextField).first, '全网最好的咖啡机');
-    await tester.tap(find.text('生成内容包'));
+    await tester.tap(find.text('一键生成多端内容'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(api.avoidSeen, [null]);

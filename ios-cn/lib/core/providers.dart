@@ -24,6 +24,9 @@ final todaySchedulesProvider = FutureProvider<List<Schedule>>((ref) async {
   return api.getTodaySchedules();
 });
 
+/// iOS 端首页选题：接口未接通时保持空列表，不在客户端编一条。
+final homeBriefProvider = FutureProvider<HomeBrief>((ref) async => HomeBrief.empty);
+
 final confirmPublishProvider = FutureProvider.family<bool, String>((
   ref,
   scheduleId,

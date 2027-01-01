@@ -78,14 +78,14 @@ void main() {
     await t.tap(find.byKey(const ValueKey('platform-xhs')));
     await t.tap(find.byKey(const ValueKey('platform-wechat_mp')));
     await t.pump();
-    await t.tap(find.text('生成内容包'));
+    await t.tap(find.text('一键生成多端内容'));
     await t.pumpAndSettle();
     expect(api.platforms, ['weixin']);
   });
 
   testWidgets('Save to content pack saves the draft once, then shows Saved', (t) async {
     final api = await _open(t);
-    await t.tap(find.text('生成内容包'));
+    await t.tap(find.text('一键生成多端内容'));
     await t.pumpAndSettle();
     expect(api.platforms, ['xhs', 'douyin', 'wechat_mp']);
     await t.ensureVisible(find.text('保存到内容包'));
@@ -101,7 +101,7 @@ void main() {
   testWidgets('a failed save shows the reason and can be retried', (t) async {
     final api = await _open(t);
     api.saveError = ApiException('当前套餐存储已满。', statusCode: 429);
-    await t.tap(find.text('生成内容包'));
+    await t.tap(find.text('一键生成多端内容'));
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('保存到内容包'));
     await t.tap(find.text('保存到内容包'));
@@ -117,7 +117,7 @@ void main() {
 
   testWidgets('Platform adaptation shows the server rewrite for each platform, with notes', (t) async {
     await _open(t);
-    await t.tap(find.text('生成内容包'));
+    await t.tap(find.text('一键生成多端内容'));
     await t.pumpAndSettle();
     await t.ensureVisible(find.text('平台适配'));
     await t.tap(find.text('平台适配'));
