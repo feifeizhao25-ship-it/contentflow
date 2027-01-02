@@ -138,7 +138,13 @@ class PlatformImage {
     this.prompt = '',
     required this.url,
     this.aiGeneratedLabel = '本配图由 AI 生成',
+    this.fallbackNotice = '',
+    this.source = '',
   });
+
+  /// 配图来源说明，例如「本地排版封面」或真实生图说明。
+  final String fallbackNotice;
+  final String source;
 
   static List<PlatformImage> listFrom(Object? raw) {
     if (raw is! List) return const [];
@@ -159,6 +165,8 @@ class PlatformImage {
       prompt: (json['prompt'] ?? '').toString(),
       url: (json['url'] ?? '').toString(),
       aiGeneratedLabel: (json['aiGeneratedLabel'] ?? json['ai_generated_label'] ?? '本配图由 AI 生成').toString(),
+      fallbackNotice: (json['fallbackNotice'] ?? json['fallback_notice'] ?? '').toString(),
+      source: (json['source'] ?? '').toString(),
     );
   }
 

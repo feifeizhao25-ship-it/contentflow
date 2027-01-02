@@ -4,6 +4,7 @@ import { evaluateDomesticContent, locateHitTerms } from '../../common/domestic-c
 import { evaluateDomesticRequest, isDomesticHighRiskRuleId } from '../../common/domestic-request-compliance';
 import { evaluateInternationalContent, evaluateInternationalRequest } from '../../common/international-content-compliance';
 import type { TargetMarket } from '../../common/target-market';
+import { CRISIS_GUIDANCE, CRISIS_RULE_ID, detectCrisisSignals } from '../../common/crisis-precheck';
 
 export interface ComplianceOptions {
   conservative?: boolean;
@@ -53,7 +54,32 @@ export class ComplianceService {
   }
 
   async checkContent(content: string, options?: ComplianceOptions) {
-    if (!this.isGlobal()) return evaluateDomesticContent(content, options);
+    if (!this.isGlobal()) {
+      const base = evaluateDomesticContent(content, options);
+      // 自伤/轻生/自杀危机：本地 0-token 识别，命中即按拦截级返回，并附 12356 / 120 引导。
+      const crisis = detectCrisisSignals(content);
+      if (!crisis.detected) return base;
+      const crisisHit = {
+        ruleId: CRISIS_RULE_ID,
+        severity: 'block' as const,
+        reason: CRISIS_GUIDANCE,
+        matchedTerms: crisis.matchedTerms,
+      };
+      const hits = [crisisHit, ...base.hits.filter((hit) => hit.ruleId !== CRISIS_RULE_ID)];
+      return {
+        ...base,
+        passed: false,
+        level: 'violation' as const,
+        hits,
+        hitCounts: {
+          block: hits.filter((hit) => hit.severity === 'block').length,
+          review: hits.filter((hit) => hit.severity === 'review').length,
+          total: hits.length,
+        },
+        crisis: true,
+        crisisGuidance: CRISIS_GUIDANCE,
+      };
+    }
     const output = evaluateInternationalContent(content, options);
     const request = evaluateInternationalRequest(content);
     if (!request.blocked) return output;

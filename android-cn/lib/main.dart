@@ -122,6 +122,10 @@ class MainScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentTab = ref.watch(currentTabProvider);
+    // 切换底部 Tab 时清掉仍在显示的提示条，避免跨页常驻遮挡「退出登录」等按钮。
+    ref.listen<int>(currentTabProvider, (previous, next) {
+      if (previous != next) ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    });
 
     final pages = const [
       TodayScreen(),

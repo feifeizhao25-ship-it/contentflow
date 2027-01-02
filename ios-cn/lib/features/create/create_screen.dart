@@ -167,8 +167,22 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     );
   }
 
+  void _applyTopicPrefill(String topic) {
+    final text = topic.trim();
+    if (text.isEmpty || _topicController.text == text) return;
+    _topicController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // 首页选题任务卡点击后，把该选题预填到创作输入框（本页在 IndexedStack 中常驻，initState 不会重跑）。
+    ref.listen<int>(contentPackTopicSerialProvider, (previous, next) {
+      if (previous == next) return;
+      _applyTopicPrefill(ref.read(contentPackTopicProvider));
+    });
     return Scaffold(
             body: SafeArea(
         child: CustomScrollView(
@@ -339,6 +353,27 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
               aspectRatio: pack.images.isNotEmpty ? pack.images.first.aspectRatio : '3:4',
               label: pack.images.isNotEmpty ? pack.images.first.aiGeneratedLabel : '本配图由 AI 生成',
             ),
+            if (pack.images.isNotEmpty && pack.images.first.fallbackNotice.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Row(
+                key: const ValueKey('cover-source-notice'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    pack.images.first.source == 'local' ? Icons.dashboard_customize_outlined : Icons.auto_awesome_outlined,
+                    size: 16,
+                    color: AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      pack.images.first.fallbackNotice.trim(),
+                      style: const TextStyle(fontSize: 12.5, height: 1.5, color: AppTheme.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,

@@ -134,6 +134,10 @@ class AssetsScreen extends ConsumerWidget {
               },
               selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
               checkmarkColor: Theme.of(context).primaryColor,
+              // 选中态用背景色区分，不显示勾选图标，避免窄屏挤掉「部」字。
+              showCheckmark: false,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
             ),
           ),
           Expanded(child: _buildFilterChip(context, ref, AssetType.image, '图片', selectedType)),
@@ -164,6 +168,10 @@ class AssetsScreen extends ConsumerWidget {
       },
       selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.2),
       checkmarkColor: Theme.of(context).primaryColor,
+      // 选中态用背景色区分，不显示勾选图标，避免窄屏挤掉「部」字。
+      showCheckmark: false,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
     );
   }
 

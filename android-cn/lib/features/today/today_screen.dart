@@ -357,7 +357,7 @@ class _TopicCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final title = item.title.length > 10 ? item.title.substring(0, 10) : item.title;
+    final title = item.title.trim();
     return Material(
       color: AppColors.card(context),
       borderRadius: BorderRadius.circular(16),
@@ -365,6 +365,8 @@ class _TopicCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: () {
           ref.read(contentPackTopicProvider.notifier).state = item.title;
+          // 序号递增：同一个选题再次点击时，创作页也会重新预填。
+          ref.read(contentPackTopicSerialProvider.notifier).state++;
           ref.read(currentTabProvider.notifier).state = 1;
         },
         child: Container(
@@ -386,7 +388,7 @@ class _TopicCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, maxLines: 1, overflow: TextOverflow.visible, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                    Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,

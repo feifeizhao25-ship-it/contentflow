@@ -63,7 +63,10 @@ class CfSectionTitle extends StatelessWidget {
 
 /// 页面顶部插画横幅（图片在右、文字在左）
 class CfHeroBanner extends StatelessWidget {
-  const CfHeroBanner({super.key, required this.asset, required this.title, required this.subtitle, this.height = 150});
+  const CfHeroBanner({super.key, required this.asset, required this.title, required this.subtitle, this.height = 150, this.expandText = false});
+
+  /// 为 true 时缩小右侧插画占比、允许标题与副标题完整换行，避免窄屏出现省略号截断。
+  final bool expandText;
 
   final String asset;
   final String title;
@@ -88,7 +91,7 @@ class CfHeroBanner extends StatelessWidget {
                 right: 0,
                 top: 0,
                 bottom: 0,
-                width: 148,
+                width: expandText ? 104 : 148,
                 child: Image.asset(asset, fit: BoxFit.cover, alignment: Alignment.centerRight,
                     errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
@@ -110,22 +113,22 @@ class CfHeroBanner extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 128, 14),
+                padding: EdgeInsets.fromLTRB(18, 14, expandText ? 76 : 128, 14),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: expandText ? 2 : 1,
+                      overflow: expandText ? TextOverflow.visible : TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w800, color: primary),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: expandText ? 6 : 2,
+                      overflow: expandText ? TextOverflow.visible : TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 13.5, height: 1.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85)),
                     ),
                   ],

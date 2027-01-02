@@ -209,19 +209,29 @@ class AccountScreen extends ConsumerWidget {
                 : null,
           ),
           const SizedBox(height: 12),
-          Text(
-            user.identityLine,
-            key: const ValueKey('account-identity'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              user.identityLine,
+              key: const ValueKey('account-identity'),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
           ),
           if (user.contactLine.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(
-              user.contactLine,
-              key: const ValueKey('account-contact'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                user.contactLine,
+                key: const ValueKey('account-contact'),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+              ),
             ),
           ],
           const SizedBox(height: 8),

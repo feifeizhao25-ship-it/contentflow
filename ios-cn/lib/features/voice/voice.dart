@@ -428,6 +428,9 @@ class _SpeakButtonState extends State<SpeakButton> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
+          // 带操作按钮的 SnackBar 默认会一直停留；这里限定 3 秒后自动收起。
+          duration: const Duration(seconds: 3),
+          persist: false,
           action: SnackBarAction(
             label: '查看套餐',
             onPressed: () {

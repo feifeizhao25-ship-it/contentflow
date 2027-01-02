@@ -14,7 +14,7 @@ export const AI_IMAGE_LABEL = '本配图由 AI 生成';
 export const COVER_AI_MARK = 'AI 生成';
 /** 兼容旧字段名：本地封面不再标成「模板封面」。 */
 export const TEMPLATE_COVER_LABEL = COVER_AI_MARK;
-export const LOCAL_COVER_NOTICE = '未配置生图模型密钥，已使用本地高质量排版渲染封面。图上已标注「AI 生成」。';
+export const LOCAL_COVER_NOTICE = '当前未调用 AI 绘图模型，已使用本地主题排版封面（渐变底色、主题图形与标题排版），不是 AI 绘制的图片。图上已标注「AI 生成」与「本地排版封面」。';
 export const LIVE_COVER_NOTICE = '已按平台规范尺寸生成封面，图上已标注「AI 生成」。';
 export const MINIMAX_IMAGE_BASE = 'https://api.minimaxi.com';
 export const DEFAULT_IMAGE_DAILY_CAP_CNY = 5;
@@ -130,7 +130,7 @@ function xml(text: string): string {
 /** 封面上只留中文、数字和常用标点，避免把英文提示词画进去。 */
 export function coverCaption(topic: string): string {
   const kept = String(topic || '').replace(/[A-Za-z]/g, '').replace(/\s+/g, '').trim();
-  const chars = [...kept].filter((ch) => /[\u3400-\u9fff0-9，。、：；！？]/.test(ch)).slice(0, 18);
+  const chars = [...kept].filter((ch) => /[\u3400-\u9fff0-9，。、：；！？]/.test(ch)).slice(0, 36);
   return chars.join('') || '内容封面';
 }
 
@@ -303,9 +303,45 @@ export function layoutPlatformCover(spec: PlatformImageSpec, topic: string): Cov
   return place(titleSize, labelSize, bodySize);
 }
 
+/**
+ * 本地主题排版封面的装饰层：渐变底、柔光圆、主题色块与标题装饰线。
+ * 只画图形不写文字，避免和标题、正文、标识的排版互相压住。
+ */
+function localCoverDecor(spec: PlatformImageSpec, layout: CoverLayout): string {
+  const w = layout.width;
+  const h = layout.height;
+  const short = Math.min(w, h);
+  const pad = layout.pad;
+  const id = spec.id.replace(/[^a-z0-9]/gi, '');
+  const accentY = Math.round(h * 0.30);
+  const accentW = Math.round(short * 0.16);
+  const x = pad + Math.max(16, Math.round(short * 0.045));
+  return [
+    '<defs>',
+    `<linearGradient id="bg-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${spec.fill}"/><stop offset="1" stop-color="${spec.fill}" stop-opacity="0.72"/></linearGradient>`,
+    `<linearGradient id="paper-${id}" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="${spec.paper}"/><stop offset="1" stop-color="${spec.paper}"/></linearGradient>`,
+    `<radialGradient id="glow-${id}" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${spec.fill}" stop-opacity="0.16"/><stop offset="1" stop-color="${spec.fill}" stop-opacity="0"/></radialGradient>`,
+    '</defs>',
+    `<rect width="100%" height="100%" fill="url(#bg-${id})"/>`,
+    `<circle cx="${Math.round(w * 0.92)}" cy="${Math.round(h * 0.06)}" r="${Math.round(short * 0.20)}" fill="#FFFFFF" opacity="0.10"/>`,
+    `<circle cx="${Math.round(w * 0.04)}" cy="${Math.round(h * 0.96)}" r="${Math.round(short * 0.16)}" fill="#FFFFFF" opacity="0.08"/>`,
+    `<rect x="${pad}" y="${pad}" width="${w - pad * 2}" height="${h - pad * 2}" rx="28" fill="url(#paper-${id})"/>`,
+    `<circle cx="${Math.round(w * 0.80)}" cy="${Math.round(h * 0.22)}" r="${Math.round(short * 0.30)}" fill="url(#glow-${id})"/>`,
+    `<circle cx="${Math.round(w * 0.22)}" cy="${Math.round(h * 0.78)}" r="${Math.round(short * 0.26)}" fill="url(#glow-${id})"/>`,
+    `<circle cx="${Math.round(w - pad - short * 0.12)}" cy="${Math.round(pad + short * 0.12)}" r="${Math.round(short * 0.075)}" fill="none" stroke="${spec.fill}" stroke-opacity="0.22" stroke-width="${Math.max(3, Math.round(short * 0.008))}"/>`,
+    `<circle cx="${Math.round(w - pad - short * 0.20)}" cy="${Math.round(pad + short * 0.07)}" r="${Math.round(short * 0.018)}" fill="${spec.fill}" opacity="0.35"/>`,
+    `<rect x="${x}" y="${accentY}" width="${accentW}" height="${Math.max(5, Math.round(short * 0.01))}" rx="3" fill="${spec.fill}" opacity="0.85"/>`,
+  ].join('\n  ');
+}
+
 export function localPlatformCard(spec: PlatformImageSpec, topic: string): string {
   const layout = layoutPlatformCover(spec, topic);
   const mark = layout.runs.find((run) => run.text === COVER_AI_MARK);
+  const localLabel = '本地排版封面';
+  const localLabelSize = mark ? Math.max(14, Math.round(mark.fontSize * 0.62)) : 16;
+  const localLabelSvg = mark
+    ? `<text x="${layout.width - layout.pad - Math.max(16, Math.round(Math.min(layout.width, layout.height) * 0.045))}" y="${mark.y}" text-anchor="end" fill="${spec.fill}" fill-opacity="0.85" font-size="${localLabelSize}" font-family="sans-serif">${localLabel}</text>`
+    : '';
   const badge = mark
     ? `<rect x="${Math.max(layout.pad, mark.x - 8)}" y="${Math.round(mark.y - mark.fontSize * COVER_ASCENT - 6)}" width="${coverTextWidth(mark.text, mark.fontSize) + 16}" height="${Math.round(mark.fontSize * (COVER_ASCENT + COVER_DESCENT) + 12)}" rx="8" fill="#111111"/>`
     : '';
@@ -317,9 +353,9 @@ export function localPlatformCard(spec: PlatformImageSpec, topic: string): strin
     .join('\n  ');
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}">
-  <rect width="100%" height="100%" fill="${spec.fill}"/>
-  <rect x="${layout.pad}" y="${layout.pad}" width="${layout.width - layout.pad * 2}" height="${layout.height - layout.pad * 2}" rx="28" fill="${spec.paper}"/>
+  ${localCoverDecor(spec, layout)}
   ${badge}
+  ${localLabelSvg}
   ${texts}
 </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

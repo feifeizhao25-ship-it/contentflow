@@ -69,6 +69,9 @@ final retryPublishProvider = FutureProvider.family<bool, String>((
 // ============== Create Providers ==============
 final contentPackTopicProvider = StateProvider<String>((ref) => '');
 
+/// 首页选题卡每次点击都会递增，创作页据此把选题预填进主题输入框。
+final contentPackTopicSerialProvider = StateProvider<int>((ref) => 0);
+
 final generatedContentPackProvider = StateProvider<ContentPack?>((ref) => null);
 
 final generateContentPackProvider = FutureProvider.family<ContentPack, String>((
