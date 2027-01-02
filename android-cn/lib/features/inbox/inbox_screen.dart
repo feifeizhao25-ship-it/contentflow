@@ -95,6 +95,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                       asset: 'assets/images/cf_empty_tasks.webp',
                       title: '跨平台互动收件箱',
                       subtitle: '汇总评论与私信。回复只保存草稿，必须由你在对应平台人工确认后发出。',
+                      expandText: true,
                     ),
                   ),
                   Padding(
@@ -108,8 +109,6 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                           child: Text(
                             kInboxAutoSendRefusal,
                             key: const ValueKey('inbox-no-autosend'),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: AppColors.muted(context), height: 1.5),
                           ),
                         ),

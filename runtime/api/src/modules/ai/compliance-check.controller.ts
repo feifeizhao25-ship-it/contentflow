@@ -11,6 +11,7 @@ import { AiAllowanceService } from './ai-allowance.service';
 import { AIService } from './ai.service';
 import { AI_HOLD_TOKENS } from './ai-holds';
 import { normalizeIdempotencyKey } from '../system/usage.service';
+import { CRISIS_GUIDANCE, CRISIS_HOTLINES, CRISIS_RULE_ID, detectCrisisSignals } from '../../common/crisis-precheck';
 import {
   applyLocalComplianceFix,
   complianceRewritePrompt,
@@ -42,6 +43,11 @@ export class ComplianceCheckController {
     const text = String(body?.text ?? '').trim().slice(0, 20000);
     const isGlobal = this.compliance.isGlobal();
     if (!text) throw new BadRequestException(isGlobal ? 'Please enter the text to check' : '请输入要检查的正文');
+    // 自伤/轻生/自杀危机：本地关键词前置识别，零大模型调用，直接拦截并给出 12356 / 120 引导。
+    if (!isGlobal) {
+      const crisis = detectCrisisSignals(text);
+      if (crisis.detected) return this.crisisPayload(crisis.matchedTerms);
+    }
     let conservative = !isGlobal;
     if (!isGlobal) try {
       conservative = !!(await this.rag.freshnessReport()).needsReview;
@@ -112,6 +118,36 @@ export class ComplianceCheckController {
       candidateHits: candidateHits.map((hit) => this.exposeHit(hit, isGlobal, '候选规则，待审核，不构成已通过')),
       hits: [...result.hits.map((hit) => this.exposeHit(hit, isGlobal)), ...(!isGlobal ? extraHits : [])],
       ...(!isGlobal ? { suggestions: suggestionsForText(text).suggestions, packId, lexiconHits, customSensitiveWords: customHits.map((hit) => hit.word) } : {}),
+    };
+  }
+
+  /** 危机前置拦截结果：沿用现有高危拦截等级 violation，并额外标明 interceptLevel=block。 */
+  private crisisPayload(matchedTerms: string[]) {
+    return {
+      passed: false,
+      level: 'violation' as const,
+      interceptLevel: 'block' as const,
+      crisis: true,
+      zeroToken: true,
+      modelCalled: false,
+      chargedTokens: 0,
+      guidance: CRISIS_GUIDANCE,
+      crisisGuidance: CRISIS_GUIDANCE,
+      hotlines: CRISIS_HOTLINES.map((item) => ({ ...item })),
+      disclaimer: '这不是法律意见，也不是医疗或心理诊断。未发现风险不等于可以发布，发布前请自行核对。',
+      mode: 'normal',
+      hitCounts: { block: 1, review: 0, total: 1 },
+      candidateHits: [],
+      hits: [{
+        ruleId: CRISIS_RULE_ID,
+        severity: 'block' as const,
+        reason: CRISIS_GUIDANCE,
+        matchedTerms,
+      }],
+      suggestions: [],
+      packId: 'general',
+      lexiconHits: [],
+      customSensitiveWords: [],
     };
   }
 

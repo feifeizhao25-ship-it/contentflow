@@ -314,6 +314,16 @@ class _InsightsHero extends ConsumerWidget {
       data: (overview) {
         final week = overview.week;
         final published = week.publish.published + week.publish.manualDone;
+        final trendValues = <double>[
+          week.publish.total.toDouble(),
+          published.toDouble(),
+          week.publish.manualPending.toDouble(),
+          week.publish.failed.toDouble(),
+          week.ai.generations.toDouble(),
+          week.ai.savedAsContent.toDouble(),
+          week.ai.approvedOrPublished.toDouble(),
+        ];
+        final trendEmpty = trendValues.every((value) => value <= 0);
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
@@ -329,7 +339,7 @@ class _InsightsHero extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Container(
-                height: 140,
+                height: trendEmpty ? 196 : 140,
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -337,19 +347,12 @@ class _InsightsHero extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppTheme.cardBorder),
                 ),
-                child: CustomPaint(
-                  painter: _AreaPainter(
-                    values: [
-                      week.publish.total.toDouble(),
-                      published.toDouble(),
-                      week.publish.manualPending.toDouble(),
-                      week.publish.failed.toDouble(),
-                      week.ai.generations.toDouble(),
-                      week.ai.savedAsContent.toDouble(),
-                      week.ai.approvedOrPublished.toDouble(),
-                    ],
-                  ),
-                ),
+                child: trendEmpty
+                    ? _TrendEmptyState(
+                        values: trendValues,
+                        onCreate: () => ref.read(currentTabProvider.notifier).state = 1,
+                      )
+                    : CustomPaint(painter: _AreaPainter(values: trendValues)),
               ),
             ],
           ),
@@ -375,6 +378,51 @@ class _InsightsHero extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 复盘趋势图零数据时的空态：保留底部基线，叠加说明与「去创作第一篇内容」入口。
+class _TrendEmptyState extends StatelessWidget {
+  const _TrendEmptyState({required this.values, required this.onCreate});
+  final List<double> values;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      key: const ValueKey('insights-trend-empty'),
+      children: [
+        Positioned.fill(
+          child: Opacity(opacity: 0.45, child: CustomPaint(painter: _AreaPainter(values: values))),
+        ),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.show_chart_rounded, color: AppTheme.brand.withValues(alpha: 0.8), size: 28),
+              const SizedBox(height: 6),
+              const Text(
+                '还没有趋势数据',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '完成首次创作或发布后，这里会自动生成趋势曲线。',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, height: 1.5, color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                key: const ValueKey('insights-empty-create'),
+                onPressed: onCreate,
+                icon: const Icon(Icons.edit_note_rounded, size: 18),
+                label: const Text('去创作第一篇内容'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

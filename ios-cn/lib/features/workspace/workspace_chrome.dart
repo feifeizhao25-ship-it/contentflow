@@ -11,15 +11,17 @@ class WorkspaceBanner extends StatelessWidget {
     required this.asset,
     required this.title,
     required this.subtitle,
+    this.expandText = false,
   });
 
   final String asset;
   final String title;
   final String subtitle;
+  final bool expandText;
 
   @override
   Widget build(BuildContext context) {
-    return CfHeroBanner(asset: asset, title: title, subtitle: subtitle);
+    return CfHeroBanner(asset: asset, title: title, subtitle: subtitle, expandText: expandText);
   }
 }
 
