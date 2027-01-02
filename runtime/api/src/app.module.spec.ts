@@ -6,6 +6,7 @@ import { InboxModule } from './modules/inbox/inbox.module';
 import { GrowthModule } from './modules/growth/growth.module';
 import { SelfImproveModule } from './modules/growth/self-improve/self-improve.module';
 import { AutoEvolutionModule } from './modules/growth/auto-evolution/auto-evolution.module';
+import { EvolutionModule } from './modules/evolution/evolution.module';
 import { HotModule } from './modules/hot/hot.module';
 import { LibraryModule } from './modules/library/library.module';
 import { PointsModule } from './modules/points/points.module';
@@ -20,6 +21,7 @@ describe('market module isolation', () => {
     GrowthModule,
     SelfImproveModule,
     AutoEvolutionModule,
+    EvolutionModule,
     LibraryModule,
     PointsModule,
     RewardsModule,

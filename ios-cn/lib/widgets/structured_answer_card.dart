@@ -40,18 +40,18 @@ class CfStructuredCardModel {
           if (decoded is Map<String, dynamic> && (decoded['headline']?.toString().isNotEmpty ?? false)) {
             return CfStructuredCardModel(
               headline: decoded['headline'].toString(),
-              summaryTags: (decoded['summary_tags'] as List?)?.map((e) => e.toString()).take(4).toList() ?? <String>[],
+              summaryTags: (decoded['summary_tags'] as List?)?.map((item) => item.toString()).take(4).toList() ?? <String>[],
               sections: (decoded['sections'] as List? ?? const [])
                   .whereType<Map>()
                   .map(
                     (m) => CfStructuredSection(
                       icon: m['icon']?.toString() ?? 'pen',
                       title: m['title']?.toString() ?? '创作建议',
-                      bullets: (m['bullets'] as List?)?.map((e) => e.toString()).take(5).toList() ?? <String>[],
+                      bullets: (m['bullets'] as List?)?.map((item) => item.toString()).take(5).toList() ?? <String>[],
                     ),
                   )
                   .toList(),
-              citations: (decoded['citations'] as List?)?.map((e) => e.toString()).toList() ?? <String>[],
+              citations: (decoded['citations'] as List?)?.map((item) => item.toString()).toList() ?? <String>[],
               disclaimer: decoded['disclaimer']?.toString() ?? defaultDisclaimer,
             );
           }
