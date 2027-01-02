@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, Headers, Post, Query } from '@nestjs/common';
+import { AddVipMemoryDto } from './dto/add-vip-memory.dto';
 import { SelfEvolutionSchedulerService } from './self-evolution.scheduler';
 import { VipMemoryService } from './vip-memory.service';
 
-@Controller('api/v1')
+@Controller()
 export class EvolutionController {
   constructor(
     private readonly scheduler: SelfEvolutionSchedulerService,
@@ -16,7 +17,7 @@ export class EvolutionController {
 
   @Post('vip/memory')
   addVipMemory(
-    @Body() body: { user_id: string; category?: string; content: string; tags?: string[] },
+    @Body() body: AddVipMemoryDto,
     @Headers('x-user-tier') tier?: string,
   ) {
     return this.vipMemory.addMemory({

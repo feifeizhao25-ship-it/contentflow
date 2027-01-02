@@ -700,6 +700,9 @@ class User {
 
   bool get canManageWorkspace => role == 'owner' || role == 'admin';
 
+  /// 开票审核入口仅对管理员或非免费版工作区所有者展示，避免普通免费个人账号误见管理菜单。
+  bool get canReviewInvoices => role == 'admin' || (role == 'owner' && plan != 'free');
+
   String get roleLabel {
     switch (role) {
       case 'owner':

@@ -99,6 +99,7 @@ class VoiceController extends ChangeNotifier {
   VoiceTransport get transport => _opened ??= _transport ?? ChannelVoiceTransport();
 
   bool listening = false;
+  String? listeningKey;
   bool speaking = false;
   String? speakingKey;
   String? lastError;
@@ -116,6 +117,7 @@ class VoiceController extends ChangeNotifier {
 
   void _fail(String? key, String code) {
     listening = false;
+    listeningKey = null;
     speaking = false;
     speakingKey = null;
     lastError = code;
@@ -134,9 +136,11 @@ class VoiceController extends ChangeNotifier {
       case 'final':
         _onText?.call(text, true);
         listening = false;
+        listeningKey = null;
         notifyListeners();
       case 'listen-end':
         listening = false;
+        listeningKey = null;
         notifyListeners();
       case 'speak-start':
         speaking = true;
@@ -151,16 +155,23 @@ class VoiceController extends ChangeNotifier {
   }
 
   Future<void> toggleListen({
+    String? key,
     required String locale,
     required void Function(String text, bool isFinal) onText,
   }) async {
     await _ensure();
     lastError = null;
-    if (listening) {
+    if (listening && (key == null || listeningKey == key)) {
       listening = false;
+      listeningKey = null;
       notifyListeners();
       await transport.listenStop();
       return;
+    }
+    if (listening) {
+      listening = false;
+      listeningKey = null;
+      await transport.listenStop();
     }
     if (speaking) {
       speaking = false;
@@ -168,12 +179,14 @@ class VoiceController extends ChangeNotifier {
       await transport.speakStop();
     }
     _onText = onText;
+    listeningKey = key;
     listening = true;
     notifyListeners();
     try {
       await transport.listenStart(locale);
     } on PlatformException catch (error) {
       listening = false;
+      listeningKey = null;
       lastError = error.code;
       notifyListeners();
       throw VoiceException(error.code);
@@ -194,6 +207,7 @@ class VoiceController extends ChangeNotifier {
     }
     if (listening) {
       listening = false;
+      listeningKey = null;
       await transport.listenStop();
     }
     speakingKey = key;
@@ -299,11 +313,18 @@ class _VoiceMicButtonState extends State<VoiceMicButton> {
     if (isFinal) _base = next;
   }
 
+  bool get _isThisListening =>
+      _voice.listening && (_voice.listeningKey == null || _voice.listeningKey == widget.controlKey);
+
   Future<void> _toggle() async {
-    if (!_voice.listening) _base = widget.controller.text;
+    if (!_isThisListening) _base = widget.controller.text;
     try {
-      await _voice.toggleListen(locale: widget.copy.locale, onText: _apply);
-      if (!_voice.listening) _base = widget.controller.text;
+      await _voice.toggleListen(
+        key: widget.controlKey,
+        locale: widget.copy.locale,
+        onText: _apply,
+      );
+      if (!_isThisListening) _base = widget.controller.text;
     } on VoiceException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_messageFor(error, widget.copy))));
@@ -312,7 +333,7 @@ class _VoiceMicButtonState extends State<VoiceMicButton> {
 
   @override
   Widget build(BuildContext context) {
-    final on = _voice.listening;
+    final on = _isThisListening;
     final label = on ? widget.copy.listening : widget.copy.mic;
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(

@@ -124,7 +124,41 @@ class _HotTopicsScreenState extends ConsumerState<HotTopicsScreen> {
           TextField(controller: _source, decoration: const InputDecoration(hintText: '来源平台或机构', border: OutlineInputBorder())),
           const SizedBox(height: 8),
           FilledButton(onPressed: _saveManual, child: const Text('保存手动选题')),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          if (_ideas.isEmpty)
+            Container(
+              key: const ValueKey('hot-topics-guide-card'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.asset(
+                        'assets/images/cf_empty_insights.webp',
+                        height: 128,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.lightbulb_outline, size: 48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('三步用好热点选题', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  const Text('1. 录入行业热点、门店活动或平台趋势，支持麦克风语音快速记下灵感。', style: TextStyle(fontSize: 13, height: 1.5)),
+                  const SizedBox(height: 4),
+                  const Text('2. 保存后点「一键进入去 AI 味创作」，自动带入主题并适配多端结构。', style: TextStyle(fontSize: 13, height: 1.5)),
+                  const SizedBox(height: 4),
+                  const Text('3. 不虚构模拟热榜，所有选题均来自你的真实记录或后续签约授权源。', style: TextStyle(fontSize: 13, height: 1.5)),
+                ],
+              ),
+            ),
           for (final idea in _ideas)
             Card(
               child: ListTile(

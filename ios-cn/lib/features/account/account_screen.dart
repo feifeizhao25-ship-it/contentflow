@@ -120,7 +120,7 @@ class AccountScreen extends ConsumerWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InvoiceScreen())),
           ),
         ),
-        if (user.canManageWorkspace)
+        if (user.canReviewInvoices)
           SliverToBoxAdapter(
             child: _buildMenuItem(
               context,
@@ -167,10 +167,22 @@ class AccountScreen extends ConsumerWidget {
         // 隐私与账号：原来 App 里没有隐私政策链接，也没有注销入口
         SliverToBoxAdapter(child: _buildSectionTitle('隐私与账号')),
         SliverToBoxAdapter(
-          child: _buildLinkItem(context, Icons.privacy_tip_outlined, '隐私政策', AppConfig.privacyUrl),
+          child: _buildLinkItem(
+            context,
+            Icons.privacy_tip_outlined,
+            '隐私政策',
+            AppConfig.privacyUrl,
+            subtitle: '查看多端燕隐私保护说明',
+          ),
         ),
         SliverToBoxAdapter(
-          child: _buildLinkItem(context, Icons.description_outlined, '用户协议', AppConfig.termsUrl),
+          child: _buildLinkItem(
+            context,
+            Icons.description_outlined,
+            '用户协议',
+            AppConfig.termsUrl,
+            subtitle: '查看多端燕服务条款',
+          ),
         ),
         SliverToBoxAdapter(child: _buildDeleteAccountItem(context, ref)),
 
@@ -313,7 +325,7 @@ class AccountScreen extends ConsumerWidget {
   }
 
   /// 隐私政策 / 用户协议：直接打开完整页面，复制链接留作辅助。
-  Widget _buildLinkItem(BuildContext context, IconData icon, String title, String url) {
+  Widget _buildLinkItem(BuildContext context, IconData icon, String title, String url, {required String subtitle}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       child: Material(
@@ -323,7 +335,7 @@ class AccountScreen extends ConsumerWidget {
       child: ListTile(
         leading: Icon(icon, color: Theme.of(context).primaryColor),
         title: Text(title),
-        subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
         onTap: () => openLegalPage(context, title, url),
         onLongPress: () => showLegalSheet(context, title, url),

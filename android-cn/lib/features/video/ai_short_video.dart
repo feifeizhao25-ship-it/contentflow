@@ -202,6 +202,11 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
             Row(
               children: [
                 const Expanded(child: Text('AI 短视频（≤20 秒·单独计费）', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+                child: const Text('草稿，待主人定', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
+              ),
                 if (widget.compact)
                   IconButton(
                     tooltip: '收起',
@@ -260,7 +265,7 @@ class _AiShortVideoSectionState extends ConsumerState<AiShortVideoSection> {
               children: [
                 for (final item in _durations)
                   ChoiceChip(
-                    label: Text('${item.seconds} 秒 ¥${item.price}'),
+                    label: Text('${item.seconds} 秒 ¥${item.price}（草稿，待主人定）'),
                     selected: _seconds == item.seconds,
                     onSelected: (_) => setState(() => _seconds = item.seconds),
                   ),

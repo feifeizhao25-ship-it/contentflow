@@ -85,4 +85,100 @@ describe('多端燕 P0-P3 升级单元测试', () => {
     expect(vip.forgetAll('u1', 'vip')).toBe(1);
     expect(vip.searchMemories({ userId: 'u1', tier: 'vip' })).toEqual([]);
   });
+
+  it('B-1/B-2/B-3 EvolutionModule DI、去重 api/v1 路由前缀与 AddVipMemoryDto 校验', async () => {
+    const { Test } = await import('@nestjs/testing');
+    const { BadRequestException, ValidationPipe } = await import('@nestjs/common');
+    const { PATH_METADATA } = await import('@nestjs/common/constants');
+    const { EvolutionModule } = await import('./evolution.module');
+    const { EvolutionController } = await import('./evolution.controller');
+    const { AddVipMemoryDto } = await import('./dto/add-vip-memory.dto');
+
+    const mod = await Test.createTestingModule({ imports: [EvolutionModule] }).compile();
+    const ctrl = mod.get(EvolutionController);
+    const cache = mod.get(CagHotCacheService);
+    expect(cache.stats().max_size).toBe(512);
+    expect(ctrl.getEvolutionStatus().product).toBe('多端燕');
+
+    const ctrlPath = Reflect.getMetadata(PATH_METADATA, EvolutionController);
+    expect(ctrlPath === '' || ctrlPath === '/').toBe(true);
+
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    });
+
+    const valid = await pipe.transform(
+      { user_id: 'u-vip-1', category: 'brand_persona', content: '理性科技博主口吻', tags: ['科技', '干货'] },
+      { type: 'body', metatype: AddVipMemoryDto },
+    );
+    expect(valid).toBeInstanceOf(AddVipMemoryDto);
+    const saved = ctrl.addVipMemory(valid, 'vip');
+    expect(saved.user_id).toBe('u-vip-1');
+
+    await expect(
+      pipe.transform({ user_id: 'u-vip-1' }, { type: 'body', metatype: AddVipMemoryDto }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { user_id: 'u-vip-1', category: 'unknown_cat', content: '测试内容' },
+        { type: 'body', metatype: AddVipMemoryDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      pipe.transform(
+        { user_id: 'u-vip-1', content: '测试内容', extraField: 'nope' },
+        { type: 'body', metatype: AddVipMemoryDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await mod.close();
+  });
+
+  it('P2-5 RegisterDto / RegisterPhoneDto 兼容 confirmedAge18 与 confirmedAge16', async () => {
+    const { BadRequestException, ValidationPipe } = await import('@nestjs/common');
+    const { RegisterDto } = await import('../auth/dto/register.dto');
+    const { RegisterPhoneDto } = await import('../auth/dto/phone.dto');
+
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    });
+
+    // 仅传 confirmedAge18: true 通过
+    const r1 = await pipe.transform(
+      { email: 'a@example.com', password: 'password1', agreedToTerms: true, confirmedAge18: true },
+      { type: 'body', metatype: RegisterDto },
+    );
+    expect(r1.confirmedAge18).toBe(true);
+    expect(r1.confirmedAge18).toBe(true);
+
+    // 同时传 confirmedAge18: true 与 confirmedAge16: true 通过
+    const r2 = await pipe.transform(
+      { phone: '13800138000', code: '123456', agreedToTerms: true, confirmedAge18: true, confirmedAge16: true },
+      { type: 'body', metatype: RegisterPhoneDto },
+    );
+    expect(r2.confirmedAge18).toBe(true);
+
+    // 仅传旧字段 confirmedAge16: true 向下兼容通过
+    const r3 = await pipe.transform(
+      { email: 'b@example.com', password: 'password1', agreedToTerms: true, confirmedAge16: true },
+      { type: 'body', metatype: RegisterDto },
+    );
+    expect(r3.confirmedAge16).toBe(true);
+
+    // 传 confirmedAge18: false 拒绝
+    await expect(
+      pipe.transform(
+        { email: 'c@example.com', password: 'password1', agreedToTerms: true, confirmedAge18: false, confirmedAge16: true },
+        { type: 'body', metatype: RegisterDto },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

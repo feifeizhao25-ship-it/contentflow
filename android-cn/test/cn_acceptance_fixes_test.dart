@@ -96,7 +96,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('合规档案与词库'), findsOneWidget);
     expect(find.text('还没有自定义词语。'), findsOneWidget);
-    expect(find.text('这段时间没有符合条件的合规记录。'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('这段时间没有符合条件的合规记录。'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('这段时间没有符合条件的合规记录。'), findsOneWidget);
   });
 
   testWidgets('拍照识别页有拍照和相册入口', (tester) async {

@@ -313,9 +313,16 @@ class _Body extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('可购套餐与升级补差价', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Row(children: [
+                const Expanded(child: Text('可购套餐与升级补差价', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+                  child: const Text('草稿，待主人定', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E))),
+                ),
+              ]),
               const SizedBox(height: 8),
-              const Text('价格和补差价以后端实时报价为准。安卓端可发起微信支付并轮询订单状态；支付宝待 ICP 与商户资料放行后开通。'),
+              const Text('以下套餐档位、价格与支付方式均为草稿，待主人定。价格和补差价以后端实时报价为准；支付宝待 ICP 与商户资料放行后开通。'),
               const SizedBox(height: 8),
               plans.when(
                 loading: () => const LinearProgressIndicator(),
@@ -376,14 +383,14 @@ class _PlanTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('$name${current ? ' · 当前套餐' : ''}', style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text(monthly == null ? '价格待确认' : '每月 ${_money(monthly)}'),
+        Text(monthly == null ? '价格待确认（草稿，待主人定）' : '每月 ${_money(monthly)}（草稿，待主人定）'),
         if (upgrade)
           Text('升级补差价：原价 ${_money(quote!['originalAmount'])}，抵扣 ${_money(quote!['creditAmount'])}，本次应付 ${_money(quote!['payableAmount'])}'),
         for (final feature in features.take(4)) Text('· $feature', style: const TextStyle(fontSize: 12, color: Colors.black54)),
         if (!current && custom)
           const Text('企业定制版请联系顾问咨询，暂不支持应用内开通', style: TextStyle(fontSize: 12, color: Colors.black54)),
         if (!current && !custom && onPay != null)
-          TextButton(onPressed: onPay, child: const Text('微信支付开通')),
+          TextButton(onPressed: onPay, child: const Text('微信支付开通（草稿，待主人定）')),
         if (!custom)
           const Text('可在本页发起支付，结果以服务端订单状态为准', style: TextStyle(fontSize: 12)),
       ]),

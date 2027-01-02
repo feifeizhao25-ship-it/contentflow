@@ -70,7 +70,8 @@ DailyFocus? pickDailyFocus({
 class DailyFocusCard extends ConsumerWidget {
   /// 测试里注入固定日期。
   final DateTime Function()? clock;
-  const DailyFocusCard({super.key, this.clock});
+  final bool showSuggestions;
+  const DailyFocusCard({super.key, this.clock, this.showSuggestions = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
