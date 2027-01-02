@@ -1,0 +1,11 @@
+{
+  "id": "cn-duoduanyan-cover-safezone-director",
+  "index": 8,
+  "title": "多平台封面比例与安全区导演",
+  "layer": "L2",
+  "product": "多端燕",
+  "version": "2.0.0",
+  "review_status": "待审核",
+  "reviewer": "",
+  "specification": "- **参考范式**：开源 `shuai-cover-resize`。\n- **核心能力**：输出 3:4（小红书）、9:16（抖音/视频号）、16:9（B站）、2.35:1（公众号首图）无拉伸构图方案，确保核心标题与主体严格位于中央 60% 安全区，校验免费商用字体与高对比度缩略图可读性。"
+}

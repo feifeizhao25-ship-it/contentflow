@@ -1,0 +1,11 @@
+{
+  "id": "cn-duoduanyan-persona-memory",
+  "index": 10,
+  "title": "账号人设记忆与去 AI 味",
+  "layer": "L2",
+  "product": "多端燕",
+  "version": "2.0.0",
+  "review_status": "待审核",
+  "reviewer": "",
+  "specification": "- **核心能力**：持久化维护每个账号的受众画像、专业身份、常用语感、禁用翻译腔词表与代表作 Few-shot 范例，提醒创作者在成稿中嵌入 20% 真实个人经历或实测截图。"
+}
