@@ -1,0 +1,118 @@
+{
+  "schema_version": "2.0",
+  "product": "多端燕",
+  "generated_at": "2027-01-02",
+  "review_status": "待审核",
+  "reviewer": "",
+  "total_skills": 12,
+  "skills": [
+    {
+      "id": "cn-duoduanyan-aigc-gb45438-guard",
+      "index": 1,
+      "title": "AIGC 强制国标标识守卫",
+      "layer": "L0",
+      "path": "cn-duoduanyan-aigc-gb45438-guard/SKILL.md",
+      "spec_path": "cn-duoduanyan-aigc-gb45438-guard/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-publish-risk-guard",
+      "index": 2,
+      "title": "发布风控三态网关",
+      "layer": "L0",
+      "path": "cn-duoduanyan-publish-risk-guard/SKILL.md",
+      "spec_path": "cn-duoduanyan-publish-risk-guard/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-rag-rule-verifier",
+      "index": 3,
+      "title": "法规与平台规则句级溯源",
+      "layer": "L1",
+      "path": "cn-duoduanyan-rag-rule-verifier/SKILL.md",
+      "spec_path": "cn-duoduanyan-rag-rule-verifier/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-topic-quadrant",
+      "index": 4,
+      "title": "四象限爆款选题与热点快反",
+      "layer": "L2",
+      "path": "cn-duoduanyan-topic-quadrant/SKILL.md",
+      "spec_path": "cn-duoduanyan-topic-quadrant/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-viral-hook-scorer",
+      "index": 5,
+      "title": "3 秒黄金钩子诊断与高 CTR 标题",
+      "layer": "L2",
+      "path": "cn-duoduanyan-viral-hook-scorer/SKILL.md",
+      "spec_path": "cn-duoduanyan-viral-hook-scorer/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-mother-atomizer",
+      "index": 6,
+      "title": "母稿信息原子化拆解",
+      "layer": "L2",
+      "path": "cn-duoduanyan-mother-atomizer/SKILL.md",
+      "spec_path": "cn-duoduanyan-mother-atomizer/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-multi-platform-adapter",
+      "index": 7,
+      "title": "七大平台一稿多端差异化改写",
+      "layer": "L2",
+      "path": "cn-duoduanyan-multi-platform-adapter/SKILL.md",
+      "spec_path": "cn-duoduanyan-multi-platform-adapter/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-cover-safezone-director",
+      "index": 8,
+      "title": "多平台封面比例与安全区导演",
+      "layer": "L2",
+      "path": "cn-duoduanyan-cover-safezone-director/SKILL.md",
+      "spec_path": "cn-duoduanyan-cover-safezone-director/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-seo-geo-optimizer",
+      "index": 9,
+      "title": "国内全平台 SEO 与大模型 GEO 优化",
+      "layer": "L2",
+      "path": "cn-duoduanyan-seo-geo-optimizer/SKILL.md",
+      "spec_path": "cn-duoduanyan-seo-geo-optimizer/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-persona-memory",
+      "index": 10,
+      "title": "账号人设记忆与去 AI 味",
+      "layer": "L2",
+      "path": "cn-duoduanyan-persona-memory/SKILL.md",
+      "spec_path": "cn-duoduanyan-persona-memory/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-analytics-retro-sop",
+      "index": 11,
+      "title": "六层漏斗数据复盘与低播换壳拯救",
+      "layer": "L2",
+      "path": "cn-duoduanyan-analytics-retro-sop/SKILL.md",
+      "spec_path": "cn-duoduanyan-analytics-retro-sop/spec.json",
+      "review_status": "待审核"
+    },
+    {
+      "id": "cn-duoduanyan-kb-weekly-evolution",
+      "index": 12,
+      "title": "规则库与 Skills 周期自进化",
+      "layer": "L4",
+      "path": "cn-duoduanyan-kb-weekly-evolution/SKILL.md",
+      "spec_path": "cn-duoduanyan-kb-weekly-evolution/spec.json",
+      "review_status": "待审核"
+    }
+  ]
+}

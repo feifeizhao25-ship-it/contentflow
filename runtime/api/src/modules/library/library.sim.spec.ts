@@ -51,7 +51,8 @@ async function runWeek() {
       // 周一：审核人把除「手动核对」条目以外的 12 条通过（测试用假审核人）
       const doc = store.loadDoc();
       const ctx = { doc, state: store.loadState(), snapshots: store.snapshots(), log: store.log, now: () => now };
-      for (const e of doc.entries) if (e.id !== 'cf-rule-012') review.approve(ctx, e.id, '测试审核人', DAYS[0]);
+      // 只审核原有的 cf-rule 条目；2027-01-02 新增的 ddy-kb 条目保持「待审核」，不对用户展示
+      for (const e of doc.entries) if (e.id !== 'cf-rule-012' && e.id.startsWith('cf-rule-')) review.approve(ctx, e.id, '测试审核人', DAYS[0]);
       store.saveDoc(doc);
       store.saveState(ctx.state);
     }
