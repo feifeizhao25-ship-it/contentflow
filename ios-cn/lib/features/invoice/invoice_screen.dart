@@ -78,6 +78,8 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
                     asset: 'assets/images/cf_create_hero.webp',
                     title: '已支付订单开票',
                     subtitle: '只有已支付订单可以申请数电发票。未支付或已退款订单不能申请，审核中的申请不能重复提交。',
+                    // 与收件箱横幅同一处理：窄屏（iPhone 390–430pt）下允许副标题完整换行，不再以省略号截断。
+                    expandText: true,
                   ),
                   if (_error.isNotEmpty)
                     Padding(
