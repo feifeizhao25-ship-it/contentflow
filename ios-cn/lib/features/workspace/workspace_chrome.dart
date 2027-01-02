@@ -70,7 +70,7 @@ class WorkspacePage extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text(title, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.2)),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2)),
             ),
             Expanded(child: body),
           ],

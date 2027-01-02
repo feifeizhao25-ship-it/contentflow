@@ -183,17 +183,29 @@ class _ViralLabScreenState extends ConsumerState<ViralLabScreen> {
                 children: [
                   const WorkspaceBanner(
                     asset: 'assets/images/cf_ai_result.webp',
-                    title: '爆款诊断与一键复刻',
-                    subtitle: '粘贴文案或选择已有作品，查看各维度评分和优化建议。复刻结果只写入草稿箱，不会自动发布。',
+                    title: '爆款诊断与复刻',
+                    subtitle: '诊断文案潜力，复刻至草稿箱，不会自动发布。',
                   ),
-                  if (_capability?.notice.isNotEmpty == true)
+                  if (_capability != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8, bottom: 8),
-                      child: Text(_capability!.notice, style: TextStyle(color: AppColors.muted(context), height: 1.5)),
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (_capability!.engineLabel.isNotEmpty)
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(_capability!.engineLabel, style: const TextStyle(fontSize: 12)),
+                            ),
+                          if (_capability!.dailyCapCny > 0)
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text('今日上限 ¥${(_capability!.dailyCapCny).toStringAsFixed(0)}', style: const TextStyle(fontSize: 12)),
+                            ),
+                        ],
+                      ),
                     ),
-                  if (_capability != null && _capability!.dailyCapCny > 0)
-                    Text('今日费用上限 ${(_capability!.dailyCapCny).toStringAsFixed(0)} 元。达到上限后会停止诊断和复刻。',
-                        style: TextStyle(color: AppColors.muted(context))),
                   const SizedBox(height: 12),
                   WorkspaceFilterBar(
                     options: const [('paste', '粘贴文本'), ('content', '内容库作品'), ('publish', '已发布记录')],

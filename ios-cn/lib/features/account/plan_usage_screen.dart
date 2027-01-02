@@ -96,7 +96,8 @@ class PlanUsageCard extends ConsumerWidget {
 
 class _AiBar extends StatelessWidget {
   final SubscriptionStatus status;
-  const _AiBar({required this.status});
+  final bool showTitle;
+  const _AiBar({required this.status, this.showTitle = true});
 
   @override
   Widget build(BuildContext context) {
@@ -113,8 +114,10 @@ class _AiBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('本月 AI 额度', style: const TextStyle(fontSize: 13, color: Color(0xFF52525B))),
-        const SizedBox(height: 8),
+        if (showTitle) ...[
+          Text('本月 AI 额度', style: const TextStyle(fontSize: 13, color: Color(0xFF52525B))),
+          const SizedBox(height: 8),
+        ],
         Text(summary, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3)),
         const SizedBox(height: 8),
         if (fraction != null && !status.quotaUnconfirmed)
@@ -295,7 +298,7 @@ class _Body extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('本月 AI 额度', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              _AiBar(status: status),
+              _AiBar(status: status, showTitle: false),
               const SizedBox(height: 8),
               if (!pending) _row('剩余令牌', remaining),
               if (t.reserved > 0) _row('生成中占用', _num(t.reserved)),

@@ -25,6 +25,7 @@ class SmsCodeTicket {
 class ApiClient {
   final Dio _dio;
   final TokenStorage _tokenStorage;
+  final void Function()? _onUnauthorized;
 
   /// [baseUrl] is for tests that build a fake client; the app always uses the validated AppConfig value.
   /// [httpClientAdapter] 同样只给测试替换传输层，应用不传入。
@@ -32,7 +33,9 @@ class ApiClient {
     this._tokenStorage, {
     String? baseUrl,
     HttpClientAdapter? httpClientAdapter,
-  }) : _dio = Dio(
+    void Function()? onUnauthorized,
+  }) : _onUnauthorized = onUnauthorized,
+       _dio = Dio(
          BaseOptions(
            baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
            connectTimeout: const Duration(seconds: 10),
@@ -52,7 +55,13 @@ class ApiClient {
           }
           return handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
+          final status = error.response?.statusCode;
+          final hadAuth = error.requestOptions.headers['Authorization'] != null;
+          if (status == 401 && hadAuth) {
+            await _tokenStorage.clearToken();
+            _onUnauthorized?.call();
+          }
           return handler.next(error);
         },
       ),

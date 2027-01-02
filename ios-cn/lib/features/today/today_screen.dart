@@ -256,6 +256,14 @@ class _FocusHero extends ConsumerWidget {
     final now = DateTime.now();
     final weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
     final summary = analyticsAsync.valueOrNull;
+    final overview = ref.watch(analyticsOverviewProvider).valueOrNull;
+    final totalContent = summary == null
+        ? null
+        : (overview == null
+            ? summary.totalContent
+            : (summary.totalContent > overview.month.ai.generations
+                ? summary.totalContent
+                : overview.month.ai.generations));
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       padding: const EdgeInsets.all(18),
@@ -275,7 +283,7 @@ class _FocusHero extends ConsumerWidget {
                   style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
-              const InfoTip(title: '今日数据', body: '数字来自你在多端燕里的真实记录，没有估算。'),
+              const InfoTip(title: '今日数据', body: '数字来自你在多端燕里的真实记录，没有估算。', iconColor: Colors.white),
             ],
           ),
           const SizedBox(height: 14),
@@ -283,7 +291,7 @@ class _FocusHero extends ConsumerWidget {
             children: [
               _kpi('播放', summary == null ? '—' : formatCount(summary.totalViews)),
               _kpi('互动', summary == null ? '—' : formatCount(summary.totalEngagement)),
-              _kpi('内容', summary == null ? '—' : '${summary.totalContent}'),
+              _kpi('内容', totalContent == null ? '—' : '$totalContent'),
             ],
           ),
           const SizedBox(height: 16),

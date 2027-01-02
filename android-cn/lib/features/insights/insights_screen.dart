@@ -206,7 +206,7 @@ class InsightsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            '这条内容的互动高于 5%。具体原因需要对照原文，这里不替你下结论。',
+            '互动率高于 5%，建议对照原文复盘亮点。',
             style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
           ),
         ],

@@ -45,7 +45,7 @@ export class AnalyticsService {
       tenant_id: tenantId,
       created_at: { gte: dateRange.start, lte: dateRange.end },
     };
-    const [publishByStatus, contentStats, accountStats] = await Promise.all([
+    const [publishByStatus, contentStats, accountStats, aiGenerationCount] = await Promise.all([
       this.prisma.publishTask.groupBy({
         by: ['status'],
         where: publishWhere,
@@ -62,6 +62,15 @@ export class AnalyticsService {
         where: { tenant_id: tenantId, status: 'active' },
         select: { platform: true, follower_count: true },
       }),
+      typeof (this.prisma as any).aIGeneration?.count === 'function'
+        ? this.prisma.aIGeneration.count({
+            where: {
+              tenant_id: tenantId,
+              status: 'success',
+              created_at: { gte: dateRange.start, lte: dateRange.end },
+            },
+          })
+        : Promise.resolve(0),
     ]);
 
     // 成功 / 失败按任务的真实状态统计（原来这两个数字写死为 0，图表永远显示「没有成功也没有失败」）
@@ -74,7 +83,9 @@ export class AnalyticsService {
         failed: countOf('failed'),
       },
       content: {
-        total: contentStats.length,
+        total: Math.max(contentStats.length, aiGenerationCount),
+        savedTotal: contentStats.length,
+        aiGenerations: aiGenerationCount,
         byStatus: contentStats.reduce((acc, c) => {
           acc[c.status] = (acc[c.status] || 0) + 1;
           return acc;

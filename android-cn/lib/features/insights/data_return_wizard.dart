@@ -57,12 +57,14 @@ class _DataReturnWizardState extends ConsumerState<DataReturnWizard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('数据回流向导', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(_notice),
+          if (_notice.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(_notice, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ],
           if (!available)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('当前没有真实回流数据，看板不会显示估算数字。'),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('暂无回流数据，导入表格后即可查看复盘。', style: TextStyle(fontSize: 13.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ),
           if (available)
             for (final row in platforms)

@@ -39,15 +39,12 @@ class PlatformPicker extends StatelessWidget {
       children: [
         const Text('目标平台', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: kPlatforms.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final p = kPlatforms[index];
-              return FilterChip(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final p in kPlatforms)
+              FilterChip(
                 key: ValueKey('platform-${p.key}'),
                 label: Text(p.value),
                 selected: selected.contains(p.key),
@@ -60,9 +57,8 @@ class PlatformPicker extends StatelessWidget {
                   }
                   onChanged(next);
                 },
-              );
-            },
-          ),
+              ),
+          ],
         ),
       ],
     );

@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../account/plan_usage_screen.dart';
 
 /// Copy for the mic and speaker. Chinese on the domestic apps, English on the international apps.
 class VoiceCopy {
@@ -13,6 +16,7 @@ class VoiceCopy {
   final String unavailable;
   final String noChineseVoice;
   final String speakFailed;
+  final String ttsNotIncluded;
   final String locale;
 
   const VoiceCopy({
@@ -24,6 +28,7 @@ class VoiceCopy {
     required this.unavailable,
     required this.noChineseVoice,
     required this.speakFailed,
+    this.ttsNotIncluded = '当前版本暂不支持语音朗读，升级 VIP 即可使用',
     required this.locale,
   });
 }
@@ -221,6 +226,10 @@ String voiceMessageFor(String code, VoiceCopy copy) {
     case 'lang-missing':
     case 'lang-not-supported':
       return copy.noChineseVoice;
+    case 'tts-not-included':
+    case 'tts-quota':
+    case '400':
+      return copy.ttsNotIncluded;
     case 'tts':
     case 'speak-failed':
     case 'speak-error':
@@ -396,12 +405,57 @@ class _SpeakButtonState extends State<SpeakButton> {
 
   bool get _playing => _voice.speaking && _voice.speakingKey == widget.controlKey;
 
+  Future<bool> _isFreePlanWithoutTts() async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final existing = container.read(subscriptionStatusProvider).valueOrNull;
+      final status = existing ??
+          await container
+              .read(subscriptionStatusProvider.future)
+              .timeout(const Duration(seconds: 2));
+      final ttsCap = status.limits['max_tts_chars_monthly'];
+      if (ttsCap != null && ttsCap <= 0) return true;
+      return status.plan.toLowerCase() == 'free';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showTtsUpgradeNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: SnackBarAction(
+            label: '查看套餐',
+            onPressed: () {
+              if (!mounted) return;
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PlanUsageScreen()),
+              );
+            },
+          ),
+        ),
+      );
+  }
+
   Future<void> _toggle() async {
+    if (!_playing && await _isFreePlanWithoutTts()) {
+      _showTtsUpgradeNotice(widget.copy.ttsNotIncluded);
+      return;
+    }
     try {
       await _voice.toggleSpeak(key: widget.controlKey, text: widget.text, locale: widget.copy.locale);
     } on VoiceException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_messageFor(error, widget.copy))));
+      final msg = _messageFor(error, widget.copy);
+      if (error.code == 'tts-not-included' || error.code == 'tts-quota' || error.code == '400') {
+        _showTtsUpgradeNotice(msg);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      }
     }
   }
 

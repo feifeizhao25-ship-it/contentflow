@@ -349,16 +349,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                             const LegalLinkRow(),
                             const SizedBox(height: 8),
-                            TextButton(
-                              key: const ValueKey('register-entry'),
-                              onPressed: busy
-                                  ? null
-                                  : () => setState(() {
-                                      _registering = true;
-                                      _error = null;
-                                    }),
-                              child: const Text('注册新账号'),
-                            ),
                             if (_error != null && _error!.contains('尚未注册'))
                               FilledButton.tonal(
                                 key: const ValueKey('register-from-error'),
@@ -369,6 +359,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ? null
                                     : () => setState(() => _registering = true),
                                 child: const Text('去注册新账号'),
+                              )
+                            else
+                              TextButton(
+                                key: const ValueKey('register-entry'),
+                                onPressed: busy
+                                    ? null
+                                    : () => setState(() {
+                                        _registering = true;
+                                        _error = null;
+                                      }),
+                                child: const Text('注册新账号'),
                               ),
                           ],
                         ),

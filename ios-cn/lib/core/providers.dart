@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/api_client.dart';
+import '../data/api_exception.dart';
 import '../data/models.dart';
 import '../data/token_storage.dart';
 
@@ -8,14 +9,30 @@ final tokenStorageProvider = Provider<TokenStorage>((ref) {
   return TokenStorage();
 });
 
-final apiClientProvider = Provider<ApiClient>((ref) {
-  return ApiClient(ref.read(tokenStorageProvider));
+final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
+  return ApiClient(
+    ref.read(tokenStorageProvider),
+    onUnauthorized: () {
+      ref.invalidate(authStateProvider);
+    },
+  );
 });
 
 // ============== Auth State ==============
-final authStateProvider = FutureProvider<bool>((ref) async {
-  final token = await ref.read(tokenStorageProvider).readToken();
-  return token != null && token.isNotEmpty;
+final FutureProvider<bool> authStateProvider = FutureProvider<bool>((ref) async {
+  final storage = ref.read(tokenStorageProvider);
+  final token = await storage.readToken();
+  if (token == null || token.isEmpty) return false;
+  try {
+    await ref.read(apiClientProvider).getUser();
+    return true;
+  } on ApiException catch (e) {
+    if (e.statusCode == 401 || e.statusCode == 403) {
+      await storage.clearToken();
+      return false;
+    }
+    rethrow;
+  }
 });
 
 // ============== Today Providers ==============

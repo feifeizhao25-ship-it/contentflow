@@ -4,17 +4,18 @@ import 'app_theme.dart';
 
 /// 必要规则收进极轻的说明弹窗，页面上只留 ⓘ。
 class InfoTip extends StatelessWidget {
-  const InfoTip({super.key, required this.title, required this.body});
+  const InfoTip({super.key, required this.title, required this.body, this.iconColor});
 
   final String title;
   final String body;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: title,
       visualDensity: VisualDensity.compact,
-      icon: const Icon(Icons.info_outline, size: 18, color: AppTheme.textWeak),
+      icon: Icon(Icons.info_outline, size: 18, color: iconColor ?? AppTheme.textWeak),
       onPressed: () {
         showModalBottomSheet<void>(
           context: context,
