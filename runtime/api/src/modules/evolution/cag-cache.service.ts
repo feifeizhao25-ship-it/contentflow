@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 interface CacheEntry<T> {
   value: T;
@@ -18,7 +18,7 @@ export class CagHotCacheService {
   private misses = 0;
   private evictions = 0;
 
-  constructor(maxSize = 512, ttlSeconds = 1800) {
+  constructor(@Optional() @Inject('CAG_MAX_SIZE') maxSize = 512, @Optional() @Inject('CAG_TTL_SECONDS') ttlSeconds = 1800) {
     this.maxSize = Math.max(1, maxSize);
     this.ttlMs = Math.max(1000, ttlSeconds * 1000);
   }

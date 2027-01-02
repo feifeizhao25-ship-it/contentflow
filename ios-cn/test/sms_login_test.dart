@@ -722,6 +722,7 @@ void main() {
             'phone': '13800138000',
             'code': '654321',
             'agreedToTerms': true,
+            'confirmedAge18': true,
             'confirmedAge16': true,
           });
           return envelope(status: 201, data: {'token': 'new-user-token'});
@@ -777,6 +778,7 @@ void main() {
             'email': 'new@example.com',
             'password': 'secret12',
             'agreedToTerms': true,
+            'confirmedAge18': true,
             'confirmedAge16': true,
           });
           return envelope(status: 201, data: {'token': 'email-reg-token'});

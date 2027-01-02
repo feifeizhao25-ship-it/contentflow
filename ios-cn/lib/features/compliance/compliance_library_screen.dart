@@ -91,7 +91,8 @@ class _ComplianceLibraryScreenState extends ConsumerState<ComplianceLibraryScree
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (_notice.isNotEmpty) Text(_notice, style: const TextStyle(color: Colors.orange)),
+                if (_notice.isNotEmpty && !(_archives.isEmpty && _notice.trim() == '这段时间没有符合条件的合规记录。'))
+                  Text(_notice, style: const TextStyle(color: Colors.orange)),
                 const Text('自定义词库', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 const Text('可添加自定义敏感词，或把容易误伤的说法加入白名单。'),

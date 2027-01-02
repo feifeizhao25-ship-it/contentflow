@@ -141,6 +141,41 @@ class _ImageRecognizeScreenState extends ConsumerState<ImageRecognizeScreen> {
           if (_result != null && _result!.summary.isNotEmpty) ...[
             const SizedBox(height: 16),
             ImageRecognizeResultCard(result: _result!),
+          ] else if (!_busy) ...[
+            const SizedBox(height: 20),
+            Container(
+              key: const ValueKey('recognize-guide-card'),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.asset(
+                        'assets/images/cf_ai_result.webp',
+                        height: 132,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.photo_camera_outlined, size: 48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('拍照识别使用引导', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  const Text('· 适用场景：商品实拍、门店海报、展会手册、手写提纲或屏幕截图。', style: TextStyle(fontSize: 13, height: 1.5)),
+                  const SizedBox(height: 4),
+                  const Text('· 自动产出：画面摘要、图中关键文字与可直接开写的多端选题方向。', style: TextStyle(fontSize: 13, height: 1.5)),
+                  const SizedBox(height: 4),
+                  const Text('· 安全与额度守护：先审后用，超额或审核未通过时自动拦截，不扣模型费用。', style: TextStyle(fontSize: 13, height: 1.5)),
+                ],
+              ),
+            ),
           ],
         ],
       ),

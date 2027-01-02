@@ -98,7 +98,7 @@ void main() {
     expect(find.textContaining('本次应付 ¥79'), findsOneWidget);
     expect(find.text('企业定制版'), findsOneWidget);
     expect(find.text('企业定制版请联系顾问咨询，暂不支持应用内开通'), findsOneWidget);
-    expect(find.text('微信支付开通'), findsOneWidget);
+    expect(find.text('微信支付开通（草稿，待主人定）'), findsOneWidget);
     expect(_hasCjk(tester), isTrue);
   });
 

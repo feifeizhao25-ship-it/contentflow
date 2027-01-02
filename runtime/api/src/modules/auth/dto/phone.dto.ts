@@ -1,6 +1,6 @@
 import { AGE_CONFIRMATION_MESSAGE } from './age-confirmation';
 import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Equals, ValidateIf, IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 const PHONE_MESSAGE = '请输入正确的 11 位中国大陆手机号';
@@ -62,10 +62,18 @@ export class RegisterPhoneDto extends BindPhoneDto {
   @Equals(true, { message: '请先阅读并同意用户协议和隐私政策' })
   agreedToTerms: boolean;
 
-  @ApiProperty({ description: '已确认年满 18 周岁（必须为 true）' })
-  // 同上：取原始值，只认布尔 true
+  @ApiPropertyOptional({ description: '已确认年满 18 周岁（国内版推荐字段，与 confirmedAge16 保持兼容）' })
+  @IsOptional()
+  @Transform(({ obj }) => obj.confirmedAge18)
+  @IsBoolean({ message: AGE_CONFIRMATION_MESSAGE })
+  @Equals(true, { message: AGE_CONFIRMATION_MESSAGE })
+  confirmedAge18?: boolean;
+
+  @ApiPropertyOptional({ description: '已确认年满 18 周岁（向下兼容旧客户端字段名，与 confirmedAge18 任一传 true 即可）' })
+  // 同上：取原始值，只认布尔 true；兼容只传 confirmedAge18 或只传 confirmedAge16，任一显式为 false 均拒绝
+  @ValidateIf((o: { confirmedAge18?: unknown; confirmedAge16?: unknown }) => o.confirmedAge18 !== true || o.confirmedAge16 !== undefined)
   @Transform(({ obj }) => obj.confirmedAge16)
   @IsBoolean({ message: AGE_CONFIRMATION_MESSAGE })
   @Equals(true, { message: AGE_CONFIRMATION_MESSAGE })
-  confirmedAge16: boolean;
+  confirmedAge16?: boolean;
 }

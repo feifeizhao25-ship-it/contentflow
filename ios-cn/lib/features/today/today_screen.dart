@@ -34,7 +34,7 @@ class TodayScreen extends ConsumerWidget {
             slivers: [
               SliverToBoxAdapter(child: _FocusHero(analyticsAsync: analyticsAsync)),
               SliverToBoxAdapter(child: _TopicCards(briefAsync: briefAsync)),
-              const SliverToBoxAdapter(child: DailyFocusCard()),
+              const SliverToBoxAdapter(child: DailyFocusCard(showSuggestions: false)),
               const SliverToBoxAdapter(child: _VipPeakBar()),
               SliverToBoxAdapter(child: _buildSectionTitle('今日发布')),
               schedulesAsync.when(
@@ -322,11 +322,24 @@ class _FocusHero extends ConsumerWidget {
   }
 }
 
+({String category, String duration, IconData icon}) _classifySuggestion(HomeSuggestion item, int index) {
+  final text = '${item.title} ${item.reason}';
+  if (RegExp(r'发布|排期|定时|提醒|待发|发出').hasMatch(text)) {
+    return (category: '发布提醒', duration: '约 3 分钟', icon: Icons.schedule_send_outlined);
+  }
+  if (RegExp(r'复盘|数据|互动|评论|私信|趋势').hasMatch(text)) {
+    return (category: '复盘洞察', duration: '约 5 分钟', icon: Icons.insights_outlined);
+  }
+  if (RegExp(r'热点|爆款|灵感|借势').hasMatch(text)) {
+    return (category: '热点灵感', duration: '约 6 分钟', icon: Icons.local_fire_department_outlined);
+  }
+  const fallbackIcons = [Icons.edit_note_rounded, Icons.auto_awesome_outlined, Icons.flag_outlined];
+  return (category: '选题', duration: '约 8 分钟', icon: fallbackIcons[index % fallbackIcons.length]);
+}
+
 class _TopicCards extends StatelessWidget {
   const _TopicCards({required this.briefAsync});
   final AsyncValue<HomeBrief> briefAsync;
-
-  static const _icons = [Icons.edit_note_rounded, Icons.auto_awesome_outlined, Icons.flag_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -334,14 +347,29 @@ class _TopicCards extends StatelessWidget {
       return const CfSkeletonList(cards: 3);
     }
     final suggestions = briefAsync.valueOrNull?.suggestions ?? const <HomeSuggestion>[];
-    final cards = suggestions.take(3).toList();
+    final seen = <String>{};
+    final cards = <HomeSuggestion>[];
+    for (final s in suggestions) {
+      final key = s.title.trim();
+      if (key.isEmpty || !seen.add(key)) continue;
+      cards.add(s);
+      if (cards.length >= 3) break;
+    }
     if (cards.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Column(
         children: [
           for (var i = 0; i < cards.length; i++) ...[
-            _TopicCard(item: cards[i], icon: _icons[i % _icons.length]),
+            () {
+              final meta = _classifySuggestion(cards[i], i);
+              return _TopicCard(
+                item: cards[i],
+                icon: meta.icon,
+                category: meta.category,
+                duration: meta.duration,
+              );
+            }(),
             if (i != cards.length - 1) const SizedBox(height: 10),
           ],
         ],
@@ -351,9 +379,16 @@ class _TopicCards extends StatelessWidget {
 }
 
 class _TopicCard extends ConsumerWidget {
-  const _TopicCard({required this.item, required this.icon});
+  const _TopicCard({
+    required this.item,
+    required this.icon,
+    required this.category,
+    required this.duration,
+  });
   final HomeSuggestion item;
   final IconData icon;
+  final String category;
+  final String duration;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -393,8 +428,8 @@ class _TopicCard extends ConsumerWidget {
                     Wrap(
                       spacing: 6,
                       children: [
-                        _chip('选题'),
-                        _chip('约 8 分钟'),
+                        _chip(category),
+                        _chip(duration),
                       ],
                     ),
                   ],

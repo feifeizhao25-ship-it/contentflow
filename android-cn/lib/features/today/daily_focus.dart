@@ -70,7 +70,16 @@ DailyFocus? pickDailyFocus({
 class DailyFocusCard extends ConsumerWidget {
   /// 测试里注入固定日期。
   final DateTime Function()? clock;
-  const DailyFocusCard({super.key, this.clock});
+  /// 首页顶部已展示推荐卡片时设为 false，避免与顶部 3 张卡片重复。
+  final bool showSuggestions;
+  const DailyFocusCard({super.key, this.clock, this.showSuggestions = true});
+
+  static const _suggestionIcons = [
+    Icons.edit_note_rounded,
+    Icons.schedule_send_outlined,
+    Icons.insights_outlined,
+    Icons.auto_awesome_outlined,
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,12 +123,16 @@ class DailyFocusCard extends ConsumerWidget {
       } else {
       final home = brief.valueOrNull ?? HomeBrief.empty;
       final extras = <Widget>[
-        if (home.suggestions.isNotEmpty) ...[
+        if (showSuggestions && home.suggestions.isNotEmpty) ...[
           const SizedBox(height: 12),
           const T1StatusPill(label: '按你的注册资料', key: ValueKey('home-suggestions')),
-          for (final item in home.suggestions) ...[
+          for (var i = 0; i < home.suggestions.length; i++) ...[
             const SizedBox(height: 8),
-            T1ActionRow(icon: Icons.edit_note_rounded, title: item.title, reason: item.reason),
+            T1ActionRow(
+              icon: _suggestionIcons[i % _suggestionIcons.length],
+              title: home.suggestions[i].title,
+              reason: home.suggestions[i].reason,
+            ),
           ],
         ],
         if (home.pending.isNotEmpty) ...[
@@ -139,7 +152,7 @@ class DailyFocusCard extends ConsumerWidget {
             const Text('还没有你的内容活动', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(
-              home.suggestions.isEmpty ? '先去创作一篇。' : '下面是按你的资料给出的选题。',
+              (!showSuggestions || home.suggestions.isEmpty) ? '点上方推荐卡片或底部「创作」即可开始。' : '下面是按你的资料给出的选题。',
               style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
             ),
             ...extras,
