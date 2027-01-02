@@ -16,7 +16,7 @@ const TODAY = new Date('2026-11-01T08:00:00+08:00');
 const domOk = (h: string) => domainOk(h, { allowedDomains: sources().allowed_domains });
 const good = (o: Partial<Candidate> = {}): Candidate => ({
   id: 't-1', title: '测试：多平台发布的广告标识', summary: '官方对广告标识的概括。', points: ['要显著标明广告。'], plain_tip: '醒目位置写广告。', caution: '仅供了解，不是法律意见。', tags: ['广告标识'],
-  probes: ['发种草笔记要不要标广告', '广告标识怎么写'], category: '广告标识', status: '现行', review_status: '待审核',
+  probes: ['测试：多平台发布的广告标识', '广告标识怎么写'], category: '广告标识', status: '现行', review_status: '待审核',
   source: { title: '办法', publisher: '国家市场监督管理总局', url: 'https://www.samr.gov.cn/x', read_scope: '全文', tier: 'A' } as Candidate['source'], publish_date: '2026-05-01', retrieved_at: '2026-10-31', ...o,
 });
 const doc = () => bundledDoc().entries;

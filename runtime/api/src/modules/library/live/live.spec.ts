@@ -78,11 +78,13 @@ describe('变化检测', () => {
     const http = fakeHttp(pages);
     const fetch = makeFetch(policy(), async (u, t) => (calls++, http(u, t)));
     const st = await checkEntries(entries, undefined, fetch, NOW, { product: 'contentflow', manualHosts: sources().manual_hosts });
-    const urls = new Set(entries.map((e) => e.source.url).filter((u) => !u.includes('nhc.gov.cn')));
+    // 只有允许名单内、且非人工核对站点的来源才会被抓取；新增规则里平台官网等名单外来源不会发起请求
+    const allowed = new Set(sources().allowed_domains);
+    const urls = new Set(entries.map((e) => e.source.url).filter((u) => !u.includes('nhc.gov.cn') && allowed.has(new URL(u).hostname)));
     expect(calls).toBe(urls.size);
     expect(st.entries['cf-rule-012'].check).toBe('manual');
     expect(st.entries['cf-rule-001'].check).toBe('ok');
-    expect(Object.keys(st.entries)).toHaveLength(13);
+    expect(Object.keys(st.entries)).toHaveLength(entries.length);
   });
 });
 

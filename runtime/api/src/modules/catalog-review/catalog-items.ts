@@ -98,6 +98,6 @@ export function catalogItem(kind: string, id: string): CatalogItem | undefined {
   return list.find((item) => item.id === id);
 }
 
-if (CATALOG_SKILLS.length !== 29 || CATALOG_RULES.length !== 13) {
-  throw new Error(`catalog review expects 29 skills and 13 rules, got ${CATALOG_SKILLS.length} and ${CATALOG_RULES.length}`);
+if (CATALOG_SKILLS.length !== 29 || CATALOG_RULES.length !== 57) {
+  throw new Error(`catalog review expects 29 skills and 57 rules, got ${CATALOG_SKILLS.length} and ${CATALOG_RULES.length}`);
 }
