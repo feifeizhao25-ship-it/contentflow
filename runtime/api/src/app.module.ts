@@ -68,6 +68,7 @@ import { GrowthModule } from './modules/growth/growth.module';
 import { SelfImproveModule } from './modules/growth/self-improve/self-improve.module';
 import { AutoEvolutionModule } from './modules/growth/auto-evolution/auto-evolution.module';
 import { LibraryModule } from './modules/library/library.module';
+import { EvolutionModule } from './modules/evolution/evolution.module';
 
 // Points Module (V1)
 import { PointsModule } from './modules/points/points.module';
@@ -135,7 +136,7 @@ export function validateProductionConfig(config: Record<string, unknown>) {
 }
 
 const DOMESTIC_ONLY_MODULES = [
-  HotModule, CompetitorModule, GrowthModule, SelfImproveModule, AutoEvolutionModule, LibraryModule, PointsModule,
+  HotModule, CompetitorModule, GrowthModule, SelfImproveModule, AutoEvolutionModule, EvolutionModule, LibraryModule, PointsModule,
   RewardsModule, QuestModule, AchievementModule, DesktopHelperModule, ViralLabModule, InboxModule,
 ];
 
